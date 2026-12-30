@@ -34,6 +34,8 @@ button {
 button.main { color: var(--on-accent); background: var(--accent); }
 button:hover { filter: brightness(1.08); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Focus moves here on each new page for screen readers. It is not a control. */
+main:focus-visible { outline: none; }
 .buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
 .buttons .main { flex: 1 1 12rem; }
 .problem { color: var(--text); background: var(--highlight); border-radius: 12px; padding: .75rem 1rem; }
@@ -71,5 +73,5 @@ body.reading { background: #000; color: #FFF; }
   text-align: left; color: #FFF; background: none; border: 0; overflow-wrap: anywhere;
 }
 .reading .step[aria-pressed=true] { color: #8C8C8C; text-decoration: line-through; }
-.reading :focus-visible { outline-color: #FFF; }
+body.reading :focus-visible { outline-color: #FFF; }
 @media print { .bar, footer, .buttons, .soft { display: none; } }
