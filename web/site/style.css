@@ -1,0 +1,73 @@
+:root {
+  --background: #FFFBF7; --card: #F6E9EE; --text: #2B2024; --soft: #65555B;
+  --accent: #8A2F55; --on-accent: #FFFFFF; --highlight: #FFE08A;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1B1618; --card: #2C2226; --text: #F3E9EC; --soft: #C9B8BE;
+    --accent: #F2A7C3; --on-accent: #3A1024; --highlight: #6B5200;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 1.125rem/1.55 system-ui, sans-serif; }
+.bar, main, footer { max-width: 46rem; margin: 0 auto; padding: 1rem 1.25rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: .6rem; color: var(--accent); font-weight: 700; font-size: 1.25rem; text-decoration: none; }
+a { color: var(--accent); }
+main { outline: none; min-height: 60vh; }
+footer { color: var(--soft); font-size: 1rem; border-top: 1px solid var(--card); margin-top: 2rem; }
+footer p { margin: .25rem 0; }
+h1 { color: var(--accent); font-size: 1.7rem; line-height: 1.25; margin: .5rem 0; }
+h2 { font-size: 1.25rem; margin: 2rem 0 .25rem; }
+.soft { color: var(--soft); margin: .25rem 0; }
+textarea, input[type=text] {
+  width: 100%; margin: .75rem 0; padding: 1rem; font: inherit; color: var(--text);
+  background: var(--card); border: 1.5px solid transparent; border-radius: 12px;
+}
+textarea { min-height: 18rem; resize: vertical; }
+button {
+  font: inherit; font-weight: 600; min-height: 3.25rem; padding: .6rem 1.25rem; cursor: pointer;
+  color: var(--accent); background: var(--background); border: 1.5px solid var(--accent); border-radius: 12px;
+}
+button.main { color: var(--on-accent); background: var(--accent); }
+button:hover { filter: brightness(1.08); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+.buttons .main { flex: 1 1 12rem; }
+.problem { color: var(--text); background: var(--highlight); border-radius: 12px; padding: .75rem 1rem; }
+label.option { display: flex; gap: .75rem; align-items: flex-start; padding: .75rem 0; cursor: pointer; }
+label.option input { width: 1.3rem; height: 1.3rem; margin-top: .25rem; accent-color: var(--accent); flex: none; }
+label.option small { display: block; color: var(--soft); font-size: 1rem; }
+button.row {
+  display: block; width: 100%; margin: .75rem 0; padding: 1rem; text-align: left; font-weight: 400;
+  color: var(--text); background: var(--card); border-color: transparent; overflow-wrap: anywhere;
+}
+button.row strong, button.row small { display: block; }
+button.row small { color: var(--soft); font-size: 1rem; }
+.lines p { margin: 1rem 0; overflow-wrap: anywhere; }
+.lines h2 { color: var(--accent); }
+mark { background: var(--highlight); color: inherit; border-radius: 4px; padding: 0 .15em; }
+dialog {
+  width: min(32rem, calc(100vw - 2rem)); max-height: 85vh; border: 0; border-radius: 16px; padding: 1.25rem;
+  color: var(--text); background: var(--background); overflow-y: auto;
+}
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog h2 { margin-top: 0; }
+dialog .choices button { display: block; width: 100%; margin: .5rem 0; text-align: left; font-weight: 400; }
+
+/* Reading mode is always white on black, whatever the theme. */
+body.reading { background: #000; color: #FFF; }
+.reading .bar, .reading footer { display: none; }
+.reading main { max-width: 56rem; }
+.reading .soft { color: #D0D0D0; }
+.reading .lines { font-size: 1.65rem; line-height: 1.45; }
+.reading .lines h2 { color: #FFF; font-size: 1.85rem; }
+.reading mark { background: #6B5200; }
+.reading > main > button { color: #FFF; background: #000; border-color: #FFF; width: 100%; }
+.reading .step {
+  display: block; width: 100%; margin: .4rem 0; padding: .6rem 0; font-size: inherit; font-weight: 400;
+  text-align: left; color: #FFF; background: none; border: 0; overflow-wrap: anywhere;
+}
+.reading .step[aria-pressed=true] { color: #8C8C8C; text-decoration: line-through; }
+.reading :focus-visible { outline-color: #FFF; }
+@media print { .bar, footer, .buttons, .soft { display: none; } }

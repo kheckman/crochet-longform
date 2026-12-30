@@ -1,27 +1,41 @@
 name: Website
 on:
   push:
-    branches: ['web']
+    branches: [main, web]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+
 jobs:
-  spike:
+  build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
-          M=https://repo1.maven.org/maven2/org/teavm/teavm-cli
-          V=$(curl -sf $M/maven-metadata.xml | sed -n 's:.*<release>\(.*\)</release>.*:\1:p'); echo "version $V"
-          curl -s $M/$V/ | grep -o 'href="[^"]*"' || true
-          curl -sfL -o cli.jar $M/$V/teavm-cli-$V-all.jar || curl -sfL -o cli.jar $M/$V/teavm-cli-$V.jar
-          ls -l cli.jar; sha256sum cli.jar
-          unzip -l cli.jar | grep -E 'JSExport|jso/JSBody|TeaVMRunner' || true
-          mkdir -p out/classes
-          javac --release 11 -cp cli.jar -d out/classes $(find core/src/main web/src/main -name '*.java')
-          C=https://repo1.maven.org/maven2/commons-cli/commons-cli
-          for v in 1.9.0 1.10.0; do curl -sfL -o cc-$v.jar $C/$v/commons-cli-$v.jar && sha256sum cc-$v.jar; done
-          unzip -p cli.jar META-INF/services/org.teavm.vm.spi.TeaVMPlugin; echo ---
-          unzip -l cli.jar | grep -E 'META-INF/services/org.teavm|Plugin.class' | awk '{print $4}'
-          curl -s https://repo1.maven.org/maven2/org/teavm/teavm-cli/0.14.1/teavm-cli-0.14.1.pom | grep -A3 '<dependency>'
-          for a in platform classlib jso-impl jso-apis metaprogramming-impl; do echo "== $a"; curl -sfL -o a.jar https://repo1.maven.org/maven2/org/teavm/teavm-$a/0.14.1/teavm-$a-0.14.1.jar && unzip -p a.jar META-INF/services/org.teavm.vm.spi.TeaVMPlugin; done
+      - name: Build and test
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          ./build.ps1 web
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: build/web/site
+
+  # Publishes to GitHub Pages. Needs Settings > Pages > Source set to "GitHub Actions" once.
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

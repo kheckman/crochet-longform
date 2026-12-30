@@ -7,11 +7,12 @@
   .\build.ps1 test                Run the plain-JVM tests
   .\build.ps1 debug               Build a debug APK
   .\build.ps1 release [-NoBump]   Test, bump versionCode, build and sign
+  .\build.ps1 web                 Build the website into build/web/site (needs Node.js)
   .\build.ps1 install [-Release] [-Serial X]   Install over USB with adb
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'clean', 'test', 'debug', 'release', 'install')]
+    [ValidateSet('doctor', 'clean', 'test', 'debug', 'release', 'install', 'web')]
     [string]$Command = 'doctor',
     [switch]$NoBump,
     [switch]$Release,
@@ -283,6 +284,59 @@ function Build-Release($T) {
     Say "SHA-256 $hash"
 }
 
+# ---- Website ----------------------------------------------------------------
+function Get-Library([string]$Name, [string]$Url, [string]$Sha256) {
+    $file = Join-Path (New-Dir (Join-Parts $Root 'local' 'lib')) $Name
+    if (-not (Test-Path -LiteralPath $file)) {
+        Say "Downloading $Name"
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $Url -OutFile $file -UseBasicParsing
+    }
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $Sha256) {
+        Remove-Item -LiteralPath $file -Force
+        throw "$Name does not match its expected SHA-256."
+    }
+    return $file
+}
+
+function Build-Web($T) {
+    Assert-Jdk $T
+    $central = 'https://repo1.maven.org/maven2'
+    $teavm = Get-Library 'teavm-cli-0.14.1-all.jar' "$central/org/teavm/teavm-cli/0.14.1/teavm-cli-0.14.1-all.jar" `
+        '7677bf653e59a8b515dddaad760bc18c51b3ecc78bec3f98cf2e3314259c2e26'
+    $cli = Get-Library 'commons-cli-1.9.0.jar' "$central/commons-cli/commons-cli/1.9.0/commons-cli-1.9.0.jar" `
+        'd3d530d0f28fd0fbbffe2b0b338f70e8cb96f1605579e2e3abd4db29cac24e69'
+
+    $work = Reset-Dir (Join-Path $Build 'web')
+    $classes = New-Dir (Join-Path $work 'classes')
+    $site = Join-Path $work 'site'
+    $web = Join-Path $Root 'web'
+    Say 'Compiling the translator to JavaScript'
+    Invoke-Javac $T @((Join-Parts $Root 'core' 'src' 'main' 'java'), (Join-Parts $web 'src' 'main' 'java')) $classes @($teavm)
+    Copy-Item -LiteralPath (Join-Path $web 'site') -Destination $site -Recurse
+    # web/teavm registers plugins that are missing from the TeaVM bundle.
+    $cp = @((Join-Path $web 'teavm'), $teavm, $cli) -join [IO.Path]::PathSeparator
+    Invoke-Tool (Get-Jdk-Tool $T 'java') @('-cp', $cp, 'org.teavm.cli.TeaVMRunner', '-t', 'js', '--js-module-type', 'es2015',
+        '-O', '2', '-m', '-d', $site, '-f', 'engine.js', '-p', $classes, "$AppId.web.WebApi")
+    if (-not (Test-Path -LiteralPath (Join-Path $site 'engine.js'))) { throw 'TeaVM produced no engine.js' }
+
+    Say 'Checking it against the same expected results as the app'
+    $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $node) { throw 'Node.js is needed to test the website.' }
+    # Node reads ES modules from .mjs files.
+    $module = Join-Path $work 'engine.mjs'
+    Copy-Item -LiteralPath (Join-Path $site 'engine.js') -Destination $module
+    Invoke-Tool $node.Source @((Join-Parts $web 'test' 'golden.mjs'), $module, (Join-Parts $Root 'core' 'src' 'test' 'golden'))
+
+    # A new address for each build, so browsers never mix old and new files.
+    $stamp = (Get-FileHash -LiteralPath $module -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant() + (Get-AppVersion).Code
+    foreach ($name in 'index.html', 'app.js') {
+        $file = Join-Path $site $name
+        Write-Text $file ([IO.File]::ReadAllText($file).Replace('__BUILD__', $stamp))
+    }
+    Say "Built $site"
+}
+
 function Install-App($T) {
     if (-not $T.Adb) { throw 'adb not found. Run: .\build.ps1 doctor' }
     if ($Release) {
@@ -344,5 +398,6 @@ switch ($Command) {
     'debug'   { Build-Debug $tools }
     'release' { Build-Release $tools }
     'install' { Install-App $tools }
+    'web'     { Build-Web $tools }
 }
 exit 0
