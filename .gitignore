@@ -1,0 +1,10 @@
+/build/
+/dist/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.sha256
+/local/

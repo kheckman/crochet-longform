@@ -1,0 +1,97 @@
+name: Build
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+
+jobs:
+  # Every branch: tests and a debug build, with no access to the signing key.
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Doctor, test, debug build
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          foreach ($c in 'doctor', 'test', 'debug') {
+            ./build.ps1 $c
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  # main only: publishes a release when versionCode has not been released yet.
+  release:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: What to publish
+        id: version
+        env:
+          HAS_KEY: ${{ secrets.CROCHET_KEYSTORE_BASE64 != '' }}
+        run: |
+          base=$(sed -n 's/^versionBase=//p' version.properties)
+          code=$(sed -n 's/^versionCode=//p' version.properties)
+          tag="v$base.$code"
+          kind=release
+          if [ "$HAS_KEY" != true ]; then tag="$tag-test"; kind=test; fi
+          tags=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
+          if grep -qxF "$tag" <<< "$tags"; then kind=none; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "$tag kind=$kind"
+
+      # Until the permanent key exists: a debug build. The test key is kept in
+      # the Actions cache, so test builds can update each other.
+      - name: Test key
+        if: steps.version.outputs.kind == 'test'
+        uses: actions/cache@v4
+        with:
+          path: ~/.crochet-longform/debug.p12
+          key: test-key-v1
+      - name: Test build
+        if: steps.version.outputs.kind == 'test'
+        shell: pwsh
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          ./build.ps1 debug
+
+      - name: Signed build
+        if: steps.version.outputs.kind == 'release'
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CROCHET_KEYSTORE_BASE64 }}
+          CROCHET_KEYSTORE_PASSWORD: ${{ secrets.CROCHET_KEYSTORE_PASSWORD }}
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          $env:CROCHET_KEYSTORE = Join-Path $env:RUNNER_TEMP 'release.p12'
+          try {
+            [IO.File]::WriteAllBytes($env:CROCHET_KEYSTORE, [Convert]::FromBase64String($env:KEYSTORE_BASE64.Trim()))
+            ./build.ps1 release -NoBump
+          } finally {
+            Remove-Item $env:CROCHET_KEYSTORE -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Publish
+        if: steps.version.outputs.kind != 'none'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          KIND: ${{ steps.version.outputs.kind }}
+        run: |
+          git log -1 --format=%B > notes.txt
+          extra=()
+          if [ "$KIND" = test ]; then extra=(--prerelease); fi
+          gh release create "$TAG" dist/* "${extra[@]}" \
+            --target "$GITHUB_SHA" --title "Crochet Longform ${TAG#v}" --notes-file notes.txt
