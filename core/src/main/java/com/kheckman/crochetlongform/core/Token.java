@@ -15,6 +15,7 @@ final class Token {
             // Likely scanning mistakes stay whole, so they can be flagged.
             + "|(?<scan>\\b(?:5c|5t|5ts|5p|h?d0|hclc|5l)\\b)"
             + "|(?<slst>\\bsl\\.?[ -]?sts?\\b\\.?)"
+            + "|(?<full>\\b(?:half double|half treble|double treble|single|double|treble) crochets?\\b(?! (?:st|stitch)))"
             + "|(?<made>\\b(?:hdc|htr|dtr|sc|dc|tr)[ -](?:inc|dec)\\b)"
             + "|(?<invdec>\\binv(?:isible|\\.)?[ -]?dec\\b)"
             + "|(?<post>\\b[fb]p[ -]?(?:hdc|htr|dtr|sc|dc|tr)\\b)"
@@ -96,6 +97,10 @@ final class Token {
                 text = text.toLowerCase().replace(".", "").endsWith("ts") ? "sl sts" : "sl st";
             } else if (m.group("invdec") != null) {
                 text = "inv dec";
+            } else if (m.group("full") != null) {
+                text = shortName(text.toLowerCase());
+            } else if (m.group("magic") != null) {
+                text = text.toLowerCase();
             } else if (m.group("made") != null) {
                 text = text.replace('-', ' ');
             } else if (m.group("post") != null) {
@@ -114,11 +119,30 @@ final class Token {
                 }
                 type = Type.SEPARATOR;
             } else if (m.group("symbol") != null) {
-                type = Type.SYMBOL;
+                type = text.equals("&") ? Type.WORD : Type.SYMBOL;
+                text = text.equals("&") ? "and" : text;
             }
             tokens.add(new Token(type, text, m.start(), m.end()));
         }
         return tokens;
+    }
+
+    /** Names written in full follow the same rules as their abbreviations. */
+    private static String shortName(String name) {
+        switch (name.substring(0, name.lastIndexOf(' '))) {
+            case "single":
+                return "sc";
+            case "half double":
+                return "hdc";
+            case "double":
+                return "dc";
+            case "half treble":
+                return "htr";
+            case "double treble":
+                return "dtr";
+            default:
+                return "tr";
+        }
     }
 
     /** "sts. in" is an abbreviation. "around. Turn" ends a sentence. */

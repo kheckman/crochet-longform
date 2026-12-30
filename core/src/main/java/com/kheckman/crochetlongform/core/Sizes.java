@@ -11,6 +11,9 @@ final class Sizes {
     private static final Pattern NAMES = Pattern.compile(
             "(?i)^sizes?\\b[^:]*:\\s*(.+)$");
 
+    private static final Pattern COUNTED = Pattern.compile(
+            "(?i)sts?|stitch(es)?|times?|x|chs?|chains?|sps?|sc|hdc|dc|htr|tr|rows?|rounds?|rnds?|inch(es)?|in|cm|yards?|yds?");
+
     private Sizes() {
     }
 
@@ -51,8 +54,12 @@ final class Sizes {
                 last &= tokens.get(j).type == Token.Type.SEPARATOR;
             }
             boolean follows = i > 0 && tokens.get(i - 1).type == Token.Type.NUMBER;
+            // "24 (28) sts" gives two sizes. "sc 8 (9), ch 1" gives a stitch count in the middle of a row.
+            if (values.size() == 1 && (close + 1 >= tokens.size() || !COUNTED.matcher(tokens.get(close + 1).text).matches())) {
+                continue;
+            }
             // A lone number at the end of a row is its stitch count.
-            if (values.size() == 1 && (last || !follows) || !follows && last) {
+            if (!follows && (last || values.size() == 1)) {
                 continue;
             }
             int from = follows ? i - 1 : i;

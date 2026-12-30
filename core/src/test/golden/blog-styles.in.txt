@@ -1,0 +1,23 @@
+#define inc 2 single crochet in the same stitch
+#define dec single crochet 2 stitches together
+Rnd 1: sc x 6 into a magic ring (6)
+Rnd 2-5: sc x 30 (30) 4 rounds
+Rnd 6: (sc x 4, sc inc) x 5 (30)
+Row 7: sc in the 2nd ch from your hook, sc x 7 (8), ch 1 & turn at the end of each row.
+Rnd 8: Make 2 sc in each St around (40), ss, & ch 1
+Rnd 9: 6 Inc [12]
+Rnd 10: BLO 10 sc [10]
+Rnd 11: (3 sc, Inc) 4x [20]
+Rnd 12: MR - 6x SC into the ring {6}
+Round 13: 8 single crochets into Magic Ring
+Round 14: increase 8 times (16 stitches)
+Round 15: *single crochet in next stitch, increase* (24 stitches)
+Rnd 16: (sc in next 4 st, dec) repeat 5 times [25]
+Rnd 17: sc in all 25 st [25]
+Rnd 18: inc in all 6 st [12]
+Rnd 19: (3sc in next st, 1sc) repeat 4 times
+Rnd 20: start 8 sc in a magic ring [8]
+Rnd 21: sc inc, sc x 4, make 3sc in the final ch.
+Rnd 22: ss x 4, break yarn and pull through.
+Rnd 23: 8 Slst [8]
+Rnd 24: sc in next 3 sts (12), inc around.

@@ -4,7 +4,7 @@
 - Milestone 1 (build + hello world): done, confirmed on the phone 2026-12-30.
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
 - Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
-- Milestone 4 (web links): released as 0.4.7 for testing. Waiting for Kyle to try real pattern pages.
+- Milestone 4 (web links): released as 0.4.7, wording fixes in 0.4.8. One real blog read correctly through the website. Waiting for Kyle to try real pattern pages.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
 - Next: Milestone 5 (PDF text), only after Milestone 4 works on the phone.
@@ -53,6 +53,8 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Anything unclear becomes an `Issue`. Output is blocked until every issue is answered. Answers live in `Options`.
 - `inc` and `dec` take the pattern's only plain stitch. With several, the app asks. "sc inc" is explicit.
 - "3 dc in next 3 sts" asks: one in each, or three in every one. "MC" asks: main color or magic circle.
+- "24 (28) sts" is two sizes. "sc 8 (9), ch 1" is a stitch count in the middle of a row. Anything else asks.
+- Stitch names written in full ("single crochet") are read as their abbreviations.
 - Unknown words: short words not in `BuiltIn.ENGLISH`, or words without a vowel, are flagged.
 - UK patterns keep UK stitch names in the output, with a note.
 - Repeat bodies are always one sentence, so it is clear where a repeat ends.

@@ -170,6 +170,13 @@ final class RowParser {
                     at++;
                     structure(out, t.text, "There is a closing bracket without an opening one.");
                     break;
+                case SYMBOL:
+                    if (isDash(at)) {
+                        at++;
+                        break;
+                    }
+                    clause(out, end);
+                    break;
                 default:
                     clause(out, end);
                     break;
@@ -370,6 +377,11 @@ final class RowParser {
             return;
         }
         if (numbers && close > open + 1) {
+            if (close == open + 2 && hasWords(out) && isRunningCount(at)) {
+                String count = number(open + 1);
+                out.add(Piece.note("(" + count + (count.equals("1") ? " stitch)" : " stitches)")));
+                return;
+            }
             String key = "group:" + original;
             decide(out, key, original, "This number in brackets is not at the end of the row, "
                     + "so it might be a stitch count, a size or a note.");
@@ -379,6 +391,19 @@ final class RowParser {
         if (!text.isEmpty()) {
             out.add(Piece.note("(" + Wording.polish(text) + ")"));
         }
+    }
+
+    /** True if only finishing steps follow, as in "sc 8 (9), ch 1 and turn". */
+    private boolean isRunningCount(int from) {
+        for (int i = from; i < tokens.size(); i++) {
+            Entry e = entryAt(i);
+            boolean finishing = e != null && (e.kind == Kind.CHAIN || e.text.equals("slip stitch"));
+            if (type(i) == Type.CLOSE && matching(i) < from || isActionAt(i) && !finishing
+                    || tokens.get(i).isAny("inc", "dec")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean known(int from, int to) {
@@ -547,6 +572,10 @@ final class RowParser {
         if (type(at) == Type.NUMBER) {
             countAt = at;
             count = sized(at++);
+            if (type(at) == Type.TIMES) {
+                // "6x sc"
+                at++;
+            }
         }
         String size = "";
         if (tokens.get(at).text.matches("\\d+-[A-Za-z]+")) {
@@ -719,7 +748,7 @@ final class RowParser {
         while (at < end) {
             Type t = type(at);
             if (t == Type.SEPARATOR || t == Type.OPEN || t == Type.CLOSE || t == Type.STAR
-                    || t == Type.DOUBLE_STAR && !tokens.get(at - 1).isAny("at", "to", "from")) {
+                    || at > from && isDash(at) || t == Type.DOUBLE_STAR && !tokens.get(at - 1).isAny("at", "to", "from")) {
                 break;
             }
             if (at > from && tokens.get(at).isAny("and", "then") && startsAction(at + 1, end)) {
@@ -763,7 +792,7 @@ final class RowParser {
         }
 
         boolean isNext() {
-            return adjective.isEmpty() || adjective.matches("next|last|first|following|remaining");
+            return adjective.isEmpty() || adjective.matches("next|last|final|first|following|remaining");
         }
 
         /** Just "in next st", which adds nothing to an increase. */
@@ -885,14 +914,15 @@ final class RowParser {
         if (preposition.equals("in") || preposition.equals("into")) {
             place.loop = takeLoopOf(end);
         }
-        if (at < end && tokens.get(at).isAny("each", "ea", "every")) {
+        if (at < end && (tokens.get(at).isAny("each", "ea", "every")
+                || tokens.get(at).is("all") && at + 1 < end && type(at + 1) == Type.NUMBER)) {
             place.each = true;
             at++;
         }
         while (at < end && tokens.get(at).isAny("of", "the")) {
             at++;
         }
-        while (at < end && (tokens.get(at).isAny("next", "first", "last", "same", "previous", "prev", "rem", "remaining",
+        while (at < end && (tokens.get(at).isAny("next", "first", "last", "final", "same", "previous", "prev", "rem", "remaining",
                 "foll", "following", "other", "corner", "center", "centre", "beginning", "beg")
                 || tokens.get(at).text.matches("(?i)\\d+(st|nd|rd|th)"))) {
             // "in corner" on its own names the place.
@@ -1193,6 +1223,13 @@ final class RowParser {
         return tokens.get(index).type;
     }
 
+    /** A dash between two steps, not one inside a word. */
+    private boolean isDash(int index) {
+        Token t = tokens.get(index);
+        return t.type == Type.SYMBOL && t.text.equals("-") && index > 0 && tokens.get(index - 1).end < t.start
+                && index + 1 < tokens.size() && tokens.get(index + 1).start > t.end;
+    }
+
     private boolean isSeparator(int index) {
         return type(index) == Type.SEPARATOR;
     }
@@ -1259,6 +1296,9 @@ final class RowParser {
             return false;
         }
         if (type(index) == Type.NUMBER) {
+            if (index + 2 < end && type(index + 1) == Type.TIMES && isActionAt(index + 2)) {
+                return true;
+            }
             return index + 1 < end && (isActionAt(index + 1) || isSizedStitch(index + 1, end)) && !isTimes(index, end);
         }
         return isActionAt(index) || isSizedStitch(index, end);

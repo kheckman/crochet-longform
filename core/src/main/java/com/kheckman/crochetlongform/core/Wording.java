@@ -2,7 +2,7 @@ package com.kheckman.crochetlongform.core;
 
 /** Small grammar fixes for the finished sentences. */
 final class Wording {
-    private static final String ORDER = "first|next|last|same|top|previous|following|remaining|beginning|center|centre|corner|"
+    private static final String ORDER = "first|next|last|final|same|top|previous|following|remaining|beginning|center|centre|corner|"
             + "turning|magic|base|front loop|back loop|right side|wrong side|hook|\\d+(?:st|nd|rd|th)";
 
     private Wording() {
