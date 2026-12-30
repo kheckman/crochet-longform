@@ -16,6 +16,12 @@
 A push without a new `versionCode` is built and tested but not released.
 Other branches are built and tested only; that job cannot read the signing key.
 
+## Website
+- `crochet.heckman.party`, on GitHub Pages, published by `.github/workflows/web.yml` on every push to `main`. DNS is a CNAME at GoDaddy: `crochet` > `kheckman.github.io`. Pages source must be "GitHub Actions".
+- `build.ps1 web` compiles `core` to JavaScript with TeaVM 0.14.1 (pinned by SHA-256), so the site and app share one translator. `web/test/golden.mjs` checks it against the same golden files.
+- The TeaVM bundle lost its plugin list. `web/teavm/META-INF/services` supplies it.
+- `web/site` is the page: paste only, same four steps, result and reading mode. Everything stays in the browser's `localStorage`. "Download APK" links look up the newest release.
+
 ## Decisions
 - Plain Java (`--release 11`), framework APIs only, no Gradle, no third-party libraries yet.
 - App id `com.kheckman.crochetlongform` (permanent). Debug builds add `.debug`, so both can be installed.
@@ -52,6 +58,8 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), and the translator
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
+
+- `web`: `WebApi` (strings in, JSON out), the page, and its test
 
 ## Commands (PC, optional)
     powershell -ExecutionPolicy Bypass -File .\build.ps1 doctor

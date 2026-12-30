@@ -1,0 +1,402 @@
+import { isolate, hint, known, translate } from './engine.js?v=__BUILD__';
+
+const view = document.getElementById('view');
+const dialog = document.getElementById('dialog');
+const STEPS = ['text', 'terms', 'check', 'words'];
+const SOURCES = {
+  PATTERN_EDIT: 'You changed this for this pattern', PATTERN_GUIDE: "From the pattern's own guide",
+  SAVED: 'From your saved abbreviations', BUILT_IN: 'Built in',
+};
+
+// ---- Storage: everything stays in this browser ----------------------------------
+
+function load(name) {
+  try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
+}
+function store(name, value) {
+  try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* Private browsing: this visit still works. */ }
+}
+let session = load('session');
+let saved = load('saved') ?? { US: {}, UK: {} };
+let awake = null;
+
+const save = () => store('session', session);
+
+function begin(text) {
+  const found = JSON.parse(isolate(text));
+  session = {
+    original: text, source: found.text, removed: found.removed, terms: null, size: -1,
+    edits: {}, decisions: {}, done: [], doneFor: '', generated: false,
+  };
+  save();
+}
+
+function run() {
+  const terms = session.terms ?? 'US';
+  const flat = map => Object.entries(map).map(([key, value]) => `${key}\0${value}\0`).join('');
+  return JSON.parse(translate(session.source, terms, String(session.size),
+    flat(session.edits), flat(saved[terms]), flat(session.decisions)));
+}
+
+// ---- Building the page ----------------------------------------------------------
+
+function el(tag, options = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(options)) {
+    if (name === 'on') node.addEventListener('click', value);
+    else if (name in node && name !== 'list') node[name] = value;
+    else node.setAttribute(name, value);
+  }
+  node.append(...children.filter(child => child !== null && child !== undefined));
+  return node;
+}
+const button = (text, on, className = '') => el('button', { type: 'button', className, on }, text);
+const soft = text => el('p', { className: 'soft' }, text);
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function problem(text) {
+  view.querySelector('.problem')?.remove();
+  const box = el('p', { className: 'problem', role: 'alert' }, text);
+  view.querySelector('.buttons:last-of-type').before(box);
+  box.scrollIntoView({ block: 'nearest' });
+}
+
+function row(heading, detail, small, on) {
+  return el('button', { type: 'button', className: 'row', on }, el('strong', {}, heading),
+    detail ? el('span', {}, detail) : null, small ? el('small', {}, small) : null);
+}
+
+function go(name) {
+  if (location.hash === `#${name}`) render();
+  else location.hash = name;
+}
+
+function render() {
+  const name = location.hash.slice(1) || 'start';
+  dialog.close();
+  const pages = { start, text, terms, check, words, result, reading };
+  // Without a pattern, every other page would be empty.
+  const page = session && pages[name] ? name : 'start';
+  document.body.classList.toggle('reading', page === 'reading');
+  keepAwake(page === 'reading');
+  view.replaceChildren();
+  pages[page]();
+  window.scrollTo(0, 0);
+  if (page === 'reading') returnToPlace();
+  view.focus({ preventScroll: true });
+}
+
+/** Redraws after an answer without losing the reader's place on the page. */
+function refresh() {
+  save();
+  const top = window.scrollY;
+  view.replaceChildren();
+  ({ check, words })[location.hash.slice(1)]();
+  window.scrollTo(0, top);
+}
+
+function navigation(step, next, label = 'Next') {
+  return el('div', { className: 'buttons' },
+    button('Back', () => go(step === 0 ? 'start' : STEPS[step - 1])), button(label, next, 'main'));
+}
+
+// ---- Start ----------------------------------------------------------------------
+
+function start() {
+  const box = el('textarea', { id: 'paste', placeholder: 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)', spellcheck: false });
+  const use = () => {
+    const text = box.value;
+    if (!text.trim()) {
+      problem('Paste some pattern text first.');
+      return;
+    }
+    if (/^\s*https?:\/\/\S+\s*$/.test(text)) {
+      problem("This page can't open links. Copy the pattern's text and paste that instead.");
+      return;
+    }
+    begin(text);
+    go('text');
+  };
+  view.append(
+    el('h1', {}, 'Crochet shorthand, written out'),
+    el('p', {}, 'Paste a pattern to get each row in full sentences. You check anything unclear before it is written out.'),
+    el('label', { htmlFor: 'paste' }, 'Pattern text'), box,
+    el('div', { className: 'buttons' }, button('Use this', use, 'main'),
+      session ? button('Continue last pattern', () => go(session.generated ? 'result' : 'text')) : null));
+}
+
+// ---- 1: Pattern text ------------------------------------------------------------
+
+function text() {
+  const box = el('textarea', { id: 'source', value: session.source, spellcheck: false });
+  box.rows = Math.min(30, session.source.split('\n').length + 2);
+  box.addEventListener('input', () => { session.source = box.value; save(); });
+  let extra = null;
+  if (session.removed > 0) {
+    extra = el('div', {},
+      el('p', {}, count(session.removed, "line that didn't look like part of the pattern was left out.",
+        "lines that didn't look like part of the pattern were left out.")),
+      button('Show all the text', () => { session.source = session.original; session.removed = 0; save(); render(); }));
+  } else if (session.source === session.original) {
+    extra = button('Find the pattern again', () => {
+      const found = JSON.parse(isolate(session.original));
+      session.source = found.text;
+      session.removed = found.removed;
+      save();
+      render();
+    });
+  }
+  view.append(el('h1', {}, '1 of 4: Pattern text'),
+    el('label', { htmlFor: 'source' }, 'Check that this is the whole pattern and nothing else. You can edit it here.'),
+    box, ...(extra ? [extra] : []),
+    navigation(0, () => session.source.trim() ? go('terms') : problem('There is no pattern text.')));
+}
+
+// ---- 2: Terms and size ----------------------------------------------------------
+
+function options(name, legend, items) {
+  const set = el('fieldset', { style: 'border:0;padding:0;margin:1rem 0' }, el('legend', {}, legend));
+  for (const [label, help, checked, choose] of items) {
+    const input = el('input', { type: 'radio', name, checked });
+    input.addEventListener('change', () => { choose(); save(); });
+    set.append(el('label', { className: 'option' }, input, el('span', {}, label, help ? el('small', {}, help) : null)));
+  }
+  return set;
+}
+
+function terms() {
+  const clue = JSON.parse(hint(session.source));
+  if (session.terms === null && clue.terms) session.terms = clue.terms;
+  save();
+  view.append(el('h1', {}, '2 of 4: US or UK terms'), el('p', {}, clue.reason));
+  if (!clue.terms) view.append(soft("If you're not sure, most patterns online use US terms."));
+  view.append(options('terms', 'Which terms does the pattern use?', [
+    ['US terms', 'Has single crochet (sc) and half double crochet (hdc)', session.terms === 'US', () => { session.terms = 'US'; }],
+    ['UK terms', 'Has half treble (htr). A UK double crochet is a US single crochet.', session.terms === 'UK', () => { session.terms = 'UK'; }],
+  ]));
+  const sizes = run().sizes;
+  if (session.size >= sizes.length) session.size = -1;
+  if (sizes.length) {
+    view.append(options('size', 'Which size are you making?', [
+      ['Keep all sizes', null, session.size < 0, () => { session.size = -1; }],
+      ...sizes.map((size, i) => [size, null, session.size === i, () => { session.size = i; }]),
+    ]));
+  }
+  view.append(navigation(1, () => session.terms ? go('check') : problem('Choose US or UK terms first.')));
+}
+
+// ---- 3: Things to check ---------------------------------------------------------
+
+function check() {
+  const result = run();
+  const left = result.issues.length;
+  view.append(el('h1', {}, '3 of 4: Things to check'), ...result.notices.map(notice => el('p', {}, notice)),
+    el('p', {}, left ? count(left, 'thing needs your answer. Select it to choose.', 'things need your answer. Select each one to choose.')
+      : 'Nothing is left to check.'),
+    ...result.issues.map(issue => row(issue.token, issue.reason, `In: ${issue.line}`, () => ask(issue))));
+
+  const answers = Object.entries(session.decisions), edits = Object.entries(session.edits);
+  if (answers.length || edits.length) {
+    view.append(el('h2', {}, 'Your answers'), soft('Select an answer to change it.'));
+    for (const [key, value] of answers) {
+      const token = key.replace(/^(group|each):/, '').replace(/^structure:(.*?):.*$/s, '$1');
+      const meaning = { verbatim: 'keep as written', ignore: 'leave out' }[value] ?? 'answered';
+      view.append(row(`${token}: ${meaning}`, null, null, () => { delete session.decisions[key]; refresh(); }));
+    }
+    for (const [key, value] of edits) {
+      view.append(row(`${key}: ${value.replace(/^=/, 'same as ')}`, null, null, () => { delete session.edits[key]; refresh(); }));
+    }
+  }
+  view.append(navigation(2, () => run().issues.length ? problem('Answer the items on this page first.') : go('words')));
+}
+
+function popup(title, ...children) {
+  dialog.replaceChildren(el('h2', {}, title), ...children);
+  dialog.showModal();
+}
+
+function ask(issue) {
+  const pick = (label, action) => button(label, () => { dialog.close(); action(); });
+  popup(issue.token, el('div', { className: 'choices' },
+    ...(issue.definable ? [
+      pick('Type what it means…', () => define(issue.key, issue.token, '', false)),
+      pick('Same as another abbreviation…', () => pickKnown(issue)),
+    ] : []),
+    ...issue.choices.map(choice => pick(choice.label, () => {
+      if (choice.definition !== null) session.edits[issue.key] = choice.definition;
+      else session.decisions[issue.key] = choice.decision;
+      refresh();
+    }))), button('Cancel', () => dialog.close()));
+}
+
+function pickKnown(issue) {
+  popup('Same as another abbreviation', el('div', { className: 'choices' },
+    ...Object.entries(JSON.parse(known(session.terms ?? 'US'))).map(([key, meaning]) =>
+      button(`${key}: ${meaning}`, () => { session.edits[issue.key] = `=${key}`; dialog.close(); refresh(); }))),
+  button('Cancel', () => dialog.close()));
+}
+
+// ---- 4: Abbreviations -----------------------------------------------------------
+
+function words() {
+  const { glossary } = run();
+  view.append(el('h1', {}, '4 of 4: Abbreviations'),
+    soft(glossary.length ? 'This is how each abbreviation will be written out. Select one to change it.'
+      : 'No abbreviations were found in this text.'),
+    ...glossary.map(entry => row(entry.key, entry.text, SOURCES[entry.source],
+      () => define(entry.key, entry.key, entry.text, entry.source === 'PATTERN_GUIDE'))),
+    navigation(3, () => {
+      // A changed meaning can raise a new question.
+      if (run().issues.length) { go('check'); return; }
+      session.generated = true;
+      save();
+      go('result');
+    }, 'Write it out'));
+}
+
+function define(key, shown, meaning, inGuide) {
+  const mine = saved[session.terms ?? 'US'];
+  const box = el('input', { type: 'text', value: meaning, id: 'meaning', autocomplete: 'off' });
+  const always = el('input', { type: 'checkbox' });
+  const form = el('form', { method: 'dialog' }, el('label', { htmlFor: 'meaning' }, 'Meaning'), box,
+    // "R" is read from each pattern, so it has no permanent meaning.
+    key === 'r' ? null : el('label', { className: 'option' }, always, 'Also use this for future patterns'),
+    el('div', { className: 'buttons' }, button('Cancel', () => dialog.close()),
+      meaning ? button('Reset', () => {
+        delete session.edits[key];
+        delete mine[key];
+        store('saved', saved);
+        dialog.close();
+        refresh();
+      }) : null, el('button', { type: 'submit', className: 'main' }, 'Save')));
+  form.addEventListener('submit', () => {
+    const value = box.value.replace(/\s+/g, ' ').trim();
+    if (!value) return;
+    if (always.checked) {
+      mine[key] = value;
+      store('saved', saved);
+    }
+    // The pattern's guide outranks saved meanings, so this pattern needs its own edit too.
+    if (always.checked && !inGuide) delete session.edits[key];
+    else session.edits[key] = value;
+    delete session.decisions[key];
+    refresh();
+  });
+  popup(`What does “${shown}” mean?`, form);
+  box.focus();
+}
+
+// ---- Result ---------------------------------------------------------------------
+
+const UK_NOTE = 'These are UK stitch names.';
+
+/** The finished translation, or null if a question is still open. */
+function finished() {
+  const translation = run();
+  if (translation.issues.length || session.terms === null) {
+    // Replace this entry, so Back does not return to a page that cannot be shown.
+    location.replace(session.terms === null ? '#terms' : '#check');
+    return null;
+  }
+  return translation;
+}
+
+function styled(line) {
+  const parts = [];
+  let at = 0;
+  const label = line.type === 'ROW' ? line.text.indexOf(':') + 1 || line.text.length : 0;
+  const plain = (from, to) => {
+    if (from < label) {
+      parts.push(el('strong', {}, line.text.slice(from, Math.min(to, label))));
+      from = Math.min(to, label);
+    }
+    if (from < to) parts.push(line.text.slice(from, to));
+  };
+  for (const [from, to] of line.marks) {
+    plain(at, from);
+    parts.push(el('mark', {}, line.text.slice(from, to)));
+    at = to;
+  }
+  plain(at, line.text.length);
+  return parts;
+}
+
+function result() {
+  const translation = finished();
+  if (!translation) return;
+  const uk = session.terms === 'UK';
+  const full = (uk ? `${UK_NOTE}\n\n` : '') + translation.lines.map(line => line.text).join('\n\n');
+  const copy = button('Copy all', async () => {
+    try {
+      await navigator.clipboard.writeText(full);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = "Couldn't copy";
+    }
+    setTimeout(() => { copy.textContent = 'Copy all'; }, 2000);
+  });
+  view.append(el('h1', {}, 'Written out'),
+    el('div', { className: 'buttons' }, button('Reading mode', () => go('reading'), 'main'), copy,
+      navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
+      button('Print', () => window.print()), button('Review pattern', () => go('text')),
+      button('New pattern', () => go('start'))),
+    ...(uk ? [soft(UK_NOTE)] : []),
+    el('div', { className: 'lines' }, ...translation.lines.map(line => el(line.type === 'HEADING' ? 'h2' : 'p', {}, ...styled(line)))),
+    ...(translation.lines.some(line => line.marks.length) ? [soft('Highlighted words were kept as written.')] : []));
+}
+
+function reading() {
+  const translation = finished();
+  if (!translation) return;
+  const all = translation.lines.map(line => line.text).join('\n');
+  if (session.doneFor !== all) {
+    session.done = [];
+    session.doneFor = all;
+    save();
+  }
+  view.append(button('Leave reading mode', () => go('result')),
+    soft('Select a step when you finish it. Select it again to undo.'),
+    el('div', { className: 'lines' }, ...translation.lines.map((line, i) => {
+      if (line.type === 'HEADING') return el('h2', {}, ...styled(line));
+      const step = el('button', { type: 'button', className: 'step', 'aria-pressed': session.done.includes(i) }, ...styled(line));
+      step.addEventListener('click', () => {
+        const done = !session.done.includes(i);
+        session.done = done ? [...session.done, i] : session.done.filter(n => n !== i);
+        step.setAttribute('aria-pressed', done);
+        save();
+      });
+      return step;
+    })));
+}
+
+function returnToPlace() {
+  if (session.done.length) view.querySelector('.step[aria-pressed=false]')?.scrollIntoView({ block: 'center' });
+}
+
+/** Keeps the screen on while reading, where the browser allows it. */
+async function keepAwake(on) {
+  try {
+    if (on && !awake) awake = await navigator.wakeLock?.request('screen');
+    if (!on && awake) { const lock = awake; awake = null; await lock.release(); }
+  } catch { awake = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  // Browsers drop the lock when the page is hidden.
+  if (document.visibilityState === 'visible' && document.body.classList.contains('reading')) {
+    awake = null;
+    keepAwake(true);
+  }
+});
+
+// ---- Android app link: straight to the newest APK -------------------------------
+
+fetch('https://api.github.com/repos/kheckman/crochet-longform/releases/latest')
+  .then(reply => reply.ok ? reply.json() : Promise.reject(reply.status))
+  .then(release => {
+    const apk = release.assets.find(asset => asset.name.endsWith('.apk'));
+    if (apk) document.querySelectorAll('a.apk').forEach(link => { link.href = apk.browser_download_url; });
+  })
+  .catch(() => { /* The links already lead to the release page. */ });
+
+window.addEventListener('hashchange', render);
+render();
