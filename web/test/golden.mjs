@@ -59,5 +59,14 @@ for (const name of names) {
     console.log(`FAIL ${name}\n${actual}`);
   }
 }
+const page = JSON.parse(engine.page('<nav>Menu</nav><article><h2>Materials</h2><p>Yarn &amp; hook</p><ol><li>6 sc in MR (6)<li>inc around (12)</ol></article>'));
+if (!page.hasPattern || page.text !== 'Materials\n\nYarn & hook\n\n1. 6 sc in MR (6)\n2. inc around (12)') {
+  failed++;
+  console.log('FAIL web page', page);
+}
+if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
+  failed++;
+  console.log('FAIL link');
+}
 console.log(`${names.length - failed} of ${names.length} patterns match the app`);
 process.exit(failed ? 1 : 0);

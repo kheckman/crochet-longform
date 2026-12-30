@@ -1,7 +1,8 @@
-import { isolate, hint, known, translate } from './engine.js?v=__BUILD__';
+import { isolate, hint, known, link, page as readPage, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
+const HELPER = 'https://crochet-fetch.vercel.app/api/page';
 const STEPS = ['text', 'terms', 'check', 'words'];
 const SOURCES = {
   PATTERN_EDIT: 'You changed this for this pattern', PATTERN_GUIDE: "From the pattern's own guide",
@@ -74,9 +75,9 @@ function go(name) {
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
-  const pages = { start, text, terms, check, words, result, reading };
+  const pages = { start, text, terms, check, words, result, reading, extension };
   // Without a pattern, every other page would be empty.
-  const page = session && pages[name] ? name : 'start';
+  const page = name === 'extension' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
   keepAwake(page === 'reading');
   view.replaceChildren();
@@ -110,19 +111,94 @@ function start() {
       problem('Paste some pattern text first.');
       return;
     }
-    if (/^\s*https?:\/\/\S+\s*$/.test(text)) {
-      problem("This page can't open links. Copy the pattern's text and paste that instead.");
+    const address = link(text);
+    if (address) {
+      openLink(address, submit);
       return;
     }
     begin(text);
     go('text');
   };
+  const submit = button('Use this', use, 'main');
   view.append(
     el('h1', {}, 'Crochet shorthand, written out'),
-    el('p', {}, 'Paste a pattern to get each row in full sentences. You check anything unclear before it is written out.'),
-    el('label', { htmlFor: 'paste' }, 'Pattern text'), box,
-    el('div', { className: 'buttons' }, button('Use this', use, 'main'),
+    el('p', {}, 'Paste a pattern, or a link to one, to get each row in full sentences. You check anything unclear before it is written out.'),
+    el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
+    el('div', { className: 'buttons' }, submit,
       session ? button('Continue last pattern', () => go(session.generated ? 'result' : 'text')) : null));
+}
+
+// ---- Links ----------------------------------------------------------------------
+
+const BLOCKED = 'Open the page yourself, then use the browser extension or copy the pattern and paste it here.';
+const LINK_PROBLEMS = {
+  refused: `That site doesn't let the helper in. ${BLOCKED}`,
+  pdf: "That link is a PDF, which can't be read yet. Open it, copy the pattern and paste it here.",
+  type: "That link isn't a web page.",
+  address: "That link doesn't look right. Check it and try again.",
+  size: `That page is too large for the helper. ${BLOCKED}`,
+};
+
+/** Starts the review with the pattern from a page. Returns false if there is none. */
+function usePage(html) {
+  const found = JSON.parse(readPage(html));
+  if (!found.hasPattern) return false;
+  begin(found.text);
+  go('text');
+  return true;
+}
+
+async function openLink(address, submit) {
+  submit.disabled = true;
+  submit.textContent = 'Reading the page…';
+  let message = `The page couldn't be reached. ${BLOCKED}`;
+  try {
+    const reply = await fetch(HELPER, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: address }),
+    });
+    const body = await reply.json();
+    // The visitor may have moved on while the page was loading.
+    if (!submit.isConnected) return;
+    if (reply.ok) {
+      if (usePage(body.html)) return;
+      message = `No crochet rows were found on that page. If you can see the pattern there: ${BLOCKED}`;
+    } else {
+      message = LINK_PROBLEMS[body.problem] ?? message;
+    }
+  } catch { /* Offline, or the helper is down. */ }
+  if (!submit.isConnected) return;
+  submit.disabled = false;
+  submit.textContent = 'Use this';
+  problem(message);
+}
+
+/** The browser extension hands over a page by posting a message from inside this one. */
+window.addEventListener('message', event => {
+  if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'crochet-longform-page') return;
+  const { text, html } = event.data;
+  if (typeof text === 'string' && text.trim()) {
+    begin(text);
+    go('text');
+  } else if (typeof html === 'string' && !usePage(html)) {
+    go('start');
+    // Moving to the start page can redraw it, which would remove the message.
+    setTimeout(() => problem('No crochet rows were found on that page. Try selecting the pattern text first, then click the extension again.'), 100);
+  }
+});
+
+function extension() {
+  view.append(el('h1', {}, 'Browser extension'),
+    el('p', {}, 'On a pattern page, click the extension to open the pattern here. It reads the page you can see, so it also works on sites that need a sign-in or block links.'),
+    el('p', {}, 'To send only part of a page, select the text first.'),
+    el('h2', {}, 'Install it in Chrome or Edge on a computer'),
+    el('ol', {},
+      el('li', {}, el('a', { href: 'crochet-longform-extension.zip', download: '' }, 'Download the extension'), ' and unzip it into a folder you will keep.'),
+      el('li', {}, 'Open ', el('code', {}, 'chrome://extensions'), ' (or ', el('code', {}, 'edge://extensions'), ').'),
+      el('li', {}, 'Turn on Developer mode.'),
+      el('li', {}, 'Click Load unpacked and choose the unzipped folder.'),
+      el('li', {}, 'Click the puzzle-piece icon and pin Crochet Longform.')),
+    soft('It reads a page only when you click it, and sends it only to this site in your own browser. Chrome on phones has no extensions. Use the Android app there.'),
+    el('div', { className: 'buttons' }, button('Back', () => go('start'))));
 }
 
 // ---- 1: Pattern text ------------------------------------------------------------

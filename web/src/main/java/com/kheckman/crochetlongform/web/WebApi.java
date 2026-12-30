@@ -4,9 +4,11 @@ import com.kheckman.crochetlongform.core.Entry;
 import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternText;
+import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 import com.kheckman.crochetlongform.core.Translator;
+import com.kheckman.crochetlongform.core.WebPage;
 
 import org.teavm.jso.JSExport;
 
@@ -21,6 +23,19 @@ public final class WebApi {
     public static String isolate(String text) {
         PatternText.Isolated isolated = PatternText.isolate(text);
         return "{\"text\":" + quote(isolated.text) + ",\"removed\":" + isolated.removed + "}";
+    }
+
+    /** The web address if the text is just a link, or an empty string. */
+    @JSExport
+    public static String link(String text) {
+        String link = SharedText.asLink(text);
+        return link == null ? "" : link;
+    }
+
+    @JSExport
+    public static String page(String html) {
+        WebPage page = WebPage.read(html);
+        return "{\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + "}";
     }
 
     @JSExport

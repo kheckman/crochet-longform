@@ -21,6 +21,9 @@ footer { color: var(--soft); font-size: 1rem; border-top: 1px solid var(--card);
 footer p { margin: .25rem 0; }
 h1 { color: var(--accent); font-size: 1.7rem; line-height: 1.25; margin: .5rem 0; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .25rem; }
+li { margin: .5rem 0; }
+code { background: var(--card); padding: .1em .35em; border-radius: 6px; overflow-wrap: anywhere; }
+button:disabled { opacity: .6; cursor: default; }
 .soft { color: var(--soft); margin: .25rem 0; }
 textarea, input[type=text] {
   width: 100%; margin: .75rem 0; padding: 1rem; font: inherit; color: var(--text);

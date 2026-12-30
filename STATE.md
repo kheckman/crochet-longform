@@ -21,7 +21,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `crochet.heckman.party`, on GitHub Pages, published by `.github/workflows/web.yml` on every push to `main`. DNS is a CNAME at GoDaddy: `crochet` > `kheckman.github.io`. Pages source must be "GitHub Actions".
 - `build.ps1 web` compiles `core` to JavaScript with TeaVM 0.14.1 (pinned by SHA-256), so the site and app share one translator. `web/test/golden.mjs` checks it against the same golden files.
 - The TeaVM bundle lost its plugin list. `web/teavm/META-INF/services` supplies it.
-- `web/site` is the page: paste only, same four steps, result and reading mode. Everything stays in the browser's `localStorage`. "Download APK" links look up the newest release.
+- `web/site` is the page: pasted text or a link, same four steps, result and reading mode. Everything stays in the browser's `localStorage`. "Download APK" links look up the newest release.
+- Links go to `web/helper`, a Vercel function (project `crochet-fetch`, Hobby plan). It accepts only the site's origin and public https addresses, and returns the page's HTML without scripts. `WebPage` then reads it in the browser. It is NOT deployed by GitHub: redeploy by hand after changing it.
+- `web/extension` is a Chrome/Edge extension for pages that block the helper or need a sign-in. It posts the open page (or the selected text) to the site. Built into `crochet-longform-extension.zip` on the site, installed with "Load unpacked".
 
 ## Decisions
 - Plain Java (`--release 11`), framework APIs only, no Gradle, no third-party libraries yet.

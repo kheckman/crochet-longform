@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Crochet Longform",
+  "version": "1.0",
+  "description": "Sends the crochet pattern on this page to crochet.heckman.party to be written out in full sentences.",
+  "homepage_url": "https://crochet.heckman.party/",
+  "minimum_chrome_version": "102",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://crochet.heckman.party/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Write out this crochet pattern" },
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" }
+}

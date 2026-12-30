@@ -328,6 +328,10 @@ function Build-Web($T) {
     Copy-Item -LiteralPath (Join-Path $site 'engine.js') -Destination $module
     Invoke-Tool $node.Source @((Join-Parts $web 'test' 'golden.mjs'), $module, (Join-Parts $Root 'core' 'src' 'test' 'golden'))
 
+    Invoke-Tool $node.Source @((Join-Parts $web 'test' 'helper.mjs'))
+
+    Compress-Archive -Path (Join-Parts $web 'extension' '*') -DestinationPath (Join-Path $site 'crochet-longform-extension.zip')
+
     # A new address for each build, so browsers never mix old and new files.
     $stamp = (Get-FileHash -LiteralPath $module -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant() + (Get-AppVersion).Code
     foreach ($name in 'index.html', 'app.js') {
