@@ -1,7 +1,7 @@
 # Crochet Longform: STATE
 
 ## Status
-- Milestone 1 (build + hello world): written. Not yet proven: first cloud build, first install on the phone.
+- Milestone 1 (build + hello world): cloud build works, test release v0.1.1-test published 2026-12-30. Waiting for Kyle to confirm it installs on the phone.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - Until `setup-cloud.ps1` has run on the PC there is no permanent key. Pushes publish pre-release `v<version>-test` with the debug app. Its key lives in the Actions cache, which GitHub can drop after 7 unused days; then the debug app must be uninstalled once.
 - Next: Milestone 2 (share targets), only after Milestone 1 installs.
