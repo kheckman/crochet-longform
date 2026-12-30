@@ -101,4 +101,20 @@
     <string name="reading_help">Tap a step when you finish it. Tap again to undo.</string>
     <string name="kept_help">Highlighted words were kept as written.</string>
     <string name="uk_note">These are UK stitch names.</string>
+
+    <string name="version_check">%s\nTap to check for an update</string>
+    <string name="version_status">%1$s\n%2$s</string>
+    <string name="update_checking">Checking for an update\u2026</string>
+    <string name="update_none">You have the newest version</string>
+    <string name="update_offline">Couldn\'t check. Look at your connection, then tap to try again.</string>
+    <string name="update_debug">The test version of the app doesn\'t update itself</string>
+    <string name="update_available">Version %s is available</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Not now</string>
+    <string name="update_downloading">Downloading the update: %d%%</string>
+    <string name="update_confirm">Confirm the update on the screen that opens</string>
+    <string name="update_failed">The update couldn\'t be downloaded. Tap to try again.</string>
+    <string name="update_not_installed">The update was not installed. Your current version still works.</string>
+    <string name="update_permission">Android needs your permission once before this app can install its own updates. Turn on \u201CAllow from this source\u201D, then come back.</string>
+    <string name="open_settings">Open settings</string>
 </resources>

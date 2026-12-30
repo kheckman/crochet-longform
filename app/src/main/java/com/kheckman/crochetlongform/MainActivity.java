@@ -1,15 +1,20 @@
 package com.kheckman.crochetlongform;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -26,11 +31,15 @@ import java.util.concurrent.Executors;
 /** Home screen: receives shared items and offers the same inputs inside the app. */
 public final class MainActivity extends Activity {
     private static final int PICK_FILES = 1;
+    private static final int ALLOW_INSTALLS = 2;
+    private static final int MAX_NOTES = 600;
     private static final int PREVIEW_TEXT = 1500;
     private static final String HANDLED = "handled";
 
     /** One thread for the whole app, so two shares can never write the inbox at once. */
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+    /** Updates run apart from the inbox, so a slow download never holds up a pattern. */
+    private static final ExecutorService UPDATES = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private interface Loader {
@@ -53,6 +62,10 @@ public final class MainActivity extends Activity {
     private TextView note;
     private LinearLayout previews;
     private EditText input;
+    private TextView version;
+    /** The update waiting for permission to install, or null. */
+    private Updater.Release waiting;
+    private boolean updating;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,8 +90,9 @@ public final class MainActivity extends Activity {
         findViewById(R.id.pick_pdf).setOnClickListener(view -> pick("application/pdf", false));
         findViewById(R.id.pick_images).setOnClickListener(view -> pick("image/*", true));
         resume.setOnClickListener(view -> openSession());
-        TextView version = findViewById(R.id.version);
-        version.setText(readVersion());
+        version = findViewById(R.id.version);
+        version.setText(getString(R.string.version_check, readVersion()));
+        version.setOnClickListener(view -> checkForUpdate());
 
         intentHandled = savedInstanceState != null && savedInstanceState.getBoolean(HANDLED);
         boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
@@ -117,6 +131,12 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == PICK_FILES && resultCode == RESULT_OK && data != null) {
             receive(data);
+        } else if (requestCode == ALLOW_INSTALLS && waiting != null) {
+            if (getPackageManager().canRequestPackageInstalls()) {
+                install(waiting);
+            } else {
+                updateStatus(getString(R.string.update_available, waiting.name));
+            }
         }
     }
 
@@ -236,6 +256,103 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // ---- Updates ---------------------------------------------------------------
+
+    private void updateStatus(String status) {
+        version.setText(getString(R.string.version_status, readVersion(), status));
+    }
+
+    /** Runs update work in the background, with {@code problem} shown if it fails. */
+    private void update(int problem, UpdateWork work) {
+        updating = true;
+        UPDATES.execute(() -> {
+            try {
+                work.run();
+            } catch (IOException | RuntimeException e) {
+                Log.w("Crochet", "Update problem", e);
+                onScreen(() -> {
+                    updating = false;
+                    updateStatus(getString(problem));
+                });
+            }
+        });
+    }
+
+    private interface UpdateWork {
+        void run() throws IOException;
+    }
+
+    private void onScreen(Runnable action) {
+        MAIN.post(() -> {
+            if (!isDestroyed()) {
+                action.run();
+            }
+        });
+    }
+
+    private void checkForUpdate() {
+        if (updating) {
+            return;
+        }
+        if (getPackageName().endsWith(".debug")) {
+            updateStatus(getString(R.string.update_debug));
+            return;
+        }
+        updateStatus(getString(R.string.update_checking));
+        update(R.string.update_offline, () -> {
+            Updater.Release latest = Updater.latest();
+            onScreen(() -> {
+                updating = false;
+                if (latest.code > versionCode(ownPackage())) {
+                    offer(latest);
+                } else {
+                    updateStatus(getString(R.string.update_none));
+                }
+            });
+        });
+    }
+
+    private void offer(Updater.Release release) {
+        String title = getString(R.string.update_available, release.name);
+        updateStatus(title);
+        String notes = release.notes.length() <= MAX_NOTES
+                ? release.notes : release.notes.substring(0, MAX_NOTES) + "\u2026";
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(notes)
+                .setPositiveButton(R.string.update_now, (dialog, which) -> install(release))
+                .setNegativeButton(R.string.update_later, null)
+                .show();
+    }
+
+    private void install(Updater.Release release) {
+        if (updating) {
+            return;
+        }
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            waiting = release;
+            new AlertDialog.Builder(this)
+                    .setMessage(R.string.update_permission)
+                    .setPositiveButton(R.string.open_settings, (dialog, which) -> startActivityForResult(
+                            new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())),
+                            ALLOW_INSTALLS))
+                    .setNegativeButton(R.string.update_later, null)
+                    .show();
+            return;
+        }
+        waiting = null;
+        Context app = getApplicationContext();
+        updateStatus(getString(R.string.update_downloading, 0));
+        update(R.string.update_failed, () -> {
+            Updater.install(app, release, percent ->
+                    onScreen(() -> updateStatus(getString(R.string.update_downloading, percent))));
+            onScreen(() -> {
+                updating = false;
+                updateStatus(getString(R.string.update_confirm));
+            });
+        });
+    }
+
     // ---- Display ---------------------------------------------------------------
 
     private void showCard(int title) {
@@ -309,9 +426,13 @@ public final class MainActivity extends Activity {
     }
 
     private String readVersion() {
+        PackageInfo info = ownPackage();
+        return VersionLabel.format(info.versionName, versionCode(info));
+    }
+
+    private PackageInfo ownPackage() {
         try {
-            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return VersionLabel.format(info.versionName, versionCode(info));
+            return getPackageManager().getPackageInfo(getPackageName(), 0);
         } catch (PackageManager.NameNotFoundException e) {
             throw new IllegalStateException("Own package not found", e);
         }

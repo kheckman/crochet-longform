@@ -11,7 +11,7 @@
 ## How updates reach the phone
 1. Claude (or you) pushes to `main` with a higher `versionCode` in `version.properties`.
 2. GitHub Actions runs `build.ps1` (doctor, test, debug), then `release -NoBump`, and publishes a GitHub Release `v<versionName>` with the APK and its `.sha256`.
-3. The phone updates through Obtainium, or by opening the repo's `releases/latest` page. Milestone 7 adds the in-app updater.
+3. On the phone, tapping the version on the home screen checks GitHub, verifies the SHA-256 and installs through `PackageInstaller.Session` (`Updater`, `InstallReceiver`). First shipped in 0.3.6. Obtainium and the releases page still work.
 
 A push without a new `versionCode` is built and tested but not released.
 Other branches are built and tested only; that job cannot read the signing key.
