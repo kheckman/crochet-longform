@@ -1,0 +1,121 @@
+package com.kheckman.crochetlongform.web;
+
+import com.kheckman.crochetlongform.core.Entry;
+import com.kheckman.crochetlongform.core.Issue;
+import com.kheckman.crochetlongform.core.Options;
+import com.kheckman.crochetlongform.core.PatternText;
+import com.kheckman.crochetlongform.core.Terms;
+import com.kheckman.crochetlongform.core.Translation;
+import com.kheckman.crochetlongform.core.Translator;
+
+import org.teavm.jso.JSExport;
+
+import java.util.Map;
+
+/** The translator as seen from the web page. Every function takes plain strings and returns JSON. */
+public final class WebApi {
+    private WebApi() {
+    }
+
+    @JSExport
+    public static String isolate(String text) {
+        PatternText.Isolated isolated = PatternText.isolate(text);
+        return "{\"text\":" + quote(isolated.text) + ",\"removed\":" + isolated.removed + "}";
+    }
+
+    @JSExport
+    public static String hint(String text) {
+        Terms.Hint hint = Terms.detect(text);
+        return "{\"terms\":" + (hint.terms == null ? "null" : quote(hint.terms.name()))
+                + ",\"reason\":" + quote(hint.reason) + "}";
+    }
+
+    @JSExport
+    public static String known(String terms) {
+        StringBuilder out = new StringBuilder("{");
+        for (Map.Entry<String, String> entry : Translator.known(Terms.valueOf(terms)).entrySet()) {
+            comma(out).append(quote(entry.getKey())).append(':').append(quote(entry.getValue()));
+        }
+        return out.append('}').toString();
+    }
+
+    /** Maps arrive as key, value, key, value, with each part ended by the character U+0000. */
+    @JSExport
+    public static String translate(String source, String terms, String size, String edits, String saved, String decisions) {
+        Options options = new Options();
+        options.terms = Terms.valueOf(terms);
+        options.size = Integer.parseInt(size);
+        read(edits, options.patternEdits);
+        read(saved, options.saved);
+        read(decisions, options.decisions);
+        Translation result = Translator.translate(source, options);
+
+        StringBuilder out = new StringBuilder("{\"lines\":[");
+        for (Translation.Line line : result.lines) {
+            comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"text\":").append(quote(line.text))
+                    .append(",\"marks\":[");
+            for (int[] mark : line.marks) {
+                comma(out).append('[').append(mark[0]).append(',').append(mark[1]).append(']');
+            }
+            out.append("]}");
+        }
+        out.append("],\"issues\":[");
+        for (Issue issue : result.issues) {
+            comma(out).append("{\"key\":").append(quote(issue.key)).append(",\"token\":").append(quote(issue.token))
+                    .append(",\"line\":").append(quote(issue.line)).append(",\"reason\":").append(quote(issue.reason))
+                    .append(",\"definable\":").append(issue.definable).append(",\"choices\":[");
+            for (Issue.Choice choice : issue.choices) {
+                comma(out).append("{\"label\":").append(quote(choice.label)).append(",\"definition\":")
+                        .append(choice.definition == null ? "null" : quote(choice.definition)).append(",\"decision\":")
+                        .append(choice.decision == null ? "null" : quote(choice.decision)).append('}');
+            }
+            out.append("]}");
+        }
+        out.append("],\"glossary\":[");
+        for (Entry entry : result.glossary.values()) {
+            comma(out).append("{\"key\":").append(quote(entry.key)).append(",\"text\":").append(quote(entry.text))
+                    .append(",\"source\":").append(quote(entry.source.name())).append('}');
+        }
+        out.append("],\"notices\":").append(list(result.notices));
+        return out.append(",\"sizes\":").append(list(result.sizes)).append('}').toString();
+    }
+
+    private static void read(String flat, Map<String, String> into) {
+        int at = 0;
+        while (at < flat.length()) {
+            int key = flat.indexOf('\0', at);
+            int value = flat.indexOf('\0', key + 1);
+            into.put(flat.substring(at, key), flat.substring(key + 1, value));
+            at = value + 1;
+        }
+    }
+
+    private static String list(Iterable<String> items) {
+        StringBuilder out = new StringBuilder("[");
+        for (String item : items) {
+            comma(out).append(quote(item));
+        }
+        return out.append(']').toString();
+    }
+
+    private static StringBuilder comma(StringBuilder out) {
+        char last = out.charAt(out.length() - 1);
+        return last == '[' || last == '{' ? out : out.append(',');
+    }
+
+    private static String quote(String text) {
+        StringBuilder out = new StringBuilder("\"");
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"' || c == '\\') {
+                out.append('\\').append(c);
+            } else if (c < ' ') {
+                String hex = Integer.toHexString(c);
+                out.append("\\u").append("0000", 0, 4 - hex.length()).append(hex);
+            } else {
+                out.append(c);
+            }
+        }
+        return out.append('"').toString();
+    }
+}

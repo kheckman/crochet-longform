@@ -1,0 +1,26 @@
+name: Website
+on:
+  push:
+    branches: ['web']
+permissions:
+  contents: read
+jobs:
+  spike:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64 PATH=$JAVA_HOME_17_X64/bin:$PATH
+          M=https://repo1.maven.org/maven2/org/teavm/teavm-cli
+          V=$(curl -sf $M/maven-metadata.xml | sed -n 's:.*<release>\(.*\)</release>.*:\1:p'); echo "version $V"
+          curl -s $M/$V/ | grep -o 'href="[^"]*"' || true
+          curl -sfL -o cli.jar $M/$V/teavm-cli-$V-all.jar || curl -sfL -o cli.jar $M/$V/teavm-cli-$V.jar
+          ls -l cli.jar; sha256sum cli.jar
+          unzip -l cli.jar | grep -E 'JSExport|jso/JSBody|TeaVMRunner' || true
+          mkdir -p out/classes
+          javac --release 11 -cp cli.jar -d out/classes $(find core/src/main web/src/main -name '*.java')
+          java -jar cli.jar --help || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: cli.jar
