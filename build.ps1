@@ -315,8 +315,8 @@ function Build-Web($T) {
     Invoke-Javac $T @((Join-Parts $Root 'core' 'src' 'main' 'java'), (Join-Parts $web 'src' 'main' 'java')) $classes @($teavm)
     Copy-Item -LiteralPath (Join-Path $web 'site') -Destination $site -Recurse
     # web/teavm registers plugins that are missing from the TeaVM bundle.
-    $cp = @((Join-Path $web 'teavm'), $teavm, $cli) -join [IO.Path]::PathSeparator
-    Invoke-Tool (Get-Jdk-Tool $T 'java') @('-cp', $cp, 'org.teavm.cli.TeaVMRunner', '-p', $classes, '-t', 'js', '--js-module-type', 'es2015',
+    $cp = @($classes, (Join-Path $web 'teavm'), $teavm, $cli) -join [IO.Path]::PathSeparator
+    Invoke-Tool (Get-Jdk-Tool $T 'java') @('-cp', $cp, 'org.teavm.cli.TeaVMRunner', '-t', 'js', '--js-module-type', 'es2015',
         '-O', '2', '-m', '-d', $site, '-f', 'engine.js', "$AppId.web.WebApi")
     if (-not (Test-Path -LiteralPath (Join-Path $site 'engine.js'))) { throw 'TeaVM produced no engine.js' }
 
