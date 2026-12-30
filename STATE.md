@@ -3,7 +3,7 @@
 ## Status
 - Milestone 1 (build + hello world): done, confirmed on the phone 2026-12-30.
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
-- Milestone 3 (translator and Paste > Review > Output): released as 0.3.4 for testing. Waiting for Kyle to try real patterns.
+- Milestone 3 (translator and Paste > Review > Output): 0.3.4 crashed on every paste (`\b?` in a regex). 0.3.5 fixes it. Waiting for Kyle to try real patterns.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - Until `setup-cloud.ps1` has run on the PC there is no permanent key. Pushes publish pre-release `v<version>-test` with the debug app. Its key lives in the Actions cache, which GitHub can drop after 7 unused days; then the debug app must be uninstalled once.
 - Next: Milestone 4 (fetch web pages, find the pattern in them), only after Milestone 3 works on the phone.
@@ -32,6 +32,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Text counts as a link when only a short title surrounds the address (`SharedText.asLink`).
 
 ### Translator
+- Android's regex engine is ICU, which is stricter than desktop Java. It rejects a repeated `\b`. `AndroidRegexTest` guards against that; check new patterns against ICU too.
 - Flow: `PatternText.isolate` > `Translator` (sections, guide, row headers) > `RowParser` (one line) > `Piece` (joins sentences). Same text and options always give the same result.
 - Meanings are looked up in this order: this pattern's edits, the pattern's own guide, saved, built-in.
 - Anything unclear becomes an `Issue`. Output is blocked until every issue is answered. Answers live in `Options`.

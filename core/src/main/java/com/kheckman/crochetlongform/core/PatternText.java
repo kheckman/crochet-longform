@@ -10,7 +10,7 @@ public final class PatternText {
     enum Section { PATTERN, GUIDE, MATERIALS, NOTES }
 
     static final Pattern ROW = Pattern.compile(
-            "^(?:(?<word>rows?|rounds?|rnds?|rds?|r)\\b?\\.?\\s*#?(?<nums>\\d+(?:\\s*(?:-|,|&|to|and|through|thru)\\s*(?:rows?|rounds?|rnds?|rds?|r)?\\s*\\d+\\b"
+            "^(?:(?<word>rows?|rounds?|rnds?|rds?|r)\\.?\\s*#?(?<nums>\\d+(?:\\s*(?:-|,|&|to|and|through|thru)\\s*(?:rows?|rounds?|rnds?|rds?|r)?\\s*\\d+\\b"
             // "Rnd 1 - 6 sc" is round 1 with 6 stitches, not rounds 1 to 6.
             + "(?!\\s*(?:sc|hdc|dc|tr|htr|dtr|ch|sl|inc|dec|sts?|x)\\b))*)"
             + "|(?<other>(?:next|foundation|set-?up|first|last|joining|border|edging) (?:rows?|rounds?|rnds?))"
