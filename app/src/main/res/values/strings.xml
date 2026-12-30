@@ -1,5 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Crochet Longform</string>
-    <string name="hello">The app is installed and working. Pattern features arrive in the next updates.</string>
+
+    <string name="add_pattern">Add a pattern</string>
+    <string name="add_hint">You can also share a web page, PDF or photo to this app from any other app.</string>
+    <string name="input_hint">Paste a link or pattern text</string>
+    <string name="input_empty">Paste a link or some pattern text first</string>
+    <string name="use_text">Use this</string>
+    <string name="pick_pdf">Choose a PDF</string>
+    <string name="pick_images">Choose images</string>
+
+    <string name="reading">Reading\u2026</string>
+    <string name="got_link">Link received</string>
+    <string name="got_text">Text received</string>
+    <string name="got_pdf">PDF received</string>
+    <string name="got_images">Images received</string>
+    <string name="clear">Clear</string>
+    <plurals name="pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="images">
+        <item quantity="one">%d image</item>
+        <item quantity="other">%d images</item>
+    </plurals>
+    <plurals name="skipped">
+        <item quantity="one">%d file could not be used.</item>
+        <item quantity="other">%d files could not be used.</item>
+    </plurals>
+
+    <string name="problem">That didn\'t work</string>
+    <string name="nothing_usable">There was no link, text, PDF or image to read. Files over 100 MB can\'t be used.</string>
+    <string name="read_failed">The item could not be saved. Check that the phone has free space, then try again.</string>
+    <string name="pdf_unreadable">This PDF is locked or damaged.</string>
+    <string name="no_picker">This phone has no file picker. Share the file to this app instead.</string>
 </resources>

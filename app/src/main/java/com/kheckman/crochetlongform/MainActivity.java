@@ -1,27 +1,272 @@
 package com.kheckman.crochetlongform;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.kheckman.crochetlongform.core.VersionLabel;
 
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Home screen: receives shared items and offers the same inputs inside the app. */
 public final class MainActivity extends Activity {
+    private static final int PICK_FILES = 1;
+    private static final int PREVIEW_TEXT = 1500;
+    private static final String HANDLED = "handled";
+
+    /** One thread for the whole app, so two shares can never write the inbox at once. */
+    private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private interface Loader {
+        Received load() throws IOException, Inbox.UnusableException;
+    }
+
+    private Inbox inbox;
+    private boolean intentHandled;
+    /** Goes up with each request, so a slow old result cannot replace a newer one. */
+    private int request;
+
+    private ScrollView root;
+    private View card;
+    private View progress;
+    private View clear;
+    private TextView heading;
+    private TextView detail;
+    private TextView note;
+    private LinearLayout previews;
+    private EditText input;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        keepClearOfSystemBars(findViewById(R.id.root));
+        root = findViewById(R.id.root);
+        card = findViewById(R.id.card);
+        progress = findViewById(R.id.progress);
+        clear = findViewById(R.id.clear);
+        heading = findViewById(R.id.heading);
+        detail = findViewById(R.id.detail);
+        note = findViewById(R.id.note);
+        previews = findViewById(R.id.previews);
+        input = findViewById(R.id.input);
+        keepClearOfSystemBars(root);
 
+        inbox = new Inbox(this);
+        clear.setOnClickListener(view -> clearInbox());
+        findViewById(R.id.use_text).setOnClickListener(view -> useTypedText());
+        findViewById(R.id.pick_pdf).setOnClickListener(view -> pick("application/pdf", false));
+        findViewById(R.id.pick_images).setOnClickListener(view -> pick("image/*", true));
         TextView version = findViewById(R.id.version);
         version.setText(readVersion());
+
+        intentHandled = savedInstanceState != null && savedInstanceState.getBoolean(HANDLED);
+        boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (!intentHandled && !fromRecents && IncomingShare.isShare(getIntent())) {
+            receive(getIntent());
+        } else {
+            intentHandled = true;
+            showLast();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (IncomingShare.isShare(intent)) {
+            setIntent(intent);
+            intentHandled = false;
+            receive(intent);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(HANDLED, intentHandled);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_FILES && resultCode == RESULT_OK && data != null) {
+            receive(data);
+        }
+    }
+
+    // ---- Inputs ----------------------------------------------------------------
+
+    private void receive(Intent intent) {
+        IncomingShare share = IncomingShare.from(intent);
+        if (share.isEmpty()) {
+            intentHandled = true;
+            request++;
+            showProblem(R.string.nothing_usable);
+            return;
+        }
+        start(() -> inbox.receive(share));
+    }
+
+    private void useTypedText() {
+        String text = input.getText().toString();
+        if (text.trim().isEmpty()) {
+            input.setError(getString(R.string.input_empty));
+            return;
+        }
+        input.setText("");
+        input.clearFocus();
+        start(() -> inbox.receiveText(text));
+    }
+
+    private void pick(String type, boolean multiple) {
+        // The system picker grants access to just the chosen files, so no storage permission is needed.
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(type)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+        try {
+            startActivityForResult(intent, PICK_FILES);
+        } catch (ActivityNotFoundException e) {
+            request++;
+            showProblem(R.string.no_picker);
+        }
+    }
+
+    private void clearInbox() {
+        request++;
+        card.setVisibility(View.GONE);
+        previews.removeAllViews();
+        WORK.execute(inbox::clear);
+    }
+
+    // ---- Loading ---------------------------------------------------------------
+
+    private void showLast() {
+        int id = ++request;
+        int width = previewWidth();
+        WORK.execute(() -> {
+            Received item = inbox.load();
+            if (item != null) {
+                Previews pictures = Previews.of(item, width);
+                post(id, () -> show(item, pictures));
+            }
+        });
+    }
+
+    private void start(Loader loader) {
+        int id = ++request;
+        int width = previewWidth();
+        showCard(R.string.reading);
+        progress.setVisibility(View.VISIBLE);
+        clear.setVisibility(View.GONE);
+        root.smoothScrollTo(0, 0);
+        WORK.execute(() -> {
+            try {
+                Received item = loader.load();
+                Previews pictures = Previews.of(item, width);
+                post(id, () -> show(item, pictures));
+            } catch (Inbox.UnusableException e) {
+                post(id, () -> showProblem(R.string.nothing_usable));
+            } catch (IOException | RuntimeException e) {
+                post(id, () -> showProblem(R.string.read_failed));
+            }
+        });
+    }
+
+    private void post(int id, Runnable action) {
+        MAIN.post(() -> {
+            if (id == request && !isDestroyed()) {
+                action.run();
+            }
+        });
+    }
+
+    private int previewWidth() {
+        return Math.min(900, getResources().getDisplayMetrics().widthPixels);
+    }
+
+    // ---- Display ---------------------------------------------------------------
+
+    private void showCard(int title) {
+        card.setVisibility(View.VISIBLE);
+        heading.setText(title);
+        setOrHide(detail, "");
+        setOrHide(note, "");
+        previews.removeAllViews();
+        progress.setVisibility(View.GONE);
+        clear.setVisibility(View.VISIBLE);
+    }
+
+    private void showProblem(int message) {
+        intentHandled = true;
+        showCard(R.string.problem);
+        setOrHide(detail, getString(message));
+    }
+
+    private void show(Received item, Previews pictures) {
+        intentHandled = true;
+        switch (item.type) {
+            case LINK:
+                showCard(R.string.got_link);
+                setOrHide(detail, item.text);
+                break;
+            case TEXT:
+                showCard(R.string.got_text);
+                setOrHide(detail, item.text.length() <= PREVIEW_TEXT
+                        ? item.text : item.text.substring(0, PREVIEW_TEXT) + "\u2026");
+                break;
+            case PDF:
+                showCard(R.string.got_pdf);
+                String pages = pictures.pages < 0 ? getString(R.string.pdf_unreadable)
+                        : getResources().getQuantityString(R.plurals.pages, pictures.pages, pictures.pages);
+                setOrHide(detail, item.name.isEmpty() ? pages : item.name + "\n" + pages);
+                break;
+            default:
+                showCard(R.string.got_images);
+                setOrHide(detail, getResources().getQuantityString(
+                        R.plurals.images, item.files.size(), item.files.size()));
+                break;
+        }
+        if (item.skipped > 0) {
+            setOrHide(note, getResources().getQuantityString(R.plurals.skipped, item.skipped, item.skipped));
+        }
+        for (Bitmap bitmap : pictures.bitmaps) {
+            addPreview(bitmap);
+        }
+    }
+
+    private void addPreview(Bitmap bitmap) {
+        ImageView view = new ImageView(this);
+        view.setImageBitmap(bitmap);
+        view.setAdjustViewBounds(true);
+        view.setMaxHeight(Math.round(320 * getResources().getDisplayMetrics().density));
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Math.round(12 * getResources().getDisplayMetrics().density);
+        previews.addView(view, params);
+    }
+
+    private static void setOrHide(TextView view, String text) {
+        view.setText(text);
+        view.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private String readVersion() {
