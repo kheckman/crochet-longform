@@ -19,8 +19,8 @@ jobs:
           unzip -l cli.jar | grep -E 'JSExport|jso/JSBody|TeaVMRunner' || true
           mkdir -p out/classes
           javac --release 11 -cp cli.jar -d out/classes $(find core/src/main web/src/main -name '*.java')
-          java -jar cli.jar --help || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cli
-          path: cli.jar
+          C=https://repo1.maven.org/maven2/commons-cli/commons-cli
+          for v in 1.9.0 1.10.0; do curl -sfL -o cc-$v.jar $C/$v/commons-cli-$v.jar && sha256sum cc-$v.jar; done
+          java -cp cli.jar:cc-1.9.0.jar org.teavm.cli.TeaVMRunner --help || true
+          java -cp cli.jar:cc-1.9.0.jar org.teavm.cli.TeaVMRunner -t javascript -d out/js -f engine.js -p out/classes com.kheckman.crochetlongform.web.WebApi || true
+          ls -l out/js; head -c 1500 out/js/engine.js; echo; tail -c 800 out/js/engine.js
