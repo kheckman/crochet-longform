@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         run: |
           $env:JAVA_HOME = $env:JAVA_HOME_17_X64
-          ./build.ps1 web
+          bash -c 'M=https://repo1.maven.org/maven2/org/teavm; curl -sfL -o cli.jar $M/teavm-cli/0.14.1/teavm-cli-0.14.1-all.jar; unzip -l cli.jar | grep "teavm/jso/impl/JS" ; unzip -l cli.jar | grep -c "org/teavm/jso/"; for a in jso jso-impl jso-apis platform classlib core tooling interop metaprogramming-api metaprogramming-impl cli; do curl -sfL -o a.jar $M/teavm-$a/0.14.1/teavm-$a-0.14.1.jar && echo $a $(sha256sum < a.jar) $(unzip -l a.jar | tail -1) $(unzip -l a.jar | grep -c "impl/JS.class"); done'
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
