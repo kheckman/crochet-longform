@@ -1,0 +1,23 @@
+== Terms: UK ==
+== Issues ==
+inc | This pattern uses more than one kind of stitch, so “inc” could be made of any of them.
+    2 double crochet in the same stitch
+    2 half treble crochet in the same stitch
+    2 treble crochet in the same stitch
+    2 double treble crochet in the same stitch
+    Keep as written
+    Leave it out
+== Glossary ==
+dc = double crochet [BUILT_IN]
+st = stitch [BUILT_IN]
+miss = skip [BUILT_IN]
+sts = stitches [BUILT_IN]
+htr = half treble crochet [BUILT_IN]
+tr = treble crochet [BUILT_IN]
+ss = slip stitch [BUILT_IN]
+dc2tog = double crochet 2 stitches together [BUILT_IN]
+tr3tog = treble crochet 3 stitches together [BUILT_IN]
+== Output ==
+Written in UK terms.
+Row 1: Double crochet in each stitch, skip the next 2 stitches, work 3 half treble crochet in the next stitch, treble crochet in the next stitch, then slip stitch in the last stitch.
+Row 2: {inc}, double crochet the next 2 stitches together, then treble crochet the next 3 stitches together.

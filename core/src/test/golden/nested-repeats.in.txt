@@ -1,0 +1,5 @@
+Rnd 1: [sc, (ch 2, dc) x 2, sc] 6 times (36)
+Rnd 2: *2 dc in next st, [ch 1, sk 1 st, dc in next st] twice; rep from * 5 more times, join with sl st to first dc.
+Rnd 3: 6 x (sc, inc)
+Rnd 4: ch 3, *dc in next 2 sts, ch 1; rep from * around, sl st to top of ch-3 to join.
+Rnd 5: *sc in next st, ** ch 3, sk 2 sts; rep from * around, ending last rep at **.

@@ -43,5 +43,15 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name="com.kheckman.crochetlongform.ReviewActivity"
+            android:exported="false"
+            android:label="@string/review"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+        <activity
+            android:name="com.kheckman.crochetlongform.OutputActivity"
+            android:exported="false"
+            android:label="@string/output_title" />
     </application>
 </manifest>

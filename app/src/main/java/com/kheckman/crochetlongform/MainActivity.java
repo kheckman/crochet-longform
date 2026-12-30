@@ -6,13 +6,11 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.view.WindowInsets;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -48,6 +46,8 @@ public final class MainActivity extends Activity {
     private View card;
     private View progress;
     private View clear;
+    private View review;
+    private View resume;
     private TextView heading;
     private TextView detail;
     private TextView note;
@@ -62,18 +62,21 @@ public final class MainActivity extends Activity {
         card = findViewById(R.id.card);
         progress = findViewById(R.id.progress);
         clear = findViewById(R.id.clear);
+        review = findViewById(R.id.review);
+        resume = findViewById(R.id.resume);
         heading = findViewById(R.id.heading);
         detail = findViewById(R.id.detail);
         note = findViewById(R.id.note);
         previews = findViewById(R.id.previews);
         input = findViewById(R.id.input);
-        keepClearOfSystemBars(root);
+        Screen.keepClearOfSystemBars(root);
 
         inbox = new Inbox(this);
         clear.setOnClickListener(view -> clearInbox());
         findViewById(R.id.use_text).setOnClickListener(view -> useTypedText());
         findViewById(R.id.pick_pdf).setOnClickListener(view -> pick("application/pdf", false));
         findViewById(R.id.pick_images).setOnClickListener(view -> pick("image/*", true));
+        resume.setOnClickListener(view -> openSession());
         TextView version = findViewById(R.id.version);
         version.setText(readVersion());
 
@@ -85,6 +88,12 @@ public final class MainActivity extends Activity {
             intentHandled = true;
             showLast();
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resume.setVisibility(Session.load(this) == null ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -181,7 +190,12 @@ public final class MainActivity extends Activity {
             try {
                 Received item = loader.load();
                 Previews pictures = Previews.of(item, width);
-                post(id, () -> show(item, pictures));
+                post(id, () -> {
+                    show(item, pictures);
+                    if (item.type == Received.Type.TEXT) {
+                        review(item.text);
+                    }
+                });
             } catch (Inbox.UnusableException e) {
                 post(id, () -> showProblem(R.string.nothing_usable));
             } catch (IOException | RuntimeException e) {
@@ -202,6 +216,26 @@ public final class MainActivity extends Activity {
         return Math.min(900, getResources().getDisplayMetrics().widthPixels);
     }
 
+    // ---- Review ----------------------------------------------------------------
+
+    /** Opens the review. The same text picks up where it was left. */
+    private void review(String text) {
+        Session session = Session.load(this);
+        if (session == null || !session.original.equals(text)) {
+            Session.start(text).save(this);
+            startActivity(new Intent(this, ReviewActivity.class));
+        } else {
+            openSession();
+        }
+    }
+
+    private void openSession() {
+        Session session = Session.load(this);
+        if (session != null) {
+            startActivity(new Intent(this, session.generated ? OutputActivity.class : ReviewActivity.class));
+        }
+    }
+
     // ---- Display ---------------------------------------------------------------
 
     private void showCard(int title) {
@@ -212,6 +246,7 @@ public final class MainActivity extends Activity {
         previews.removeAllViews();
         progress.setVisibility(View.GONE);
         clear.setVisibility(View.VISIBLE);
+        review.setVisibility(View.GONE);
     }
 
     private void showProblem(int message) {
@@ -231,6 +266,8 @@ public final class MainActivity extends Activity {
                 showCard(R.string.got_text);
                 setOrHide(detail, item.text.length() <= PREVIEW_TEXT
                         ? item.text : item.text.substring(0, PREVIEW_TEXT) + "\u2026");
+                review.setVisibility(View.VISIBLE);
+                review.setOnClickListener(view -> review(item.text));
                 break;
             case PDF:
                 showCard(R.string.got_pdf);
@@ -244,9 +281,11 @@ public final class MainActivity extends Activity {
                         R.plurals.images, item.files.size(), item.files.size()));
                 break;
         }
+        String notes = item.type == Received.Type.TEXT ? "" : getString(R.string.not_read_yet);
         if (item.skipped > 0) {
-            setOrHide(note, getResources().getQuantityString(R.plurals.skipped, item.skipped, item.skipped));
+            notes = (getResources().getQuantityString(R.plurals.skipped, item.skipped, item.skipped) + " " + notes).trim();
         }
+        setOrHide(note, notes);
         for (Bitmap bitmap : pictures.bitmaps) {
             addPreview(bitmap);
         }
@@ -281,18 +320,5 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private static long versionCode(PackageInfo info) {
         return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
-    }
-
-    /** Android 15+ draws apps edge to edge, so pad the content past the bars and any cutout. */
-    private static void keepClearOfSystemBars(View root) {
-        if (Build.VERSION.SDK_INT < 30) {
-            return;
-        }
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return WindowInsets.CONSUMED;
-        });
     }
 }

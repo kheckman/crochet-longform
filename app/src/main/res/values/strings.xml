@@ -34,4 +34,71 @@
     <string name="read_failed">The item could not be saved. Check that the phone has free space, then try again.</string>
     <string name="pdf_unreadable">This PDF is locked or damaged.</string>
     <string name="no_picker">This phone has no file picker. Share the file to this app instead.</string>
+
+    <string name="review">Review pattern</string>
+    <string name="resume">Continue last pattern</string>
+    <string name="not_read_yet">The app can\'t read pattern text from this yet. For now, copy the text and paste it below.</string>
+
+    <string name="back">Back</string>
+    <string name="next">Next</string>
+    <string name="generate">Write it out</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+
+    <string name="step_source">1 of 4: Pattern text</string>
+    <string name="source_help">Check that this is the whole pattern and nothing else. You can edit it here.</string>
+    <plurals name="removed">
+        <item quantity="one">%d line that didn\'t look like part of the pattern was left out.</item>
+        <item quantity="other">%d lines that didn\'t look like part of the pattern were left out.</item>
+    </plurals>
+    <string name="show_all">Show all the text</string>
+    <string name="find_again">Find the pattern again</string>
+    <string name="source_empty">There is no pattern text</string>
+
+    <string name="step_terms">2 of 4: US or UK terms</string>
+    <string name="terms_us">US terms</string>
+    <string name="terms_uk">UK terms</string>
+    <string name="terms_us_help">Has single crochet (sc) and half double crochet (hdc)</string>
+    <string name="terms_uk_help">Has half treble (htr). A UK double crochet is a US single crochet.</string>
+    <string name="terms_default">If you\'re not sure, most patterns online use US terms.</string>
+    <string name="terms_missing">Choose US or UK terms first</string>
+    <string name="size_title">Which size are you making?</string>
+    <string name="size_all">Keep all sizes</string>
+
+    <string name="step_check">3 of 4: Things to check</string>
+    <string name="check_none">Nothing is left to check.</string>
+    <plurals name="check_left">
+        <item quantity="one">%d thing needs your answer. Tap it to choose.</item>
+        <item quantity="other">%d things need your answer. Tap each one to choose.</item>
+    </plurals>
+    <string name="check_first">Answer the items on this page first</string>
+    <string name="in_line">In: %s</string>
+    <string name="define">Type what it means\u2026</string>
+    <string name="same_as">Same as another abbreviation\u2026</string>
+    <string name="your_answers">Your answers</string>
+    <string name="undo_help">Tap an answer to change it.</string>
+    <string name="kept">%s: keep as written</string>
+    <string name="left_out">%s: leave out</string>
+    <string name="answered">%s: answered</string>
+
+    <string name="step_glossary">4 of 4: Abbreviations</string>
+    <string name="glossary_help">This is how each abbreviation will be written out. Tap one to change it.</string>
+    <string name="glossary_empty">No abbreviations were found in this text.</string>
+    <string name="from_edit">You changed this for this pattern</string>
+    <string name="from_guide">From the pattern\'s own guide</string>
+    <string name="from_saved">From your saved abbreviations</string>
+    <string name="from_built_in">Built in</string>
+    <string name="meaning_of">What does \u201C%s\u201D mean?</string>
+    <string name="keep_for_all">Also use this for future patterns</string>
+    <string name="reset">Reset</string>
+
+    <string name="output_title">Written out</string>
+    <string name="copy_all">Copy all</string>
+    <string name="share">Share</string>
+    <string name="copied">Copied</string>
+    <string name="reading_mode">Reading mode</string>
+    <string name="leave_reading">Leave reading mode</string>
+    <string name="reading_help">Tap a step when you finish it. Tap again to undo.</string>
+    <string name="kept_help">Highlighted words were kept as written.</string>
+    <string name="uk_note">These are UK stitch names.</string>
 </resources>

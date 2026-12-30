@@ -1,0 +1,23 @@
+== Terms: US ==
+== Issues ==
+== Glossary ==
+r = round [BUILT_IN]
+sc = single crochet [BUILT_IN]
+mr = magic ring [BUILT_IN]
+inc = 2 single crochet in the same stitch [BUILT_IN]
+rep = repeat [BUILT_IN]
+sts = stitches [BUILT_IN]
+st = stitch [BUILT_IN]
+dec = single crochet 2 stitches together [BUILT_IN]
+blo = back loop only [BUILT_IN]
+== Output ==
+Round 1: Work 6 single crochet in the magic ring. (6 stitches)
+Round 2: Work 2 single crochet in each stitch around. (12 stitches)
+Round 3: Single crochet in each of the next 2 stitches, then work 2 single crochet in the next stitch. Repeat this sequence around. (24 stitches)
+Rounds 4 to 6: Single crochet in each stitch around. (24 stitches)
+Round 7: Work the following 6 times: Single crochet in each of the next 2 stitches, then single crochet the next 2 stitches together. (18 stitches)
+Round 8: Single crochet in each stitch around, working in the back loop only. (18 stitches)
+Round 9: Work the following 6 times: Single crochet in the next stitch, then single crochet the next 2 stitches together. (12 stitches)
+Stuff firmly.
+Round 10: Single crochet the next 2 stitches together (6 times). (6 stitches)
+Fasten off and weave in ends.

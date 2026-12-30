@@ -1,0 +1,12 @@
+== Terms: US ==
+== Issues ==
+R | R can mean row or round, and this pattern doesn’t show which.
+    Round
+    Row
+== Glossary ==
+sc = single crochet [BUILT_IN]
+st = stitch [BUILT_IN]
+hdc = half double crochet [BUILT_IN]
+== Output ==
+{R} 1: Single crochet in each stitch.
+{R} 2: Half double crochet in the next stitch.

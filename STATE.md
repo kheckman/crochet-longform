@@ -2,10 +2,11 @@
 
 ## Status
 - Milestone 1 (build + hello world): done, confirmed on the phone 2026-12-30.
-- Milestone 2 (share targets and in-app inputs): pasted links work on the phone. 0.2.3 fixes Chrome links arriving as the site's icon. Waiting for Kyle to try a Chrome link, a PDF and photos.
+- Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
+- Milestone 3 (translator and Paste > Review > Output): released as 0.3.4 for testing. Waiting for Kyle to try real patterns.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - Until `setup-cloud.ps1` has run on the PC there is no permanent key. Pushes publish pre-release `v<version>-test` with the debug app. Its key lives in the Actions cache, which GitHub can drop after 7 unused days; then the debug app must be uninstalled once.
-- Next: Milestone 3 (parser, glossary, Paste > Review > Output), only after Milestone 2 works on the phone.
+- Next: Milestone 4 (fetch web pages, find the pattern in them), only after Milestone 3 works on the phone.
 
 ## How updates reach the phone
 1. Claude (or you) pushes to `main` with a higher `versionCode` in `version.properties`.
@@ -30,14 +31,25 @@ Other branches are built and tested only; that job cannot read the signing key.
 - When a share's type is `text/*` and it has text, attached files are ignored (Chrome attaches the site icon).
 - Text counts as a link when only a short title surrounds the address (`SharedText.asLink`).
 
+### Translator
+- Flow: `PatternText.isolate` > `Translator` (sections, guide, row headers) > `RowParser` (one line) > `Piece` (joins sentences). Same text and options always give the same result.
+- Meanings are looked up in this order: this pattern's edits, the pattern's own guide, saved, built-in.
+- Anything unclear becomes an `Issue`. Output is blocked until every issue is answered. Answers live in `Options`.
+- `inc` and `dec` take the pattern's only plain stitch. With several, the app asks. "sc inc" is explicit.
+- "3 dc in next 3 sts" asks: one in each, or three in every one. "MC" asks: main color or magic circle.
+- Unknown words: short words not in `BuiltIn.ENGLISH`, or words without a vowel, are flagged.
+- UK patterns keep UK stitch names in the output, with a note.
+- Repeat bodies are always one sentence, so it is clear where a repeat ends.
+
 ## Files
 - `build.ps1`: doctor, clean, test, debug, release, install
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `Screen`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), and the translator
+- `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 
 ## Commands (PC, optional)

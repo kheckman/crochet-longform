@@ -1,0 +1,21 @@
+== Terms: US ==
+== Issues ==
+== Glossary ==
+ch = chain [PATTERN_GUIDE]
+sc = single crochet [PATTERN_GUIDE]
+st = stitch [PATTERN_GUIDE]
+inc = 2 half double crochet in same stitch [PATTERN_GUIDE]
+bs = bean stitch [PATTERN_GUIDE]
+sts = stitches [PATTERN_GUIDE]
+cl = cluster [PATTERN_GUIDE]
+sm = slip the marker [SAVED]
+dc = double crochet [BUILT_IN]
+puff = puff stitch [BUILT_IN]
+ch-sp = chain space [BUILT_IN]
+dec = single crochet 2 stitches together [BUILT_IN]
+yo = yarn over [BUILT_IN]
+== Output ==
+## Special stitches
+Cluster: Yarn over, insert hook in stitch, yarn over and pull up a loop, repeat 3 times in the same stitch, then yarn over and pull through all loops.
+Round 1: Chain 4, single crochet in the next stitch, work 2 half double crochet in the next stitch, work a bean stitch in each of the next 2 stitches, work a cluster in the next stitch, then slip the marker.
+Round 2: Work a 5-double-crochet shell in the next stitch, work 3 puff stitches in the chain space, then single crochet the next 2 stitches together.

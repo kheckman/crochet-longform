@@ -169,7 +169,7 @@ function Invoke-Tests($T) {
     Invoke-Javac $T @((Join-Parts $Root 'core' 'src' 'main' 'java')) $main $null
     Invoke-Javac $T @((Join-Parts $Root 'core' 'src' 'test' 'java')) $test @($main)
     $cp = @($main, $test) -join [IO.Path]::PathSeparator
-    Invoke-Tool (Get-Jdk-Tool $T 'java') @('-ea', '-cp', $cp, "$AppId.core.TestMain", $test)
+    Invoke-Tool (Get-Jdk-Tool $T 'java') @('-ea', "-Dgolden.dir=$(Join-Parts $Root 'core' 'src' 'test' 'golden')", '-cp', $cp, "$AppId.core.TestMain", $test)
 }
 
 # ---- APK --------------------------------------------------------------------

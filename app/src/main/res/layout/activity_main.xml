@@ -70,10 +70,22 @@
                 android:orientation="vertical" />
 
             <Button
+                android:id="@+id/review"
+                style="@style/Button.Primary"
+                android:text="@string/review" />
+
+            <Button
                 android:id="@+id/clear"
                 style="@style/Button.Secondary"
                 android:text="@string/clear" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/resume"
+            style="@style/Button.Secondary"
+            android:layout_marginTop="20dp"
+            android:text="@string/resume"
+            android:visibility="gone" />
 
         <TextView
             android:layout_width="match_parent"

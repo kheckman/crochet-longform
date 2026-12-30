@@ -1,0 +1,54 @@
+== Terms: ask ==
+! This pattern mentions a stitch chart or diagram. Charts can’t be read yet, so check it for steps the text leaves out.
+== Issues ==
+zst | This abbreviation is not in the pattern’s guide or the glossary.
+    Keep as written
+    Leave it out
+5c | This looks like a scanning mistake for “sc”.
+    Read it as sc
+    Keep as written
+    Leave it out
+MC | MC can mean two different things.
+    Main color
+    Magic circle
+    Keep as written
+    Leave it out
+§ | This symbol has no known meaning.
+    Keep as written
+    Leave it out
+inc | This pattern uses more than one kind of stitch, so “inc” could be made of any of them.
+    2 single crochet in the same stitch
+    2 half double crochet in the same stitch
+    2 double crochet in the same stitch
+    2 treble crochet in the same stitch
+    Keep as written
+    Leave it out
+( | This bracket is never closed.
+    Keep as written
+    Leave it out
+* | This * marks the start of a repeat, but there is no “repeat from *” after it.
+    Keep as written
+    Leave it out
+3 dc in next 3 sts | This could mean one stitch in each, or 3 in every one.
+    1 in each of the 3
+    3 in every one
+    Keep as written
+htr | This is a UK term, but the pattern is set to US terms.
+    Keep as written
+    Leave it out
+rep from * | There is no * before this to repeat from.
+    Keep as written
+    Leave it out
+== Glossary ==
+sc = single crochet [BUILT_IN]
+st = stitch [BUILT_IN]
+hdc = half double crochet [BUILT_IN]
+dc = double crochet [BUILT_IN]
+sts = stitches [BUILT_IN]
+== Output ==
+Round 1: Single crochet in the next stitch, {zst} in the next stitch, {5c} around, then {MC} in the center.
+Round 2: Single crochet in the next stitch, {§} half double crochet, {inc} {(}, then 12.
+Round 3: {*}, single crochet in the next stitch, then double crochet in the next stitch.
+Round 4: {3 dc in next 3 sts}, single crochet in the next stitch, then {htr}.
+Round 5: {repeat from * around}.
+See the chart for the edging.

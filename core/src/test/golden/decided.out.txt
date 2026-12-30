@@ -1,0 +1,14 @@
+== Terms: US ==
+== Issues ==
+== Glossary ==
+sc = single crochet [BUILT_IN]
+st = stitch [BUILT_IN]
+5c = single crochet [PATTERN_EDIT]
+mc = magic circle [PATTERN_EDIT]
+inc = 2 half double crochet in the same stitch [PATTERN_EDIT]
+dc = double crochet [BUILT_IN]
+sts = stitches [BUILT_IN]
+== Output ==
+Round 1: Single crochet in the next stitch, {zst} in the next stitch, single crochet in each stitch around, then work 6 single crochet in the magic circle.
+Round 2: Single crochet in the next stitch, then work 2 half double crochet in the next stitch.
+Round 4: Double crochet in each of the next 3 stitches, then single crochet in the next stitch.

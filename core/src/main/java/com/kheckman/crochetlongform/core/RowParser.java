@@ -1,0 +1,1319 @@
+package com.kheckman.crochetlongform.core;
+
+import com.kheckman.crochetlongform.core.Entry.Kind;
+import com.kheckman.crochetlongform.core.Token.Type;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/** Turns the shorthand of one instruction line into sentences. */
+final class RowParser {
+    private final Glossary glossary;
+    private final Options options;
+    private final Translation result;
+    private final Map<String, Issue> issues;
+    private final String line;
+    private final List<Token> tokens;
+    /** Position of the next token to read. */
+    private int at;
+
+    RowParser(String line, List<Token> tokens, Glossary glossary, Options options, Translation result,
+            Map<String, Issue> issues) {
+        this.line = line;
+        this.tokens = tokens;
+        this.glossary = glossary;
+        this.options = options;
+        this.result = result;
+        this.issues = issues;
+    }
+
+    String sentences() {
+        String count = takeCount();
+        String text = Piece.sentences(sequence(tokens.size()));
+        if (count == null) {
+            return text;
+        }
+        return text.isEmpty() ? count : text + " " + count;
+    }
+
+    // ---- Stitch count at the end of a row ----------------------------------------
+
+    /** Removes a final "(24)", "- 24 sts" or ". 24 sc" and returns "(24 stitches)". */
+    private String takeCount() {
+        int end = tokens.size();
+        while (end > 0 && isSeparator(end - 1)) {
+            end--;
+        }
+        if (end == 0) {
+            return null;
+        }
+        int from;
+        int to = end;
+        if (type(end - 1) == Type.CLOSE) {
+            from = matching(end - 1);
+            if (from < 0) {
+                return null;
+            }
+            from++;
+            to--;
+            boolean afterStar = from >= 2 && isRepeatWord(from - 2);
+            if (afterStar || !isCount(from, to)) {
+                return null;
+            }
+            String text = countText(from, to);
+            cut(from - 1);
+            return text;
+        }
+        for (from = end - 1; from > 0; from--) {
+            Token before = tokens.get(from - 1);
+            boolean dash = before.type == Type.SYMBOL && (before.text.equals("-") || before.text.equals("="));
+            if ((dash || before.type == Type.SEPARATOR && !before.text.equals(",")) && type(from) == Type.NUMBER) {
+                boolean named = dash || to - from >= 2;
+                if (!named || !isCount(from, to)) {
+                    return null;
+                }
+                String text = countText(from, to);
+                cut(from - 1);
+                return text;
+            }
+            if (type(from) != Type.NUMBER && type(from) != Type.WORD) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private boolean isRepeatWord(int index) {
+        return tokens.get(index).isAny("rep", "repeat");
+    }
+
+    /** Only numbers and things that can be counted: "24", "24 sts", "24 sc, 2 ch-sps", "24 sts total". */
+    private boolean isCount(int from, int to) {
+        if (from >= to || type(from) != Type.NUMBER) {
+            return false;
+        }
+        int numbers = 0;
+        int words = 0;
+        for (int i = from; i < to; i++) {
+            Token t = tokens.get(i);
+            if (t.type == Type.NUMBER) {
+                numbers++;
+            } else if (t.type == Type.WORD) {
+                words++;
+                Entry e = glossary.find(t.text);
+                boolean thing = e != null && e.kind != Kind.SKIP && e.kind != Kind.CHAIN;
+                if (!thing && !t.isAny("stitch", "stitches", "total", "made", "and", "in", "loops", "ch", "spaces", "stitches")) {
+                    return false;
+                }
+                if (t.is("in") && !tokens.get(i + 1 < to ? i + 1 : i).is("total")) {
+                    return false;
+                }
+            } else if (t.type != Type.SEPARATOR) {
+                return false;
+            }
+        }
+        return words > 0 || numbers == 1 || sizeList(from, to);
+    }
+
+    private String countText(int from, int to) {
+        StringBuilder out = new StringBuilder();
+        if (sizeList(from, to) && to - from > 1) {
+            String[] sizes = new String[(to - from + 1) / 2];
+            for (int i = 0; i < sizes.length; i++) {
+                sizes[i] = tokens.get(from + 2 * i).text;
+            }
+            out.append(sized(sizes)).append(" stitches");
+        } else {
+            out.append(inlineText(from, to));
+            if (to - from == 1) {
+                out.append(number(from).equals("1") ? " stitch" : " stitches");
+            }
+        }
+        return "(" + out + ")";
+    }
+
+    private void cut(int size) {
+        int end = size;
+        while (end > 0 && type(end - 1) == Type.SYMBOL && tokens.get(end - 1).text.matches("[-=]")) {
+            end--;
+        }
+        tokens.subList(end, tokens.size()).clear();
+    }
+
+    // ---- Sequences ---------------------------------------------------------------
+
+    private List<Piece> sequence(int end) {
+        List<Piece> out = new ArrayList<>();
+        while (at < end) {
+            int before = at;
+            Token t = tokens.get(at);
+            switch (t.type) {
+                case SEPARATOR:
+                    at++;
+                    if (!t.text.equals(",") && !t.text.equals(":")) {
+                        out.add(Piece.sentenceBreak());
+                    }
+                    break;
+                case STAR:
+                    star(out, end);
+                    break;
+                case DOUBLE_STAR:
+                    at++;
+                    out.add(Piece.note("(this point is marked **)"));
+                    break;
+                case OPEN:
+                    group(out, end, null);
+                    break;
+                case CLOSE:
+                    at++;
+                    structure(out, t.text, "There is a closing bracket without an opening one.");
+                    break;
+                default:
+                    clause(out, end);
+                    break;
+            }
+            if (at == before) {
+                throw new IllegalStateException("No progress at " + t.text + " in " + line);
+            }
+        }
+        return out;
+    }
+
+    private List<Piece> sequence(int from, int end) {
+        int back = at;
+        at = from;
+        List<Piece> out = sequence(end);
+        at = back;
+        return out;
+    }
+
+    private void star(List<Piece> out, int end) {
+        int open = at;
+        int close = -1;
+        for (int i = open + 1, depth = 0; i < end && close < 0; i++) {
+            depth += type(i) == Type.OPEN ? 1 : type(i) == Type.CLOSE ? -1 : 0;
+            if (depth < 0) {
+                break;
+            }
+            close = type(i) == Type.STAR ? i : -1;
+        }
+        if (close < 0) {
+            at++;
+            structure(out, "*", "This * marks the start of a repeat, but there is no \u201Crepeat from *\u201D after it.");
+            return;
+        }
+        int bodyEnd = close;
+        boolean from = close - 1 > open && tokens.get(close - 1).isAny("from", "between");
+        if (from) {
+            int rep = close - 2;
+            if (rep <= open || !isRepeatWord(rep)) {
+                at++;
+                structure(out, "*", "The repeat after this * could not be read.");
+                return;
+            }
+            useAt(rep);
+            bodyEnd = rep;
+            at = close + 1;
+            skipEndOfRange(end);
+        } else {
+            at = close + 1;
+            skipSeparators(end);
+            if (at < end && isRepeatWord(at)) {
+                useAt(at);
+                at++;
+                if (at < end && tokens.get(at).isAny("from", "between")) {
+                    at++;
+                    if (at < end && type(at) == Type.STAR) {
+                        at++;
+                        skipEndOfRange(end);
+                    }
+                }
+            }
+        }
+        List<Piece> body = sequence(open + 1, bodyEnd);
+        String times = times(end);
+        String again = times.isEmpty() ? "Repeat this sequence." : "Repeat this sequence " + times + ".";
+        String text = oneSentence(body);
+        if (!from && times.matches("[\\d(].*times|twice|once")) {
+            repeat(out, body, times);
+            return;
+        }
+        boolean first = !hasWords(out);
+        out.add(Piece.sentences((first ? "" : "Then work this sequence: ") + text + " " + again,
+                "[" + Piece.inline(body) + "], repeating " + (times.isEmpty() ? "this sequence" : times)));
+    }
+
+    /** Skips the end of "from * to *", "from * to **" and "between *s". */
+    private void skipEndOfRange(int end) {
+        if (at + 1 < end && tokens.get(at).isAny("to", "and")
+                && (type(at + 1) == Type.STAR || type(at + 1) == Type.DOUBLE_STAR)) {
+            at += 2;
+        } else if (at < end && tokens.get(at).is("s")) {
+            at++;
+        }
+    }
+
+    /** Reads how often to repeat: "around", "6 times", "x 6", "to last 2 sts". Empty if not stated. */
+    private String times(int end) {
+        int back = at;
+        while (at < end && tokens.get(at).text.equals(",")) {
+            at++;
+        }
+        if (at < end && isRepeatWord(at)) {
+            at++;
+        }
+        if (at >= end) {
+            return "";
+        }
+        if (type(at) == Type.TIMES && at + 1 < end && type(at + 1) == Type.NUMBER) {
+            at += 2;
+            return timesText(at - 1);
+        }
+        if (type(at) == Type.NUMBER && at + 1 < end) {
+            int count = at;
+            boolean more = tokens.get(at + 1).is("more");
+            int word = at + (more ? 2 : 1);
+            if (word < end && (tokens.get(word).isAny("times", "time") || type(word) == Type.TIMES)) {
+                at = word + 1;
+                skipTotal(end);
+                return sized(count) + (more ? " more" : "") + (number(count).equals("1") ? " time" : " times");
+            }
+        }
+        if (tokens.get(at).isAny("once", "twice")) {
+            String text = tokens.get(at++).text.toLowerCase();
+            if (at < end && tokens.get(at).is("more")) {
+                at++;
+                text += " more";
+            }
+            return text;
+        }
+        if (tokens.get(at).isAny("around", "across", "to", "until", "till", "along", "in", "for", "ending", "end", "all")) {
+            int from = at;
+            while (at < end && type(at) != Type.SEPARATOR && type(at) != Type.OPEN && type(at) != Type.STAR) {
+                at++;
+            }
+            return Wording.polish(inlineText(from, at));
+        }
+        at = back;
+        return "";
+    }
+
+    private String timesText(int number) {
+        return sized(number) + (number(number).equals("1") ? " time" : " times");
+    }
+
+    private void skipTotal(int end) {
+        if (at < end && tokens.get(at).is("total")) {
+            at++;
+        } else if (at + 1 < end && tokens.get(at).is("in") && tokens.get(at + 1).is("total")) {
+            at += 2;
+        }
+    }
+
+    // ---- Brackets ----------------------------------------------------------------
+
+    /** Works out which of the meanings of brackets applies. {@code place} is set after "in next st, (". */
+    private void group(List<Piece> out, int end, Place place) {
+        int open = at;
+        int close = closing(open);
+        if (close < 0 || close >= end) {
+            at++;
+            structure(out, tokens.get(open).text, "This bracket is never closed.");
+            return;
+        }
+        boolean stitches = false;
+        boolean numbers = true;
+        for (int i = open + 1; i < close; i++) {
+            stitches |= isActionAt(i);
+            numbers &= type(i) == Type.NUMBER || type(i) == Type.SEPARATOR;
+        }
+        String original = line.substring(tokens.get(open).start, tokens.get(close).end);
+        at = close + 1;
+
+        boolean note = isNote(open + 1, close);
+        if (stitches && !note) {
+            if (place == null && at < end && tokens.get(at).isAny("in", "into", "all")) {
+                int back = at;
+                if (tokens.get(at).is("all")) {
+                    at++;
+                }
+                place = at < end && tokens.get(at).isAny("in", "into") ? place(end) : null;
+                if (place == null) {
+                    at = back;
+                }
+            }
+            if (place != null) {
+                List<Piece> body = sequence(open + 1, close);
+                out.add(Piece.phrase("work (" + bare(open + 1, close, body) + ") " + place.text(this, false)));
+                return;
+            }
+            String times = times(end);
+            if (!times.isEmpty()) {
+                // "(dc, ch 1) 3 times in next sp"
+                Place shared = at < end && tokens.get(at).isAny("in", "into") ? place(end) : null;
+                if (shared != null) {
+                    out.add(Piece.phrase("work (" + bare(open + 1, close, sequence(open + 1, close)) + ") " + times
+                            + ", all " + shared.text(this, false)));
+                    return;
+                }
+                repeat(out, sequence(open + 1, close), times);
+                return;
+            }
+            String key = "group:" + original.toLowerCase();
+            if (options.decisions.containsKey(key) || !known(open + 1, close)) {
+                sequence(open + 1, close);
+            }
+            decide(out, key, original, "It is not clear what these brackets mean. "
+                    + "There is no repeat count or stitch placement next to them.");
+            return;
+        }
+        if (numbers && close > open + 1) {
+            String key = "group:" + original;
+            decide(out, key, original, "This number in brackets is not at the end of the row, "
+                    + "so it might be a stitch count, a size or a note.");
+            return;
+        }
+        String text = inlineText(open + 1, close);
+        if (!text.isEmpty()) {
+            out.add(Piece.note("(" + Wording.polish(text) + ")"));
+        }
+    }
+
+    private boolean known(int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (type(i) == Type.WORD && glossary.find(tokens.get(i).text) == null && !BuiltIn.isEnglish(tokens.get(i).text)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Remarks such as "counts as first dc" mention stitches without asking for them. */
+    private boolean isNote(int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (tokens.get(i).isAny("counts", "count", "counted", "not", "is", "are", "optional", "made", "if", "see",
+                    "note", "should", "will", "you", "called", "instead", "means", "here", "now")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Stitches worked into one place read best as a plain list: "2 double crochet, chain 2". */
+    private String bare(int from, int to, List<Piece> fallback) {
+        List<String> parts = new ArrayList<>();
+        int i = from;
+        while (i < to) {
+            if (type(i) == Type.SEPARATOR || tokens.get(i).isAny("and", "then")) {
+                i++;
+                continue;
+            }
+            int number = -1;
+            if (type(i) == Type.NUMBER) {
+                number = i++;
+            }
+            Entry e = i < to ? entryAt(i) : null;
+            if (e == null || !(e.kind == Kind.STITCH || e.kind == Kind.NOUN || e.kind == Kind.POST || e.kind == Kind.CHAIN)) {
+                return Piece.inline(fallback);
+            }
+            String name = useAt(i++).text;
+            if (number < 0 && i < to && type(i) == Type.NUMBER) {
+                number = i++;
+            }
+            String count = number < 0 ? "1" : sized(number);
+            if (e.kind == Kind.CHAIN) {
+                parts.add(name + " " + count);
+            } else {
+                parts.add(count + " " + (e.kind == Kind.NOUN && !count.equals("1") ? Wording.plural(name) : name));
+            }
+            if (i < to && type(i) != Type.SEPARATOR && !tokens.get(i).isAny("and", "then")) {
+                return Piece.inline(fallback);
+            }
+        }
+        return String.join(", ", parts);
+    }
+
+    private void repeat(List<Piece> out, List<Piece> body, String times) {
+        String how = times.matches("[\\d(].*|once.*|twice.*") ? " " + times : ", repeating " + times;
+        out.add(Piece.sentences("Work the following" + how + ": " + oneSentence(body),
+                "work [" + Piece.inline(body) + "]" + how));
+    }
+
+    /** The body of a repeat stays one sentence, so it is clear where the repeat ends. */
+    private static String oneSentence(List<Piece> body) {
+        return Piece.sentences(Collections.singletonList(Piece.phrase(Piece.inline(body))));
+    }
+
+    // ---- Single instructions -----------------------------------------------------
+
+    private void clause(List<Piece> out, int end) {
+        if (tokens.get(at).isAny("and", "then") && at + 1 < end) {
+            at++;
+            if (type(at) != Type.WORD && type(at) != Type.NUMBER) {
+                return;
+            }
+        }
+        if (tokens.get(at).isAny("work", "make") && at + 1 < end
+                && (type(at + 1) == Type.OPEN || startsAction(at + 1, end))) {
+            at++;
+            if (type(at) == Type.OPEN) {
+                return;
+            }
+        }
+        // "6 x (sc, inc)"
+        if (type(at) == Type.NUMBER && at + 2 < end && type(at + 1) == Type.TIMES && type(at + 2) == Type.OPEN) {
+            int close = closing(at + 2);
+            if (close > 0 && close < end) {
+                String times = timesText(at);
+                List<Piece> body = sequence(at + 3, close);
+                at = close + 1;
+                repeat(out, body, times);
+                return;
+            }
+        }
+        if (tokens.get(at).isAny("in", "into") && placeFirst(out, end)) {
+            return;
+        }
+        if (isRepeatWord(at) && at + 2 < end && tokens.get(at + 1).is("from") && type(at + 2) == Type.STAR) {
+            at += 3;
+            skipEndOfRange(end);
+            String times = times(end);
+            structure(out, "rep from *", "There is no * before this to repeat from.", "repeat from * " + times);
+            return;
+        }
+        String loop = takeLoop(end, true);
+        if (startsAction(at, end)) {
+            out.add(Piece.phrase(action(end, null, loop) + repeated(end)));
+            return;
+        }
+        text(out, end, loop);
+    }
+
+    /** Reads "twice", "3 times" or "x 3" straight after an instruction. */
+    private String repeated(int end) {
+        if (at < end && (tokens.get(at).isAny("once", "twice") || type(at) == Type.TIMES
+                || type(at) == Type.NUMBER && isTimes(at, end))) {
+            String times = times(end);
+            return times.isEmpty() ? "" : " (" + times + ")";
+        }
+        return "";
+    }
+
+    /** "In next st, work 2 sc" and "in corner sp (2 dc, ch 2, 2 dc)". */
+    private boolean placeFirst(List<Piece> out, int end) {
+        int back = at;
+        String loop = takeLoop(end, true);
+        if (loop != null) {
+            while (at < end && tokens.get(at).text.equals(",")) {
+                at++;
+            }
+            if (startsAction(at, end)) {
+                out.add(Piece.phrase(action(end, null, loop)));
+                return true;
+            }
+            at = back;
+            return false;
+        }
+        Place place = place(end);
+        if (place != null) {
+            while (at < end && (tokens.get(at).text.matches("[,:]") || tokens.get(at).isAny("work", "make"))) {
+                at++;
+            }
+            if (at < end && type(at) == Type.OPEN) {
+                group(out, end, place);
+                return true;
+            }
+            if (startsAction(at, end) && !isKind(at, Kind.CHAIN) && !isKind(at, Kind.SKIP)) {
+                out.add(Piece.phrase(action(end, place, null)));
+                return true;
+            }
+        }
+        at = back;
+        return false;
+    }
+
+    private boolean isKind(int index, Kind kind) {
+        Entry e = entryAt(index);
+        return e != null && e.kind == kind;
+    }
+
+    /** Reads one stitch instruction. {@code place} is set if it was given first. */
+    private String action(int end, Place place, String loop) {
+        int from = at;
+        String count = null;
+        int countAt = -1;
+        if (type(at) == Type.NUMBER) {
+            countAt = at;
+            count = sized(at++);
+        }
+        String size = "";
+        if (tokens.get(at).text.matches("\\d+-[A-Za-z]+")) {
+            size = compound(at++) + " ";
+        }
+        Entry e = useAt(at);
+        int word = at++;
+        if (e.kind == Kind.CHAIN) {
+            return chain(end, word, count);
+        }
+        if (e.kind == Kind.SKIP) {
+            return skip(end, e, count);
+        }
+        String after = null;
+        if (at < end && type(at) == Type.NUMBER && !startsAction(at, end) && !isTimes(at, end)) {
+            after = sized(at++);
+        } else if (at + 1 < end && type(at) == Type.TIMES && type(at + 1) == Type.NUMBER) {
+            after = sized(at + 1);
+            at += 2;
+        }
+        if (loop == null) {
+            loop = takeLoop(end, false);
+        }
+        String together = together(end, e);
+        if (together != null) {
+            return together + working(loop);
+        }
+        if (place == null) {
+            place = placeAfter(end);
+        }
+        if (loop == null) {
+            loop = takeLoop(end, false);
+        }
+        if (place != null && place.loop != null && loop == null) {
+            loop = place.loop;
+        }
+        String source = line.substring(tokens.get(from).start, tokens.get(at - 1).end);
+        return stitch(e, size, count, countAt, after, place, source) + working(loop);
+    }
+
+    private static String working(String loop) {
+        return loop == null ? "" : ", working in the " + loop;
+    }
+
+    private String stitch(Entry e, String size, String count, int countAt, String after, Place place, String source) {
+        String many = after != null ? after : count;
+        boolean one = many == null || many.equals("1");
+        boolean noun = e.kind == Kind.NOUN;
+        switch (e.kind) {
+            case INCREASE: {
+                String verb = "work " + e.amount() + " " + e.stitch() + " ";
+                if (place == null || place.isBareStitch()) {
+                    return verb + (one ? "in the next stitch" : "in each of the next " + many + " stitches");
+                }
+                return verb + place.text(this, true) + (one ? "" : " (" + many + " times)");
+            }
+            case DECREASE: {
+                String verb = e.stitch() + " the next " + e.amount() + " stitches together";
+                if (place != null && place.isAll()) {
+                    return verb + ", repeating " + place.text(this, false).replaceFirst("^in each stitch ", "");
+                }
+                boolean covered = place == null || place.isBareStitch() || e.amount().equals(place.number);
+                return (covered ? verb : e.stitch() + " " + e.amount() + " stitches together " + place.text(this, false))
+                        + (one ? "" : " (" + many + " times)");
+            }
+            case PHRASE: {
+                String verb = "work " + Wording.article(e.text) + " " + e.text;
+                boolean covered = place == null || place.isBareStitch() || e.text.contains(" over ");
+                return verb + (covered ? "" : " " + place.text(this, false)) + (one ? "" : " (" + many + " times)");
+            }
+            default:
+                break;
+        }
+        String in = e.kind == Kind.POST ? "around" : "in";
+        String name = size + e.text;
+        String single = noun ? "work " + Wording.article(name) + " " + name : name;
+        if (place == null) {
+            return single + " " + in + (one ? " the next stitch" : " each of the next " + many + " stitches");
+        }
+        if (one) {
+            return single + " " + place.text(this, true);
+        }
+        String several = "work " + many + " " + (noun ? Wording.plural(name) : name) + " ";
+        if (place.number != null && !place.each && place.isNext()) {
+            boolean sameNumber = many.equals(place.number);
+            if (!sameNumber) {
+                return several + place.text(this, true);
+            }
+            String key = "each:" + source.toLowerCase();
+            String decision = options.decisions.get(key);
+            if (Issue.ONE_EACH.equals(decision)) {
+                return single + " " + place.text(this, true);
+            }
+            if (Issue.ALL_EACH.equals(decision)) {
+                return several + place.text(this, true);
+            }
+            if (decision == null) {
+                issue(new Issue(key, source, line, "This could mean one stitch in each, or " + many + " in every one.", false)
+                        .answer("1 in each of the " + many, Issue.ONE_EACH)
+                        .answer(many + " in every one", Issue.ALL_EACH)
+                        .answer("Keep as written", Issue.VERBATIM));
+            }
+            return Issue.IGNORE.equals(decision) ? "" : Marks.mark(source);
+        }
+        return several + place.text(this, false);
+    }
+
+    /** "sc next 2 sts tog" */
+    private String together(int end, Entry e) {
+        int i = at;
+        if (i < end && tokens.get(i).isAny("in", "over")) {
+            i++;
+        }
+        if (i < end && tokens.get(i).is("the")) {
+            i++;
+        }
+        if (i < end && tokens.get(i).is("next")) {
+            i++;
+        }
+        boolean counted = i < end && type(i) == Type.NUMBER;
+        if (counted && i + 2 < end && tokens.get(i + 1).isAny("st", "sts", "stitches")
+                && tokens.get(i + 2).isAny("tog", "together")) {
+            useAt(i + 1);
+            useAt(i + 2);
+            at = i + 3;
+            return e.text + " the next " + sized(i) + " stitches together";
+        }
+        return null;
+    }
+
+    private String chain(int end, int word, String count) {
+        String fixed = tokens.get(word).text.replaceAll("\\D", "");
+        if (!fixed.isEmpty()) {
+            count = fixed;
+        } else if (count == null && at < end && type(at) == Type.NUMBER) {
+            count = sized(at++);
+        }
+        String text = useAt(word).text + " " + (count == null ? "1" : count);
+        return text + tail(end);
+    }
+
+    private String skip(int end, Entry e, String count) {
+        Place place = null;
+        int back = at;
+        if (at < end && !startsAction(at, end) || at < end && type(at) == Type.NUMBER) {
+            place = noun(end, "");
+        }
+        if (place == null) {
+            at = back;
+            return e.text + (count == null ? " the next stitch" : " the next " + count + " stitches");
+        }
+        if (place.adjective.isEmpty() && !place.each && place.thing.matches("(stitch(es)?)?")) {
+            place.adjective = "next";
+        }
+        return e.text + " " + place.object(this);
+    }
+
+    /** Words that belong to the instruction before them, as in "ch 24 loosely". */
+    private String tail(int end) {
+        int from = at;
+        while (at < end && isPlainAt(at) && !tokens.get(at).isAny("and", "then", "turn", "join", "do", "in")) {
+            at++;
+        }
+        return at == from ? "" : " " + Wording.polish(inlineText(from, at));
+    }
+
+    /** Anything that is not a stitch instruction: abbreviations are spelled out, the rest stays. */
+    private void text(List<Piece> out, int end, String loop) {
+        int from = at;
+        while (at < end) {
+            Type t = type(at);
+            if (t == Type.SEPARATOR || t == Type.OPEN || t == Type.CLOSE || t == Type.STAR
+                    || t == Type.DOUBLE_STAR && !tokens.get(at - 1).isAny("at", "to", "from")) {
+                break;
+            }
+            if (at > from && tokens.get(at).isAny("and", "then") && startsAction(at + 1, end)) {
+                break;
+            }
+            // "turn sc in each st" has no comma, but "join with sl st" is one instruction.
+            if (at > from && tokens.get(at - 1).is("turn") && startsAction(at, end)) {
+                break;
+            }
+            at++;
+        }
+        String text = Wording.polish(inlineText(from, at));
+        if (loop != null) {
+            text = ("work in the " + loop + " " + text).trim();
+        }
+        if (!text.trim().isEmpty()) {
+            out.add(Piece.phrase(text));
+        }
+    }
+
+    // ---- Where a stitch goes -----------------------------------------------------
+
+    /** Where stitches go, as in "in each of the next 3 stitches". */
+    private static final class Place {
+        String preposition = "in";
+        boolean each;
+        String adjective = "";
+        /** How many, or null. */
+        String number;
+        /** The thing worked into, already spelled out. Empty if not stated. */
+        String thing = "";
+        String rest = "";
+        String loop;
+        /** Complete wording that needs no further work, or null. */
+        String fixed;
+        /** "around" or "across" with nothing else: every stitch. */
+        boolean all;
+
+        boolean isAll() {
+            return all;
+        }
+
+        boolean isNext() {
+            return adjective.isEmpty() || adjective.matches("next|last|first|following|remaining");
+        }
+
+        /** Just "in next st", which adds nothing to an increase. */
+        boolean isBareStitch() {
+            return !all && !each && number == null && adjective.equals("next") && rest.isEmpty()
+                    && thing.matches("(stitch)?");
+        }
+
+        String text(RowParser parser, boolean spread) {
+            if (fixed != null) {
+                return fixed;
+            }
+            if (all) {
+                return "in each stitch " + rest;
+            }
+            return preposition + " " + (spread && isMany() && !each && isNext() ? "each of " : "") + object(parser);
+        }
+
+        boolean isMany() {
+            return number != null && !number.equals("1");
+        }
+
+        String object(RowParser parser) {
+            String what = thing;
+            if (isMany()) {
+                what = what.isEmpty() ? "stitches" : Wording.countable(what);
+            } else if (what.isEmpty()) {
+                what = "stitch";
+            }
+            StringBuilder out = new StringBuilder();
+            if (each) {
+                out.append(isMany() || !adjective.isEmpty() && !adjective.equals("other") ? "each of the " : "each ");
+                what = !isMany() && out.toString().endsWith("the ") ? Wording.countable(what) : what;
+            } else if (!what.matches("(?i)(the|a|an|same|between|top|any|every|both|each|this|that|one|it|them|back|front)\\b.*")) {
+                out.append(isMany() || !adjective.isEmpty() || !what.matches("(?i).*[a-z]s( .*)?") ? "the " : "");
+            } else if (what.matches("(?i)(same|top|back|front)\\b.*")) {
+                out.append("the ");
+            }
+            if (!adjective.isEmpty()) {
+                out.append(adjective).append(' ');
+            }
+            if (isMany()) {
+                out.append(number).append(' ');
+            }
+            out.append(what);
+            if (!rest.isEmpty()) {
+                out.append(' ').append(rest);
+            }
+            return Wording.polish(out.toString());
+        }
+    }
+
+    /** Reads an optional place after a stitch. Accepts "sc in next st", "sc next 3 sts" and "sc around". */
+    private Place placeAfter(int end) {
+        if (at >= end) {
+            return null;
+        }
+        Token t = tokens.get(at);
+        if (t.isAny("in", "into", "on", "over", "to", "through")) {
+            return place(end);
+        }
+        if (t.isAny("around", "across", "along", "evenly", "between")) {
+            // "FPdc around next dc" is a place. "sc around" means every stitch.
+            if (at + 1 < end && t.is("around") && type(at + 1) == Type.WORD && !tokens.get(at + 1).isAny("and", "then", "join", "turn", "to", "until", "in", "working")) {
+                return place(end);
+            }
+            Place place = new Place();
+            place.all = !t.isAny("evenly", "between", "along");
+            place.preposition = "";
+            int from = at++;
+            while (at < end && !tokens.get(at).isAny("and", "then", "join", "turn")
+                    && (isPlainAt(at) || endsRange(at, end))) {
+                at++;
+            }
+            String text = Wording.polish(inlineText(from, at));
+            if (place.all) {
+                place.rest = text;
+            } else {
+                return words(text);
+            }
+            return place;
+        }
+        if (t.isAny("next", "each", "ea", "every", "first", "last", "same")) {
+            return noun(end, "in");
+        }
+        return null;
+    }
+
+    /** The number and stitch in "around to last 3 sc" belong to the place. */
+    private boolean endsRange(int index, int end) {
+        Token before = tokens.get(index - 1);
+        if (before.isAny("last", "next", "first", "until")) {
+            return type(index) == Type.NUMBER || type(index) == Type.WORD;
+        }
+        return before.type == Type.NUMBER && isNounAt(index) && !startsAction(index + 1, end);
+    }
+
+    /** A place that is already good English, such as "evenly around the edge". */
+    private static Place words(String text) {
+        Place place = new Place();
+        place.fixed = text;
+        return place;
+    }
+
+    private Place place(int end) {
+        int back = at;
+        String preposition = tokens.get(at++).text.toLowerCase();
+        Place place = noun(end, preposition);
+        if (place == null) {
+            at = back;
+        }
+        return place;
+    }
+
+    /** Reads "each of next 3 sts", "same sp", "2nd ch from hook", "corner ch-2 sp". */
+    private Place noun(int end, String preposition) {
+        Place place = new Place();
+        place.preposition = preposition;
+        if (preposition.equals("in") || preposition.equals("into")) {
+            place.loop = takeLoopOf(end);
+        }
+        if (at < end && tokens.get(at).isAny("each", "ea", "every")) {
+            place.each = true;
+            at++;
+        }
+        while (at < end && tokens.get(at).isAny("of", "the")) {
+            at++;
+        }
+        while (at < end && (tokens.get(at).isAny("next", "first", "last", "same", "previous", "prev", "rem", "remaining",
+                "foll", "following", "other", "corner", "center", "centre", "beginning", "beg")
+                || tokens.get(at).text.matches("(?i)\\d+(st|nd|rd|th)"))) {
+            // "in corner" on its own names the place.
+            boolean namesPlace = tokens.get(at).isAny("corner", "center", "centre", "beginning")
+                    && (at + 1 >= end || type(at + 1) != Type.WORD || startsAction(at + 1, end) && !isNounAt(at + 1));
+            if (namesPlace) {
+                break;
+            }
+            Entry e = entryAt(at);
+            String word = e == null ? tokens.get(at).text.toLowerCase() : useAt(at).text;
+            place.adjective = (place.adjective + " " + word).trim();
+            at++;
+        }
+        if (at < end && type(at) == Type.NUMBER) {
+            place.number = sized(at++);
+        }
+        int from = at;
+        boolean named = false;
+        while (at < end) {
+            Token t = tokens.get(at);
+            if (t.type == Type.NUMBER) {
+                // "in next st 2 dc in next" starts a new instruction at the number.
+                if (startsAction(at, end) || !named) {
+                    break;
+                }
+            } else if (t.type != Type.WORD) {
+                break;
+            } else if (t.is("join") && tokens.get(at - 1).isAny("to", "as")) {
+                named = true;
+            } else if (t.isAny("and", "then", "work", "turn", "join")) {
+                if (!tokens.get(at).is("and") || startsAction(at + 1, end) || at + 1 >= end
+                        || tokens.get(at + 1).isAny("turn", "join", "then", "in", "into", "each")) {
+                    break;
+                }
+            } else if (isActionAt(at)) {
+                boolean noun = !named || tokens.get(at - 1).isAny("of", "to", "between", "from", "the", "first", "last", "next", "prev",
+                        "same", "beg", "as", "and", "each", "turning", "corner", "into", "top");
+                if (!noun) {
+                    break;
+                }
+                named = true;
+            } else if (!t.isAny("of", "the", "top", "same", "back", "front", "between", "both")) {
+                named = true;
+            }
+            at++;
+        }
+        if (at > from) {
+            // Split "st around" into the thing and what follows, so the thing can be made plural.
+            place.thing = inlineText(from, from + 1);
+            int next = from + 1;
+            if (next < at && tokens.get(next).isAny("sp", "sps", "lp", "loop", "loops", "space", "spaces", "ring", "st", "sts")) {
+                place.thing += " " + inlineText(next, next + 1);
+                next++;
+            }
+            place.rest = inlineText(next, at);
+        } else if (place.adjective.isEmpty() && place.number == null && !place.each) {
+            return place.loop == null ? null : noun(place);
+        }
+        // "in 2nd ch from hook and in each ch across"
+        if (at + 1 < end && tokens.get(at).is("and") && tokens.get(at + 1).isAny("in", "into", "each")) {
+            int back = at++;
+            Place also = tokens.get(at).is("each") ? noun(end, preposition) : place(end);
+            if (also == null || also.loop != null) {
+                at = back;
+            } else {
+                place.rest = (place.rest + " and " + also.text(this, true)).trim();
+            }
+        }
+        return place;
+    }
+
+    private static Place noun(Place place) {
+        place.adjective = "next";
+        return place;
+    }
+
+    private boolean isNounAt(int index) {
+        Entry e = entryAt(index);
+        return e != null && e.kind != Kind.SKIP;
+    }
+
+    // ---- Front and back loops ----------------------------------------------------
+
+    /** Reads "BLO", "in BLO" or "in back loop only". Returns "back loop only", or null. */
+    private String takeLoop(int end, boolean leading) {
+        int back = at;
+        if (at < end && tokens.get(at).isAny("in", "through", "into")) {
+            at++;
+        }
+        while (at < end && tokens.get(at).isAny("the", "working")) {
+            at++;
+        }
+        String loop = loopName(end);
+        if (loop == null || at < end && tokens.get(at).is("of")) {
+            at = back;
+            return null;
+        }
+        return loop;
+    }
+
+    /** Reads the start of "in BLO of each st". */
+    private String takeLoopOf(int end) {
+        int back = at;
+        while (at < end && tokens.get(at).is("the")) {
+            at++;
+        }
+        String loop = loopName(end);
+        if (loop == null) {
+            at = back;
+            return null;
+        }
+        while (at < end && tokens.get(at).isAny("of", "in")) {
+            at++;
+        }
+        return loop;
+    }
+
+    private String loopName(int end) {
+        if (at >= end) {
+            return null;
+        }
+        if (isKind(at, Kind.LOOP)) {
+            return useAt(at++).text;
+        }
+        if (tokens.get(at).isAny("bl", "fl")) {
+            return useAt(at++).text + " only";
+        }
+        if (at + 1 < end && tokens.get(at).isAny("back", "front") && tokens.get(at + 1).isAny("loop", "loops", "lp", "lps")) {
+            String name = tokens.get(at).text.toLowerCase() + " loop";
+            at += 2;
+            if (at < end && tokens.get(at).is("only")) {
+                at++;
+            }
+            return name + " only";
+        }
+        return null;
+    }
+
+    // ---- Words -------------------------------------------------------------------
+
+    /** Spells out a run of tokens in place, keeping the pattern's own spacing. */
+    private String inlineText(int from, int to) {
+        StringBuilder out = new StringBuilder();
+        for (int i = from; i < to; i++) {
+            Token t = tokens.get(i);
+            String word;
+            if (t.type == Type.NUMBER) {
+                word = sized(i);
+            } else if (t.type == Type.TIMES) {
+                word = i + 1 < to && type(i + 1) == Type.NUMBER ? "times" : "x";
+            } else if (t.type == Type.SYMBOL) {
+                word = symbol(t);
+            } else if (t.type == Type.WORD) {
+                word = word(i);
+            } else {
+                word = t.text;
+            }
+            boolean gap = out.length() > 0 && t.start > tokens.get(i - 1).end && !word.isEmpty();
+            out.append(gap ? " " : "").append(word);
+        }
+        return out.toString();
+    }
+
+    private String word(int index) {
+        Token t = tokens.get(index);
+        if (t.text.matches("(?i)ch-\\d+")) {
+            return useAt(index).text + "-" + t.text.substring(3);
+        }
+        if (t.text.matches("\\d+-[A-Za-z]+")) {
+            return compound(index);
+        }
+        Entry e = entryAt(index);
+        if (e != null) {
+            String text = useAt(index).text;
+            if (e.kind == Kind.INCREASE || e.kind == Kind.DECREASE) {
+                return e.kind == Kind.INCREASE ? "increase" : "decrease";
+            }
+            boolean plural = !t.text.equalsIgnoreCase(e.key) && t.text.toLowerCase().endsWith("s");
+            return plural && e.kind == Kind.NOUN ? Wording.plural(text) : text;
+        }
+        return unknown(index);
+    }
+
+    /** "5-dc" in "5-dc shell". */
+    private String compound(int index) {
+        String[] parts = tokens.get(index).text.split("-", 2);
+        Entry e = glossary.find(parts[1]);
+        if (e == null) {
+            return unknown(index);
+        }
+        use(parts[1], e);
+        return parts[0] + "-" + e.text.replace(' ', '-');
+    }
+
+    /** Handles a word that has no meaning yet. Ordinary English is returned unchanged. */
+    private String unknown(int index) {
+        Token t = tokens.get(index);
+        String key = t.text.toLowerCase();
+        String decision = options.decisions.get(key);
+        if (Issue.IGNORE.equals(decision)) {
+            return "";
+        }
+        if (Issue.VERBATIM.equals(decision)) {
+            return Marks.mark(t.text);
+        }
+        if (t.text.matches("\\d+(st|nd|rd|th)|\\d+-\\d+") || isLabel(index)) {
+            return t.text;
+        }
+        Issue issue = null;
+        if (key.equals("mc")) {
+            issue = new Issue(key, t.text, line, "MC can mean two different things.", true)
+                    .means("Main color", "main color").means("Magic circle", "magic circle");
+        } else if (key.equals("inc") || key.equals("dec")) {
+            issue = new Issue(key, t.text, line, "This pattern uses more than one kind of stitch, so \u201C" + key
+                    + "\u201D could be made of any of them.", true);
+            for (String basic : BuiltIn.BASIC.get(options.terms)) {
+                String name = BuiltIn.get(options.terms, basic).text;
+                String meaning = key.equals("inc") ? "2 " + name + " in the same stitch" : name + " 2 stitches together";
+                issue.means(Piece.capital(meaning), meaning);
+            }
+        } else if (key.matches("5c|h?d0|5ts?|5l|5p|hclc")) {
+            String likely = key.equals("5c") ? "sc" : key.equals("d0") ? "dc" : key.equals("5t") ? "st"
+                    : key.equals("5ts") ? "sts" : key.equals("5l") ? "sl" : key.equals("5p") ? "sp" : "hdc";
+            issue = new Issue(key, t.text, line, "This looks like a scanning mistake for \u201C" + likely + "\u201D.", true);
+            if (BuiltIn.get(options.terms, likely) != null) {
+                issue.means("Read it as " + likely, Options.SAME_AS + likely);
+            }
+        } else if (!BuiltIn.isEnglish(t.text)) {
+            Terms other = options.terms == Terms.US ? Terms.UK : Terms.US;
+            boolean foreign = BuiltIn.get(other, key) != null;
+            issue = new Issue(key, t.text, line, foreign
+                    ? "This is a " + other + " term, but the pattern is set to " + options.terms + " terms."
+                    : "This abbreviation is not in the pattern\u2019s guide or the glossary.", true);
+        }
+        if (issue == null) {
+            return t.text;
+        }
+        issue(issue.answer("Keep as written", Issue.VERBATIM).answer("Leave it out", Issue.IGNORE));
+        return Marks.mark(t.text);
+    }
+
+    /** Single letters name colors, sizes and parts: "with A", "color B", "size H". */
+    private boolean isLabel(int index) {
+        String text = tokens.get(index).text;
+        if (!text.matches("[A-Z]") || index == 0) {
+            return false;
+        }
+        return tokens.get(index - 1).isAny("color", "colour", "col", "yarn", "with", "size", "to", "using", "hook",
+                "part", "piece", "square", "motif", "chart", "and", "or", "in", "join", "attach", "drop");
+    }
+
+    private String symbol(Token t) {
+        if (t.text.matches("[-/'\"!?&+=%#\u00B0.\u2026\u00BD\u00BC\u00BE_|~]")) {
+            return t.text;
+        }
+        String decision = options.decisions.get(t.text);
+        if (Issue.IGNORE.equals(decision)) {
+            return "";
+        }
+        if (decision == null) {
+            issue(new Issue(t.text, t.text, line, "This symbol has no known meaning.", false)
+                    .answer("Keep as written", Issue.VERBATIM).answer("Leave it out", Issue.IGNORE));
+        }
+        return Marks.mark(t.text);
+    }
+
+    /** Reports broken structure. The user keeps it, drops it, or goes back to edit the text. */
+    private void structure(List<Piece> out, String token, String reason) {
+        structure(out, token, reason, token);
+    }
+
+    private void structure(List<Piece> out, String token, String reason, String shown) {
+        decide(out, "structure:" + token + ":" + line.toLowerCase(), token, reason, shown.trim());
+    }
+
+    private void decide(List<Piece> out, String key, String token, String reason) {
+        decide(out, key, token, reason, token);
+    }
+
+    private void decide(List<Piece> out, String key, String token, String reason, String shown) {
+        String decision = options.decisions.get(key);
+        if (decision == null) {
+            issue(new Issue(key, token, line, reason, false)
+                    .answer("Keep as written", Issue.VERBATIM).answer("Leave it out", Issue.IGNORE));
+        }
+        if (!Issue.IGNORE.equals(decision)) {
+            out.add(Piece.note(Marks.mark(shown)));
+        }
+    }
+
+    private void issue(Issue issue) {
+        issues.putIfAbsent(issue.key, issue);
+    }
+
+    // ---- Token helpers -----------------------------------------------------------
+
+    private Type type(int index) {
+        return tokens.get(index).type;
+    }
+
+    private boolean isSeparator(int index) {
+        return type(index) == Type.SEPARATOR;
+    }
+
+    private void skipSeparators(int end) {
+        while (at < end && isSeparator(at)) {
+            at++;
+        }
+    }
+
+    private static boolean hasWords(List<Piece> pieces) {
+        for (Piece piece : pieces) {
+            if (piece.type != Piece.Type.BREAK) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Entry entryAt(int index) {
+        if (index < 0 || index >= tokens.size() || type(index) != Type.WORD) {
+            return null;
+        }
+        String text = tokens.get(index).text;
+        // "A dc" is an article, not an abbreviation.
+        return text.matches("(?i)ch-\\d+") ? glossary.find("ch") : glossary.find(text);
+    }
+
+    private Entry useAt(int index) {
+        Entry e = entryAt(index);
+        if (e == null) {
+            // "repeat" and "together" written out in full.
+            return new Entry("", tokens.get(index).text, Kind.PLAIN, Entry.Source.BUILT_IN);
+        }
+        String text = tokens.get(index).text;
+        use(text.matches("(?i)ch-\\d+") ? "ch" : text, e);
+        return e;
+    }
+
+    private void use(String written, Entry entry) {
+        // Words such as "skip" and "shell" explain themselves.
+        if (!entry.key.equals(entry.text)) {
+            result.glossary.putIfAbsent(entry.key, entry);
+        }
+    }
+
+    private boolean isActionAt(int index) {
+        Entry e = entryAt(index);
+        // "ch-1 sp" is a place, not an instruction to chain.
+        if (e != null && e.kind == Kind.CHAIN && index + 1 < tokens.size()
+                && tokens.get(index).text.contains("-") && tokens.get(index + 1).isAny("sp", "sps", "space", "spaces", "lp", "loop", "loops")) {
+            return false;
+        }
+        return e != null && e.isAction() || index < tokens.size() && tokens.get(index).isAny("inc", "dec") && e != null;
+    }
+
+    private boolean isPlainAt(int index) {
+        return type(index) == Type.WORD && !isActionAt(index);
+    }
+
+    /** True at "sc", "2 dc", "5-dc shell" and "BLO sc". */
+    private boolean startsAction(int index, int end) {
+        if (index >= end) {
+            return false;
+        }
+        if (type(index) == Type.NUMBER) {
+            return index + 1 < end && (isActionAt(index + 1) || isSizedStitch(index + 1, end)) && !isTimes(index, end);
+        }
+        return isActionAt(index) || isSizedStitch(index, end);
+    }
+
+    private boolean isSizedStitch(int index, int end) {
+        return index + 1 < end && tokens.get(index).text.matches("\\d+-[A-Za-z]+") && isKind(index + 1, Kind.NOUN);
+    }
+
+    private boolean isTimes(int index, int end) {
+        return index + 1 < end && (tokens.get(index + 1).isAny("times", "time", "more") || type(index + 1) == Type.TIMES);
+    }
+
+    private int closing(int open) {
+        int depth = 0;
+        for (int i = open; i < tokens.size(); i++) {
+            depth += type(i) == Type.OPEN ? 1 : type(i) == Type.CLOSE ? -1 : 0;
+            if (depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int matching(int close) {
+        int depth = 0;
+        for (int i = close; i >= 0; i--) {
+            depth += type(i) == Type.CLOSE ? 1 : type(i) == Type.OPEN ? -1 : 0;
+            if (depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** True for "24" and "24, 28, 32". */
+    private boolean sizeList(int from, int to) {
+        for (int i = from; i < to; i++) {
+            boolean wanted = (i - from) % 2 == 0 ? type(i) == Type.NUMBER : tokens.get(i).text.equals(",");
+            if (!wanted) {
+                return false;
+            }
+        }
+        return (to - from) % 2 == 1;
+    }
+
+    private String number(int index) {
+        return tokens.get(index).text;
+    }
+
+    private String sized(int index) {
+        return sized(tokens.get(index).sizes);
+    }
+
+    private String sized(String[] sizes) {
+        return Sizes.show(sizes, options.size);
+    }
+}

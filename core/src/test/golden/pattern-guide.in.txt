@@ -1,0 +1,12 @@
+#saved sm slip the marker
+#saved bs big stitch
+Abbreviations (US terms):
+Ch = chain, sc = single crochet
+st(s) - stitch(es)
+inc: 2 hdc in same st
+dec = decrease
+bs: bean stitch
+Cluster (cl): yo, insert hook in st, yo and pull up a loop, repeat 3 times in the same stitch, yo and pull through all loops
+
+Rnd 1: ch 4, sc in next st, inc, bs in next 2 sts, cl in next st, sm.
+Rnd 2: 5-dc shell in next st, 3 puffs in ch-sp, dec.

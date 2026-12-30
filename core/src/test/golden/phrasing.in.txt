@@ -1,0 +1,23 @@
+#define inc 2 single crochet in the same stitch
+#define dec single crochet 2 stitches together
+Rnd 1 - 6 sc in MR
+Rnd 2: 3 sc, inc, 3 sc
+Rnd 3: sc3, inc, sc3 [9]
+Rnd 4: sc in back loop only in each st around
+Rnd 5: Working in FLO, inc in next 3 sts, sc in next 2, inc in next st.
+Rnd 6: 2 dc in same st as join, dc in each of next 5 dc, sk next ch-1 sp
+Rnd 7: (ch 1, sk next ch, dc in next dc) across, ch 1 and turn
+Rnd 8: 5 dc in next st (shell made), sl st in each of next 2 sts and into ch-sp
+Rnd 9: [2 sc in next st, sc in next st] around - 24 sts
+Rnd 10: sc2tog over next 2 sts, sc2tog twice, 2 dec, inv dec x 3, dec around
+Rnd 11: Change to CC, hdc evenly around edge, join.
+Rnds 12-14: repeat rounds 9-11 twice
+Rnd 15: ch 3, turn; dc in st at base of ch-3, 3 dc in each ch-2 sp around. Join to top of ch-3, do not turn.
+Rnd 16: sc in next st and dc in next st, skip 2 sts, dc in last st
+Rnd 17: sc in each of the next 2 stitches, 2 sc in the next stitch, sc around to last 3 sts
+Rnd 18: sc in each st and ch-1 sp across, picot, 3 sc in corner, sc in 3rd st from hook
+Rnd 19: with color A, sc in next 4 sts, change to color B in last st
+Rnd 20: Sl st in next st, ch 2, (dc, ch 1) 3 times in next sp, * sc in next st. Ch 2. Rep from * to end of round.
+Rnd 21: sc inc in next st, hdc dec, dc in next st changing to B in last yo
+Rnd 22: sc x 6, inc x 2, *sc 5, dec* x 6
+Rnd 23: *[sc in next st, ch 1] twice, sk 1; rep from * to last 2 sts, sc in last 2 sts; join.

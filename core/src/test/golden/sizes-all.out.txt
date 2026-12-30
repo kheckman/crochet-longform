@@ -1,0 +1,14 @@
+== Terms: US ==
+== Sizes: [S, M, L] ==
+== Issues ==
+== Glossary ==
+ch = chain [BUILT_IN]
+sc = single crochet [BUILT_IN]
+sts = stitches [BUILT_IN]
+inc = 2 single crochet in the same stitch [BUILT_IN]
+st = stitch [BUILT_IN]
+== Output ==
+Sizes: S (M, L)
+Row 1: Chain 24 (28, 32), then turn.
+Row 2: Single crochet in each of the next 10 (12, 14) stitches, work 2 single crochet in the next stitch, then single crochet in each stitch across. (25 (29, 33) stitches)
+Row 3: Work the following 6 (7, 8) times: Single crochet in the next stitch, then work 2 single crochet in the next stitch.

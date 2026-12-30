@@ -1,0 +1,9 @@
+#decide verbatim zst
+#decide ignore §
+#decide one-each each:3 dc in next 3 sts
+#define 5c =sc
+#define mc magic circle
+#define inc 2 half double crochet in the same stitch
+Rnd 1: sc in next st, zst in next st, 5c around, 6 sc in MC.
+Rnd 2: sc § in next st, inc.
+Rnd 4: 3 dc in next 3 sts, sc.

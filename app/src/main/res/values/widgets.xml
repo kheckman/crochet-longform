@@ -17,4 +17,8 @@
         <item name="android:background">@drawable/button_secondary</item>
         <item name="android:textColor">@color/accent</item>
     </style>
+    <style name="Button.Reading">
+        <item name="android:background">@drawable/button_reading</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
 </resources>

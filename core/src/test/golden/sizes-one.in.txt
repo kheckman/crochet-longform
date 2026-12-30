@@ -1,0 +1,6 @@
+#size 1
+Sizes: S (M, L)
+
+Row 1: Ch 24 (28, 32), turn.
+Row 2: Sc in next 10 (12, 14) sts, inc, sc in each st across. (25, 29, 33)
+Row 3: [sc, inc] 6 (7, 8) times.

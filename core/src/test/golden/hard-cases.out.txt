@@ -1,0 +1,53 @@
+== Terms: US ==
+== Issues ==
+MC | MC can mean two different things.
+    Main color
+    Magic circle
+    Keep as written
+    Leave it out
+K | This abbreviation is not in the pattern’s guide or the glossary.
+    Keep as written
+    Leave it out
+p | This abbreviation is not in the pattern’s guide or the glossary.
+    Keep as written
+    Leave it out
+dec | This pattern uses more than one kind of stitch, so “dec” could be made of any of them.
+    Single crochet 2 stitches together
+    Half double crochet 2 stitches together
+    Double crochet 2 stitches together
+    Treble crochet 2 stitches together
+    Keep as written
+    Leave it out
+inc | This pattern uses more than one kind of stitch, so “inc” could be made of any of them.
+    2 single crochet in the same stitch
+    2 half double crochet in the same stitch
+    2 double crochet in the same stitch
+    2 treble crochet in the same stitch
+    Keep as written
+    Leave it out
+== Glossary ==
+sts = stitches [BUILT_IN]
+ch = chain [BUILT_IN]
+sc = single crochet [BUILT_IN]
+sl st = slip stitch [BUILT_IN]
+st = stitch [BUILT_IN]
+hdc = half double crochet [BUILT_IN]
+sk = skip [BUILT_IN]
+dc = double crochet [BUILT_IN]
+yo = yarn over [BUILT_IN]
+rnds = rounds [BUILT_IN]
+== Output ==
+Round 1: With {MC}, make a magic ring, chain 1, work 8 single crochet into the ring, then slip stitch to the first single crochet to join. (8 stitches)
+Round 2: Chain 1. Work 2 single crochet in each stitch around. Join. (16 single crochet)
+Round 3: Chain 2 (does not count as a stitch), half double crochet in the same stitch, then work 2 half double crochet in the next stitch. Then work this sequence: Half double crochet in the next stitch, then work 2 half double crochet in the next stitch. Repeat this sequence around. Join with a slip stitch in the top of the first half double crochet. (24 half double crochet)
+Row 4: Single crochet in each of the first 3 stitches. Work the following 4 times: Chain 5, skip the next 5 stitches, then single crochet in each of the next 3 stitches. Turn.
+Row 5: Chain 1, single crochet in each single crochet, then work 5 single crochet in each chain-5 loop across. Fasten off.
+Row 6: {K}2, then {p}2.
+Row 7: Single crochet in each stitch across. Chain 1, then turn. (20 stitches)
+Row 8: Skip the first 2 stitches, then work (1 double crochet, chain 1, 1 double crochet) in the next stitch. Then work this sequence: Skip the next 2 stitches, then work (1 double crochet, chain 1, 1 double crochet) in the next stitch. Repeat this sequence across. Double crochet in the last stitch.
+Round 9: Single crochet in the next stitch, then {dec}. Work the following 5 times: Single crochet in each of the next 2 stitches, then {dec}. Single crochet in the next stitch. (18 stitches)
+Round 10: Single crochet in the next stitch, then 1 {inc}. (3 stitches)
+Round 11: Work the following 6 times: Single crochet in each of the next 2 stitches, then {inc}. (24 stitches)
+Round 12: Insert hook in the next stitch, yarn over, pull up a loop, then yarn over and pull through both loops.
+Round 13: Place eyes between rounds 5 and 6, then 7 stitches apart.
+Round 14: Single crochet in each stitch around, placing a stitch marker in the first stitch.
