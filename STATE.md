@@ -2,7 +2,7 @@
 
 ## Status
 - Milestone 1 (build + hello world): done, confirmed on the phone 2026-12-30.
-- Milestone 2 (share targets and in-app inputs): released as 0.2.2 for testing. Waiting for Kyle to try a Chrome link, a PDF and photos.
+- Milestone 2 (share targets and in-app inputs): pasted links work on the phone. 0.2.3 fixes Chrome links arriving as the site's icon. Waiting for Kyle to try a Chrome link, a PDF and photos.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - Until `setup-cloud.ps1` has run on the PC there is no permanent key. Pushes publish pre-release `v<version>-test` with the debug app. Its key lives in the Actions cache, which GitHub can drop after 7 unused days; then the debug app must be uninstalled once.
 - Next: Milestone 3 (parser, glossary, Paste > Review > Output), only after Milestone 2 works on the phone.
@@ -27,6 +27,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 
 - `MainActivity` is `singleTask` and handles SEND, SEND_MULTIPLE and VIEW. Only `content://` files are accepted.
 - Received files are copied at once to `noBackupFilesDir/inbox` (100 MB per file, 30 images) and identified by their first bytes, not their label. The latest item survives a restart.
+- When a share's type is `text/*` and it has text, attached files are ignored (Chrome attaches the site icon).
 - Text counts as a link when only a short title surrounds the address (`SharedText.asLink`).
 
 ## Files

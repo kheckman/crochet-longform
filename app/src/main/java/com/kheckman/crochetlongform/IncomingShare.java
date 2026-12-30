@@ -22,7 +22,7 @@ final class IncomingShare {
     }
 
     boolean isEmpty() {
-        return files.isEmpty() && (text == null || text.trim().isEmpty());
+        return files.isEmpty() && !hasContent(text);
     }
 
     static boolean isShare(Intent intent) {
@@ -60,7 +60,15 @@ final class IncomingShare {
                 text = item.getText();
             }
         }
+        // Chrome shares a link as text and attaches the site's icon as a preview. The text is the item.
+        if (hasContent(text) && intent.getType() != null && intent.getType().startsWith("text/")) {
+            files.clear();
+        }
         return new IncomingShare(text == null ? null : text.toString(), files);
+    }
+
+    private static boolean hasContent(CharSequence text) {
+        return text != null && !text.toString().trim().isEmpty();
     }
 
     /** Only content:// is accepted. A file:// address could point at this app's own private files. */
