@@ -64,6 +64,11 @@ if (!page.hasPattern || page.text !== 'Materials\n\nYarn & hook\n\n1. 6 sc in MR
   failed++;
   console.log('FAIL web page', page);
 }
+const pdf = JSON.parse(engine.pdf('My Hat\n1\fRnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)\n2\f\f'));
+if (!pdf.hasPattern || pdf.text !== 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)' || !pdf.note.startsWith('Page 1 ')) {
+  failed++;
+  console.log('FAIL pdf', pdf);
+}
 if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
   failed++;
   console.log('FAIL link');

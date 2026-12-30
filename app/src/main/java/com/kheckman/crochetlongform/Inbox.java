@@ -20,6 +20,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,12 +40,14 @@ final class Inbox {
         private static final long serialVersionUID = 1L;
     }
 
+    private final Context context;
     private final ContentResolver resolver;
     private final File current;
     private final File incoming;
 
     Inbox(Context context) {
-        resolver = context.getApplicationContext().getContentResolver();
+        this.context = context.getApplicationContext();
+        resolver = context.getContentResolver();
         File base = context.getNoBackupFilesDir();
         current = new File(base, "inbox");
         incoming = new File(base, "inbox-new");
@@ -60,6 +63,24 @@ final class Inbox {
         }
         startIncoming();
         return save(fromText(text, 0));
+    }
+
+    /** Saves a PDF that a link leads to. */
+    Received receivePdf(String address) throws IOException, UnusableException {
+        startIncoming();
+        File copy = new File(incoming, "item-0");
+        HttpURLConnection connection = PageFetcher.open(context, address);
+        try (InputStream in = connection.getInputStream()) {
+            copy(in, copy);
+        } finally {
+            connection.disconnect();
+        }
+        if (kindOf(copy) != FileKind.PDF) {
+            delete(incoming);
+            throw new UnusableException();
+        }
+        String name = Uri.parse(address).getLastPathSegment();
+        return save(new Received(Received.Type.PDF, "", name == null ? "" : name, Collections.singletonList(copy), 0));
     }
 
     private static Received fromText(String text, int skipped) {
@@ -178,11 +199,16 @@ final class Inbox {
     }
 
     private void copy(Uri uri, File target) throws IOException {
-        try (InputStream in = resolver.openInputStream(uri);
-                OutputStream out = new FileOutputStream(target)) {
+        try (InputStream in = resolver.openInputStream(uri)) {
             if (in == null) {
                 throw new IOException("No data");
             }
+            copy(in, target);
+        }
+    }
+
+    private static void copy(InputStream in, File target) throws IOException {
+        try (OutputStream out = new FileOutputStream(target)) {
             byte[] buffer = new byte[64 * 1024];
             long total = 0;
             int read;

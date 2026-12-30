@@ -6,6 +6,7 @@ import android.util.Log;
 
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternText;
+import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 import com.kheckman.crochetlongform.core.Translator;
@@ -32,6 +33,10 @@ final class Session {
     static final int STEP_GLOSSARY = 3;
 
     String original = "";
+    /** The part of the original worth searching. For a PDF, this leaves out covers and ads. */
+    private String picked = "";
+    /** Anything the user should know about where the text came from. */
+    String note = "";
     String source = "";
     /** Lines left out when the pattern was picked out of the original text. */
     int removed;
@@ -50,12 +55,22 @@ final class Session {
     static Session start(String text) {
         Session session = new Session();
         session.original = text;
+        session.picked = text;
+        session.isolate();
+        return session;
+    }
+
+    static Session start(PdfText pdf) {
+        Session session = new Session();
+        session.original = pdf.full;
+        session.picked = pdf.text;
+        session.note = pdf.note();
         session.isolate();
         return session;
     }
 
     void isolate() {
-        PatternText.Isolated isolated = PatternText.isolate(original);
+        PatternText.Isolated isolated = PatternText.isolate(picked);
         source = isolated.text;
         removed = isolated.removed;
     }
@@ -82,6 +97,8 @@ final class Session {
             JSONObject json = new JSONObject(new String(file(context).readFully(), StandardCharsets.UTF_8));
             Session s = new Session();
             s.original = json.getString("original");
+            s.picked = json.optString("picked", s.original);
+            s.note = json.optString("note");
             s.source = json.getString("source");
             s.removed = json.getInt("removed");
             s.terms = json.has("terms") ? Terms.valueOf(json.getString("terms")) : null;
@@ -113,7 +130,7 @@ final class Session {
         FileOutputStream out = null;
         try {
             JSONObject json = new JSONObject()
-                    .put("original", original).put("source", source).put("removed", removed)
+                    .put("original", original).put("picked", picked).put("note", note).put("source", source).put("removed", removed)
                     .put("size", size).put("step", step).put("generated", generated)
                     .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))
                     .put("done", new JSONArray(done)).put("doneFor", doneFor);

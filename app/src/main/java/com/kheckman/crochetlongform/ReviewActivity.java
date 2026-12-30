@@ -161,9 +161,15 @@ public final class ReviewActivity extends Activity {
     private void showSource() {
         title.setText(R.string.step_source);
         help(R.string.source_help);
-        if (session.removed > 0) {
-            Screen.addText(content, getResources().getQuantityString(R.plurals.removed, session.removed, session.removed),
-                    16, R.color.text, 12);
+        if (!session.note.isEmpty()) {
+            Screen.addText(content, session.note, 16, R.color.text, 12);
+        }
+        boolean shortened = !session.source.equals(session.original);
+        if (session.removed > 0 || shortened && !session.note.isEmpty()) {
+            if (session.removed > 0) {
+                Screen.addText(content, getResources().getQuantityString(R.plurals.removed, session.removed, session.removed),
+                        16, R.color.text, 12);
+            }
             button(R.string.show_all, () -> {
                 session.source = session.original;
                 session.removed = 0;

@@ -320,6 +320,16 @@ function Build-Web($T) {
         '-O', '2', '-m', '-d', $site, '-f', 'engine.js', "$AppId.web.WebApi")
     if (-not (Test-Path -LiteralPath (Join-Path $site 'engine.js'))) { throw 'TeaVM produced no engine.js' }
 
+    $pdfjs = Get-Library 'pdfjs-dist-6.4.299.tgz' 'https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.4.299.tgz' `
+        '86269B40170EB41740EA05AD2102D71D33DE4F122B34EB2F478BE0EA7779C415'
+    $unpacked = New-Dir (Join-Path $work 'pdfjs')
+    Invoke-Tool 'tar' @('-xzf', $pdfjs, '-C', $unpacked)
+    $target = New-Dir (Join-Path $site 'pdfjs')
+    foreach ($name in 'pdf.min.mjs', 'pdf.worker.min.mjs') {
+        Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'legacy' 'build' $name) -Destination $target
+    }
+    Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'LICENSE') -Destination $target
+
     Say 'Checking it against the same expected results as the app'
     $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $node) { throw 'Node.js is needed to test the website.' }

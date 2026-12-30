@@ -27,6 +27,10 @@ public final class TranslatorTest {
         Check.equal("edited stitch", Translator.translate(withGuide, options).glossary.get("bs").text);
     }
 
+    public void testPartNameRightAfterTheGuide() {
+        Check.equal("HEAD\n\nRound 1: Work 6 single crochet in the magic ring.", row("Abbreviations\nsc = single crochet\nHEAD\nRnd 1: 6 sc in MR"));
+    }
+
     public void testEmptyText() {
         Check.equal("", row(""));
         Check.equal("", PatternText.isolate("").text);

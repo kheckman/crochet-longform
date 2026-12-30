@@ -45,6 +45,21 @@ final class PageFetcher {
     }
 
     static WebPage fetch(Context context, String address) throws IOException {
+        HttpURLConnection connection = open(context, address);
+        try {
+            String type = connection.getContentType();
+            String kind = type == null ? "" : type.toLowerCase();
+            if (!kind.isEmpty() && !kind.contains("html") && !kind.startsWith("text/")) {
+                throw new NotAPageException(kind.contains("pdf"));
+            }
+            return WebPage.read(WebPage.decode(read(connection), type));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    /** Opens the address, following redirects. The caller has to disconnect. */
+    static HttpURLConnection open(Context context, String address) throws IOException {
         URL url = new URL(secure(address));
         String agent = WebSettings.getDefaultUserAgent(context);
         for (int i = 0; i < MAX_REDIRECTS; i++) {
@@ -52,12 +67,13 @@ final class PageFetcher {
                 throw new NotAPageException(false);
             }
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            boolean ready = false;
             try {
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(30000);
                 connection.setRequestProperty("User-Agent", agent);
-                connection.setRequestProperty("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
+                connection.setRequestProperty("Accept", "text/html,application/xhtml+xml;q=0.9,application/pdf;q=0.8,*/*;q=0.5");
                 connection.setRequestProperty("Accept-Language", "en-US,en;q=0.8");
                 int status = connection.getResponseCode();
                 String next = connection.getHeaderField("Location");
@@ -68,13 +84,12 @@ final class PageFetcher {
                 if (status != HttpURLConnection.HTTP_OK) {
                     throw new RefusedException(status);
                 }
-                String type = connection.getContentType();
-                if (type != null && !type.toLowerCase().contains("html") && !type.toLowerCase().startsWith("text/")) {
-                    throw new NotAPageException(type.toLowerCase().contains("pdf"));
-                }
-                return WebPage.read(WebPage.decode(read(connection), type));
+                ready = true;
+                return connection;
             } finally {
-                connection.disconnect();
+                if (!ready) {
+                    connection.disconnect();
+                }
             }
         }
         throw new RefusedException(310);

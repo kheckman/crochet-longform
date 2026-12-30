@@ -88,8 +88,9 @@ public final class Translator {
         List<SourceLine> lines = new ArrayList<>();
         Section section = Section.PATTERN;
         boolean gap = true;
-        for (String raw : source.split("\\r?\\n|\\r")) {
-            String text = Token.normalize(raw);
+        String[] raw = source.split("\\r?\\n|\\r");
+        for (int i = 0; i < raw.length; i++) {
+            String text = Token.normalize(raw[i]);
             if (text.isEmpty()) {
                 gap = true;
                 continue;
@@ -112,8 +113,9 @@ public final class Translator {
                 section = Section.PATTERN;
             }
             if (section == Section.GUIDE) {
-                // A line without "=" or ":" after a blank line is the next part of the pattern.
-                if (gap && !text.matches(".*[=:(-].*")) {
+                // A line without "=" or ":" after a blank line or above a row is the next part of the pattern.
+                boolean aboveRow = i + 1 < raw.length && PatternText.isRow(Token.normalize(raw[i + 1]));
+                if ((gap || aboveRow) && !text.matches(".*[=:(-].*")) {
                     section = Section.PATTERN;
                 } else {
                     guide.read(text);

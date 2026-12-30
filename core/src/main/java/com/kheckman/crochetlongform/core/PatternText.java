@@ -93,6 +93,11 @@ public final class PatternText {
         return score;
     }
 
+    /** True if the text has making-up steps, such as sewing parts together. */
+    static boolean finishes(String text) {
+        return FINISH.matcher(text).find();
+    }
+
     /** The number of section headings, such as "Materials" and "Abbreviations". */
     static int sections(String text) {
         int sections = 0;

@@ -23,9 +23,11 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.VersionLabel;
 import com.kheckman.crochetlongform.core.WebPage;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -218,6 +220,8 @@ public final class MainActivity extends Activity {
                         review(item.text);
                     } else if (item.type == Received.Type.LINK) {
                         readPage(item.text);
+                    } else if (item.type == Received.Type.PDF) {
+                        readPdf(item.files.get(0));
                     }
                 });
             } catch (Inbox.UnusableException e) {
@@ -244,13 +248,45 @@ public final class MainActivity extends Activity {
 
     /** Opens the review. The same text picks up where it was left. */
     private void review(String text) {
+        review(Session.start(text));
+    }
+
+    private void review(Session fresh) {
         Session session = Session.load(this);
-        if (session == null || !session.original.equals(text)) {
-            Session.start(text).save(this);
+        if (session == null || !session.original.equals(fresh.original)) {
+            fresh.save(this);
             startActivity(new Intent(this, ReviewActivity.class));
         } else {
             openSession();
         }
+    }
+
+    private void readPdf(File file) {
+        if (!PdfReader.isSupported()) {
+            pageDone(getString(R.string.pdf_old_phone));
+            return;
+        }
+        int id = ++request;
+        progress.setVisibility(View.VISIBLE);
+        review.setVisibility(View.GONE);
+        setOrHide(note, getString(R.string.pdf_reading));
+        WORK.execute(() -> {
+            try {
+                PdfText pdf = PdfReader.read(file);
+                post(id, () -> {
+                    if (pdf.hasPattern) {
+                        pageDone("");
+                        review(Session.start(pdf));
+                    } else {
+                        pageDone(getString(pdf.full.isEmpty() ? R.string.pdf_scanned : R.string.pdf_no_rows));
+                    }
+                });
+            } catch (IOException | RuntimeException e) {
+                // SecurityException means it needs a password.
+                Log.w("Crochet", "Could not read the PDF", e);
+                post(id, () -> pageDone(getString(R.string.pdf_unreadable)));
+            }
+        });
     }
 
     /** Downloads the page and looks for the pattern. Pages that refuse are opened in a browser view. */
@@ -272,7 +308,13 @@ public final class MainActivity extends Activity {
                     }
                 });
             } catch (PageFetcher.NotAPageException e) {
-                post(id, () -> pageDone(getString(e.pdf ? R.string.page_is_pdf : R.string.page_is_other)));
+                post(id, () -> {
+                    if (e.pdf) {
+                        start(() -> inbox.receivePdf(address));
+                    } else {
+                        pageDone(getString(R.string.page_is_other));
+                    }
+                });
             } catch (PageFetcher.RefusedException e) {
                 post(id, () -> {
                     pageDone("");
@@ -441,6 +483,11 @@ public final class MainActivity extends Activity {
                 String pages = pictures.pages < 0 ? getString(R.string.pdf_unreadable)
                         : getResources().getQuantityString(R.plurals.pages, pictures.pages, pictures.pages);
                 setOrHide(detail, item.name.isEmpty() ? pages : item.name + "\n" + pages);
+                if (pictures.pages > 0) {
+                    review.setVisibility(View.VISIBLE);
+                    review.setText(R.string.pdf_open);
+                    review.setOnClickListener(view -> readPdf(item.files.get(0)));
+                }
                 break;
             default:
                 showCard(R.string.got_images);
@@ -448,7 +495,7 @@ public final class MainActivity extends Activity {
                         R.plurals.images, item.files.size(), item.files.size()));
                 break;
         }
-        String notes = item.type == Received.Type.TEXT || item.type == Received.Type.LINK ? "" : getString(R.string.not_read_yet);
+        String notes = item.type != Received.Type.IMAGES ? "" : getString(R.string.not_read_yet);
         if (item.skipped > 0) {
             notes = (getResources().getQuantityString(R.plurals.skipped, item.skipped, item.skipped) + " " + notes).trim();
         }

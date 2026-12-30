@@ -1,4 +1,4 @@
-import { isolate, hint, known, link, page as readPage, translate } from './engine.js?v=__BUILD__';
+import { isolate, hint, known, link, page as readPage, pdf as readPdf, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -23,10 +23,11 @@ let awake = null;
 
 const save = () => store('session', session);
 
-function begin(text) {
+/** Starts a pattern. For a PDF, `full` is every page and `note` says what was left out. */
+function begin(text, full = text, note = '') {
   const found = JSON.parse(isolate(text));
   session = {
-    original: text, source: found.text, removed: found.removed, terms: null, size: -1,
+    original: full, picked: text, note, source: found.text, removed: found.removed, terms: null, size: -1,
     edits: {}, decisions: {}, done: [], doneFor: '', generated: false,
   };
   save();
@@ -120,11 +121,16 @@ function start() {
     go('text');
   };
   const submit = button('Use this', use, 'main');
+  const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true });
+  file.addEventListener('change', () => {
+    if (file.files.length) openPdf(file.files[0], submit);
+    file.value = '';
+  });
   view.append(
     el('h1', {}, 'Crochet shorthand, written out'),
-    el('p', {}, 'Paste a pattern, or a link to one, to get each row in full sentences. You check anything unclear before it is written out.'),
+    el('p', {}, 'Paste a pattern, paste a link to one or choose a PDF to get each row in full sentences. You check anything unclear before it is written out.'),
     el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
-    el('div', { className: 'buttons' }, submit,
+    file, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
       session ? button('Continue last pattern', () => go(session.generated ? 'result' : 'text')) : null));
 }
 
@@ -133,7 +139,7 @@ function start() {
 const BLOCKED = 'Open the page yourself, then use the browser extension or copy the pattern and paste it here.';
 const LINK_PROBLEMS = {
   refused: `That site doesn't let the helper in. ${BLOCKED}`,
-  pdf: "That link is a PDF, which can't be read yet. Open it, copy the pattern and paste it here.",
+  pdf: 'That link is a PDF. Download it, then use Choose a PDF.',
   type: "That link isn't a web page.",
   address: "That link doesn't look right. Check it and try again.",
   size: `That page is too large for the helper. ${BLOCKED}`,
@@ -166,6 +172,64 @@ async function openLink(address, submit) {
       message = LINK_PROBLEMS[body.problem] ?? message;
     }
   } catch { /* Offline, or the helper is down. */ }
+  if (!submit.isConnected) return;
+  submit.disabled = false;
+  submit.textContent = 'Use this';
+  problem(message);
+}
+
+// ---- PDFs: read in this browser, never uploaded ----------------------------------
+
+/** One string per page, with a blank line wherever the page leaves a gap. */
+async function pageTexts(file) {
+  const pdfjs = await import('./pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+  try {
+    const document = await task.promise;
+    const pages = [];
+    for (let n = 1; n <= Math.min(400, document.numPages); n++) {
+      const page = await document.getPage(n);
+      const { items } = await page.getTextContent();
+      let text = '';
+      let last = null;
+      for (const item of items) {
+        if (item.str === undefined) continue;
+        const y = item.transform[5];
+        if (item.str.trim()) {
+          if (last && last.y - y > last.height * 1.9 && text.endsWith('\n')) text += '\n';
+          last = { y, height: item.height || last?.height || 10 };
+        }
+        text += item.str + (item.hasEOL ? '\n' : '');
+      }
+      pages.push(text);
+      page.cleanup();
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function openPdf(file, submit) {
+  submit.disabled = true;
+  submit.textContent = 'Reading the PDF…';
+  let message;
+  try {
+    const pages = await pageTexts(file);
+    if (!submit.isConnected) return;
+    const found = JSON.parse(readPdf(pages.map(page => `${page.replaceAll('\f', ' ')}\f`).join('')));
+    if (found.hasPattern) {
+      begin(found.text, found.full, found.note);
+      go('text');
+      return;
+    }
+    message = found.full ? "There are no crochet rows in this PDF's text. The steps may be in pictures or charts."
+      : 'This PDF is made of pictures, so there is no text to read.';
+  } catch (error) {
+    message = error?.name === 'PasswordException' ? 'This PDF needs a password, so it can\'t be read here.'
+      : "This PDF couldn't be read. It may be damaged.";
+  }
   if (!submit.isConnected) return;
   submit.disabled = false;
   submit.textContent = 'Use this';
@@ -208,14 +272,15 @@ function text() {
   box.rows = Math.min(30, session.source.split('\n').length + 2);
   box.addEventListener('input', () => { session.source = box.value; save(); });
   let extra = null;
-  if (session.removed > 0) {
+  const shortened = session.source !== session.original;
+  if (session.removed > 0 || (shortened && session.note)) {
     extra = el('div', {},
-      el('p', {}, count(session.removed, "line that didn't look like part of the pattern was left out.",
-        "lines that didn't look like part of the pattern were left out.")),
+      session.removed > 0 && el('p', {}, count(session.removed, "line that didn't look like part of the pattern was left out.",
+        "lines that didn't look like part of the pattern were left out.")) || null,
       button('Show all the text', () => { session.source = session.original; session.removed = 0; save(); render(); }));
   } else if (session.source === session.original) {
     extra = button('Find the pattern again', () => {
-      const found = JSON.parse(isolate(session.original));
+      const found = JSON.parse(isolate(session.picked ?? session.original));
       session.source = found.text;
       session.removed = found.removed;
       save();
@@ -224,7 +289,7 @@ function text() {
   }
   view.append(el('h1', {}, '1 of 4: Pattern text'),
     el('label', { htmlFor: 'source' }, 'Check that this is the whole pattern and nothing else. You can edit it here.'),
-    box, ...(extra ? [extra] : []),
+    box, ...(session.note ? [el('p', {}, session.note)] : []), ...(extra ? [extra] : []),
     navigation(0, () => session.source.trim() ? go('terms') : problem('There is no pattern text.')));
 }
 

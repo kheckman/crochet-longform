@@ -4,10 +4,11 @@
 - Milestone 1 (build + hello world): done, confirmed on the phone 2026-12-30.
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
 - Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
-- Milestone 4 (web links): released as 0.4.7, wording fixes in 0.4.8. One real blog read correctly through the website. Waiting for Kyle to try real pattern pages.
+- Milestone 4 (web links): released, on the phone and the website. Kyle said to go on from here on 2026-12-30.
+- Milestone 5 (PDF text): released as 0.5.9, and on the website. Waiting for Kyle to try real PDFs.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
-- Next: Milestone 5 (PDF text), only after Milestone 4 works on the phone.
+- Next: Milestone 6 (OCR for photos and scanned PDFs), only after Milestone 5 works on the phone.
 
 ## How updates reach the phone
 1. Claude (or you) pushes to `main` with a higher `versionCode` in `version.properties`.
@@ -21,12 +22,12 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `crochet.heckman.party`, on GitHub Pages, published by `.github/workflows/web.yml` on every push to `main`. DNS is a CNAME at GoDaddy: `crochet` > `kheckman.github.io`. Pages source must be "GitHub Actions".
 - `build.ps1 web` compiles `core` to JavaScript with TeaVM 0.14.1 (pinned by SHA-256), so the site and app share one translator. `web/test/golden.mjs` checks it against the same golden files.
 - The TeaVM bundle lost its plugin list. `web/teavm/META-INF/services` supplies it.
-- `web/site` is the page: pasted text or a link, same four steps, result and reading mode. Everything stays in the browser's `localStorage`. "Download APK" links look up the newest release.
+- `web/site` is the page: pasted text, a link or a PDF, same four steps, result and reading mode. Everything stays in the browser's `localStorage`. "Download APK" links look up the newest release.
 - Links go to `web/helper`, a Vercel function (project `crochet-fetch`, Hobby plan). It accepts only the site's origin and public https addresses, and returns the page's HTML without scripts. `WebPage` then reads it in the browser. It is NOT deployed by GitHub: redeploy by hand after changing it.
 - `web/extension` is a Chrome/Edge extension for pages that block the helper or need a sign-in. It posts the open page (or the selected text) to the site. Built into `crochet-longform-extension.zip` on the site, installed with "Load unpacked".
 
 ## Decisions
-- Plain Java (`--release 11`), framework APIs only, no Gradle, no third-party libraries yet.
+- Plain Java (`--release 11`), framework APIs only, no Gradle, no third-party libraries in the app.
 - App id `com.kheckman.crochetlongform` (permanent). Debug builds add `.debug`, so both can be installed.
 - minSdk 26, targetSdk 35. The newest installed stable platform and build-tools are used.
 - versionName is `versionBase.versionCode`.
@@ -46,6 +47,17 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `Html` and `Json` are small readers written for this, so there is no Jsoup dependency.
 - If a site refuses or has no rows in its plain HTML, `PageActivity` shows it in a visible WebView. It reads the page when rows appear, or when the user taps the button after signing in or passing a check.
 
+### PDFs
+| Option | Without Gradle | Size | Verdict |
+|---|---|---|---|
+| Android `PdfRenderer` text (Android 15+, or `PdfRendererPreV` with updates on 12+) | Built in | 0 | Used in the app (`PdfReader`) |
+| `pdf.js` 6.4.299, Apache 2.0, pinned by SHA-256 | Two script files | 1.8 MB, loaded only when needed | Used on the website |
+| PdfBox-Android | Needs an AAR unpacked, plus Bouncy Castle | Several MB | Not needed |
+| Desktop PDFBox | Needs `java.awt` | - | Crashes on Android |
+
+- `PdfText` (core, tested) drops page numbers and running titles, joins wrapped lines, and leaves out pages with no rows, sections or making-up steps. Page order is kept. "Show all the text" brings every page back.
+- Links to PDFs are downloaded into the inbox by the app. The website asks for the file instead.
+
 ### Translator
 - Android's regex engine is ICU, which is stricter than desktop Java. It rejects a repeated `\b`. `AndroidRegexTest` guards against that; check new patterns against ICU too.
 - Flow: `PatternText.isolate` > `Translator` (sections, guide, row headers) > `RowParser` (one line) > `Piece` (joins sentences). Same text and options always give the same result.
@@ -64,9 +76,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `Screen`, `PageFetcher`, `PageActivity`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, and `WebPage` with `Html` and `Json`
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `WebPage` with `Html` and `Json`, and `PdfText`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 

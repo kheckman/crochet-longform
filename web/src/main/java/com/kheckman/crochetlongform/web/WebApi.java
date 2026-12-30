@@ -4,6 +4,7 @@ import com.kheckman.crochetlongform.core.Entry;
 import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternText;
+import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
@@ -12,6 +13,8 @@ import com.kheckman.crochetlongform.core.WebPage;
 
 import org.teavm.jso.JSExport;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /** The translator as seen from the web page. Every function takes plain strings and returns JSON. */
@@ -36,6 +39,20 @@ public final class WebApi {
     public static String page(String html) {
         WebPage page = WebPage.read(html);
         return "{\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + "}";
+    }
+
+    /** Reads the text of a PDF's pages, with each page ended by a form feed. */
+    @JSExport
+    public static String pdf(String pages) {
+        List<String> list = new ArrayList<>();
+        int at = 0;
+        for (int end = pages.indexOf('\f'); end >= 0; end = pages.indexOf('\f', at)) {
+            list.add(pages.substring(at, end));
+            at = end + 1;
+        }
+        PdfText pdf = PdfText.read(list);
+        return "{\"text\":" + quote(pdf.text) + ",\"full\":" + quote(pdf.full) + ",\"note\":" + quote(pdf.note())
+                + ",\"hasPattern\":" + pdf.hasPattern + "}";
     }
 
     @JSExport
