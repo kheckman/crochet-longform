@@ -36,7 +36,7 @@ public final class PatternText {
     private static final Pattern FINISH = Pattern.compile(
             "\\b(fasten off|weave in|finish off|sew|stuff|fo)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern STITCHES = Pattern.compile(
-            "\\b\\d*(sc|hdc|dc|htr|tr|ch|sl st|inc|dec|sts?|rep|mr)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b\\d*(sc|hdc|dc|htr|tr|ch|sl st|inc|dec|sts?|rep|mr|sc\\d+tog|(?:single|double|treble) crochet|stitch(?:es)?|chain)\\b", Pattern.CASE_INSENSITIVE);
 
     /** The part of the text that looks like the pattern, and how many lines were left out. */
     public static final class Isolated {
@@ -77,6 +77,30 @@ public final class PatternText {
         }
         // "1. Buy yarn" is a list. "1. 6 sc in MR" is a round.
         return m.group("item") == null || STITCHES.matcher(line.substring(m.end())).find();
+    }
+
+    /** How much a text looks like a pattern: three points for each row, one for each other line of stitches. */
+    static int score(String text) {
+        int score = 0;
+        for (String raw : text.split("\n")) {
+            // Most lines of a page have no stitches, so check that before anything slower.
+            Matcher stitch = STITCHES.matcher(raw);
+            if (stitch.find()) {
+                String line = Token.normalize(raw);
+                score += isRow(line) ? 3 : line.length() < 300 && stitch.find() ? 1 : 0;
+            }
+        }
+        return score;
+    }
+
+    /** The number of section headings, such as "Materials" and "Abbreviations". */
+    static int sections(String text) {
+        int sections = 0;
+        for (String line : text.split("\n")) {
+            boolean possible = !line.isEmpty() && (line.length() < 40 || line.indexOf(':') >= 0);
+            sections += possible && sectionOf(Token.normalize(line)) != null ? 1 : 0;
+        }
+        return sections;
     }
 
     public static Isolated isolate(String source) {

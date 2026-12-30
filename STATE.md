@@ -3,10 +3,11 @@
 ## Status
 - Milestone 1 (build + hello world): done, confirmed on the phone 2026-12-30.
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
-- Milestone 3 (translator and Paste > Review > Output): 0.3.4 crashed on every paste (`\b?` in a regex). 0.3.5 fixes it. Waiting for Kyle to try real patterns.
+- Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
+- Milestone 4 (web links): released as 0.4.7 for testing. Waiting for Kyle to try real pattern pages.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
-- Next: Milestone 4 (fetch web pages, find the pattern in them), only after Milestone 3 works on the phone.
+- Next: Milestone 5 (PDF text), only after Milestone 4 works on the phone.
 
 ## How updates reach the phone
 1. Claude (or you) pushes to `main` with a higher `versionCode` in `version.properties`.
@@ -37,6 +38,12 @@ Other branches are built and tested only; that job cannot read the signing key.
 - When a share's type is `text/*` and it has text, attached files are ignored (Chrome attaches the site icon).
 - Text counts as a link when only a short title surrounds the address (`SharedText.asLink`).
 
+### Web pages
+- `PageFetcher` (HttpURLConnection, https only) > `WebPage.read` > `Session.start`, which isolates the pattern as for pasted text.
+- `WebPage` (core, tested) compares the article text, plugin cards (WP Recipe Maker, Tasty, Mediavine Create and others) and JSON-LD by `PatternText.score`. A card or data block wins if it has at least 60% of the article's score.
+- `Html` and `Json` are small readers written for this, so there is no Jsoup dependency.
+- If a site refuses or has no rows in its plain HTML, `PageActivity` shows it in a visible WebView. It reads the page when rows appear, or when the user taps the button after signing in or passing a check.
+
 ### Translator
 - Android's regex engine is ICU, which is stricter than desktop Java. It rejects a repeated `\b`. `AndroidRegexTest` guards against that; check new patterns against ICU too.
 - Flow: `PatternText.isolate` > `Translator` (sections, guide, row headers) > `RowParser` (one line) > `Piece` (joins sentences). Same text and options always give the same result.
@@ -53,9 +60,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `Screen`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `Screen`, `PageFetcher`, `PageActivity`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), and the translator
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, and `WebPage` with `Html` and `Json`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 

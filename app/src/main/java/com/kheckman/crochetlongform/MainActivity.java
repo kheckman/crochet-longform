@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -23,6 +24,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.kheckman.crochetlongform.core.VersionLabel;
+import com.kheckman.crochetlongform.core.WebPage;
 
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -55,7 +57,7 @@ public final class MainActivity extends Activity {
     private View card;
     private View progress;
     private View clear;
-    private View review;
+    private Button review;
     private View resume;
     private TextView heading;
     private TextView detail;
@@ -214,6 +216,8 @@ public final class MainActivity extends Activity {
                     show(item, pictures);
                     if (item.type == Received.Type.TEXT) {
                         review(item.text);
+                    } else if (item.type == Received.Type.LINK) {
+                        readPage(item.text);
                     }
                 });
             } catch (Inbox.UnusableException e) {
@@ -247,6 +251,48 @@ public final class MainActivity extends Activity {
         } else {
             openSession();
         }
+    }
+
+    /** Downloads the page and looks for the pattern. Pages that refuse are opened in a browser view. */
+    private void readPage(String address) {
+        int id = ++request;
+        progress.setVisibility(View.VISIBLE);
+        review.setVisibility(View.GONE);
+        setOrHide(note, getString(R.string.page_fetching));
+        Context app = getApplicationContext();
+        WORK.execute(() -> {
+            try {
+                WebPage page = PageFetcher.fetch(app, address);
+                post(id, () -> {
+                    pageDone("");
+                    if (page.hasPattern) {
+                        review(page.text);
+                    } else {
+                        browse(address);
+                    }
+                });
+            } catch (PageFetcher.NotAPageException e) {
+                post(id, () -> pageDone(getString(e.pdf ? R.string.page_is_pdf : R.string.page_is_other)));
+            } catch (PageFetcher.RefusedException e) {
+                post(id, () -> {
+                    pageDone("");
+                    browse(address);
+                });
+            } catch (IOException | RuntimeException e) {
+                Log.w("Crochet", "Could not read the page", e);
+                post(id, () -> pageDone(getString(R.string.page_offline)));
+            }
+        });
+    }
+
+    private void pageDone(String message) {
+        progress.setVisibility(View.GONE);
+        review.setVisibility(View.VISIBLE);
+        setOrHide(note, message);
+    }
+
+    private void browse(String address) {
+        startActivity(new Intent(this, PageActivity.class).putExtra(PageActivity.ADDRESS, address));
     }
 
     private void openSession() {
@@ -378,12 +424,16 @@ public final class MainActivity extends Activity {
             case LINK:
                 showCard(R.string.got_link);
                 setOrHide(detail, item.text);
+                review.setVisibility(View.VISIBLE);
+                review.setText(R.string.page_open);
+                review.setOnClickListener(view -> readPage(item.text));
                 break;
             case TEXT:
                 showCard(R.string.got_text);
                 setOrHide(detail, item.text.length() <= PREVIEW_TEXT
                         ? item.text : item.text.substring(0, PREVIEW_TEXT) + "\u2026");
                 review.setVisibility(View.VISIBLE);
+                review.setText(R.string.review);
                 review.setOnClickListener(view -> review(item.text));
                 break;
             case PDF:
@@ -398,7 +448,7 @@ public final class MainActivity extends Activity {
                         R.plurals.images, item.files.size(), item.files.size()));
                 break;
         }
-        String notes = item.type == Received.Type.TEXT ? "" : getString(R.string.not_read_yet);
+        String notes = item.type == Received.Type.TEXT || item.type == Received.Type.LINK ? "" : getString(R.string.not_read_yet);
         if (item.skipped > 0) {
             notes = (getResources().getQuantityString(R.plurals.skipped, item.skipped, item.skipped) + " " + notes).trim();
         }

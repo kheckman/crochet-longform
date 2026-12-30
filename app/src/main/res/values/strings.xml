@@ -37,7 +37,7 @@
 
     <string name="review">Review pattern</string>
     <string name="resume">Continue last pattern</string>
-    <string name="not_read_yet">The app can\'t read pattern text from this yet. For now, copy the text and paste it below.</string>
+    <string name="not_read_yet">The app can\'t read patterns from PDFs or pictures yet. For now, copy the text and paste it below.</string>
 
     <string name="back">Back</string>
     <string name="next">Next</string>
@@ -117,4 +117,16 @@
     <string name="update_not_installed">The update was not installed. Your current version still works.</string>
     <string name="update_permission">Android needs your permission once before this app can install its own updates. Turn on \u201CAllow from this source\u201D, then come back.</string>
     <string name="open_settings">Open settings</string>
+
+    <string name="page_title">Web page</string>
+    <string name="page_open">Read this page</string>
+    <string name="page_fetching">Reading the page\u2026</string>
+    <string name="page_loading">Loading the page\u2026</string>
+    <string name="page_looking">Looking for the pattern\u2026</string>
+    <string name="page_help">No pattern found yet. Close any pop-ups or sign in if the site asks, open the pattern, then tap \u201CRead this page\u201D.</string>
+    <string name="page_nothing">There are no crochet rows on this page. The pattern may be on another page, in a PDF or in a picture.</string>
+    <string name="page_read">Read this page</string>
+    <string name="page_offline">The page couldn\'t be reached. Check the link and your connection, then try again.</string>
+    <string name="page_is_pdf">This link is a PDF. Reading PDFs comes in a later update.</string>
+    <string name="page_is_other">This link isn\'t a web page the app can read.</string>
 </resources>

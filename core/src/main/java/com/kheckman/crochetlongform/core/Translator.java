@@ -122,7 +122,11 @@ public final class Translator {
                 }
             }
             SourceLine last = lines.isEmpty() ? null : lines.get(lines.size() - 1);
-            if (!gap && !row && last != null && last.section == section && section == Section.PATTERN && continues(last.text, text)) {
+            // Some pages put "Row 1" on a line of its own, above the instructions.
+            boolean bare = last != null && !row && section == Section.PATTERN && last.section == section && isBareHeader(last.text);
+            if (bare) {
+                last.text = last.text.replaceAll("[.:)\\s-]+$", "") + ": " + text;
+            } else if (!gap && !row && last != null && last.section == section && section == Section.PATTERN && continues(last.text, text)) {
                 last.text += " " + text;
             } else {
                 lines.add(new SourceLine(section, text));
@@ -130,6 +134,11 @@ public final class Translator {
             gap = false;
         }
         return lines;
+    }
+
+    private static boolean isBareHeader(String text) {
+        Matcher header = PatternText.ROW.matcher(text);
+        return header.find() && header.end() == text.length() && header.group("item") == null;
     }
 
     /** True if a line was wrapped in the middle of an instruction. */

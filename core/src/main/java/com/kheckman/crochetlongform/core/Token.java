@@ -30,6 +30,9 @@ final class Token {
             + "|(?<sep>[,;:]|\\.)"
             + "|(?<symbol>\\S)", WORDS);
 
+    private static final Pattern ANGLE_COUNT = Pattern.compile("<(\\d[^<>]{0,30})>");
+    private static final Pattern SPACES = Pattern.compile(" {2,}");
+
     final Type type;
     final String text;
     final int start;
@@ -62,14 +65,17 @@ final class Token {
 
     /** Straightens quotes, dashes and spaces so later rules see one spelling. */
     static String normalize(String text) {
-        return text.replace('\u00A0', ' ').replace('\u2009', ' ').replace('\t', ' ')
+        String plain = text.replace('\u00A0', ' ').replace('\u2009', ' ').replace('\t', ' ')
                 .replace('\u2018', '\'').replace('\u2019', '\'')
                 .replace('\u201C', '"').replace('\u201D', '"')
                 .replace('\u2013', '-').replace('\u2014', '-').replace('\u2212', '-')
                 .replace('\u00D7', 'x').replace('\u2217', '*').replace('\u2022', ' ')
-                .replaceAll("[\u200B\u200C\u200D\uFEFF\u00AD]", "")
-                .replaceAll("<(\\d[^<>]{0,30})>", "($1)")
-                .replaceAll(" {2,}", " ").trim();
+                .replace("\u200B", "").replace("\u200C", "").replace("\u200D", "")
+                .replace("\uFEFF", "").replace("\u00AD", "");
+        if (plain.indexOf('<') >= 0) {
+            plain = ANGLE_COUNT.matcher(plain).replaceAll("($1)");
+        }
+        return plain.contains("  ") ? SPACES.matcher(plain).replaceAll(" ").trim() : plain.trim();
     }
 
     static List<Token> read(String line) {

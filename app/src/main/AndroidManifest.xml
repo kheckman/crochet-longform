@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.kheckman.crochetlongform">
 
-    <!-- Only for checking and installing updates from this app's GitHub releases. -->
+    <!-- For opening pattern links and checking for updates. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only for installing this app's own updates. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
@@ -48,6 +49,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name="com.kheckman.crochetlongform.PageActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="false"
+            android:label="@string/page_title" />
         <activity
             android:name="com.kheckman.crochetlongform.ReviewActivity"
             android:exported="false"
