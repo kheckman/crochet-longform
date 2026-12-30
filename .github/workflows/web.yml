@@ -21,6 +21,7 @@ jobs:
           javac --release 11 -cp cli.jar -d out/classes $(find core/src/main web/src/main -name '*.java')
           C=https://repo1.maven.org/maven2/commons-cli/commons-cli
           for v in 1.9.0 1.10.0; do curl -sfL -o cc-$v.jar $C/$v/commons-cli-$v.jar && sha256sum cc-$v.jar; done
-          java -cp cli.jar:cc-1.9.0.jar org.teavm.cli.TeaVMRunner --help || true
-          java -cp cli.jar:cc-1.9.0.jar org.teavm.cli.TeaVMRunner -t javascript -d out/js -f engine.js -p out/classes com.kheckman.crochetlongform.web.WebApi || true
-          ls -l out/js; head -c 1500 out/js/engine.js; echo; tail -c 800 out/js/engine.js
+          unzip -p cli.jar META-INF/services/org.teavm.vm.spi.TeaVMPlugin; echo ---
+          unzip -l cli.jar | grep -E 'META-INF/services/org.teavm|Plugin.class' | awk '{print $4}'
+          curl -s https://repo1.maven.org/maven2/org/teavm/teavm-cli/0.14.1/teavm-cli-0.14.1.pom | grep -A3 '<dependency>'
+          for a in platform classlib jso-impl jso-apis metaprogramming-impl; do echo "== $a"; curl -sfL -o a.jar https://repo1.maven.org/maven2/org/teavm/teavm-$a/0.14.1/teavm-$a-0.14.1.jar && unzip -p a.jar META-INF/services/org.teavm.vm.spi.TeaVMPlugin; done
