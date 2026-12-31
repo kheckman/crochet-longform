@@ -5,7 +5,11 @@ import android.content.SharedPreferences;
 
 import com.kheckman.crochetlongform.core.Terms;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 
 /** The user's permanent abbreviations. US and UK meanings are kept apart. */
@@ -26,6 +30,33 @@ final class SavedGlossary {
             }
         }
         return meanings;
+    }
+
+    /** As the website keeps them: a map for each of US and UK. */
+    static JSONObject toJson(Context context) throws JSONException {
+        JSONObject json = new JSONObject();
+        for (Terms terms : Terms.values()) {
+            json.put(terms.name(), new JSONObject(load(context, terms)));
+        }
+        return json;
+    }
+
+    /** Adds meanings from a backup. Those already here are kept. */
+    static void add(Context context, JSONObject json) {
+        for (Terms terms : Terms.values()) {
+            JSONObject meanings = json == null ? null : json.optJSONObject(terms.name());
+            if (meanings == null) {
+                continue;
+            }
+            Map<String, String> here = load(context, terms);
+            for (Iterator<String> keys = meanings.keys(); keys.hasNext();) {
+                String key = keys.next();
+                String meaning = meanings.optString(key);
+                if (!here.containsKey(key) && !meaning.isEmpty()) {
+                    put(context, terms, key, meaning);
+                }
+            }
+        }
     }
 
     static void put(Context context, Terms terms, String key, String meaning) {

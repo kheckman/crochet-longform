@@ -159,6 +159,12 @@ function start() {
     go(begin(text));
   };
   const submit = button('Use this', use, 'main');
+  const camera = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+  camera.addEventListener('change', () => {
+    const photo = camera.files[0];
+    camera.value = '';
+    if (photo) openPhotos([async () => photo]);
+  });
   const images = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
   images.addEventListener('change', () => {
     const chosen = [...images.files];
@@ -174,8 +180,8 @@ function start() {
     el('h1', {}, 'Crochet shorthand, written out'),
     el('p', {}, 'Paste a pattern, paste a link to one, or choose a PDF or photos to get each row in full sentences. You check anything unclear before it is written out.'),
     el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
-    file, images, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
-      button('Choose photos', () => images.click()),
+    file, images, camera, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
+      matchMedia('(pointer: coarse)').matches ? button('Take a photo', () => camera.click()) : null, button('Choose photos', () => images.click()),
       patterns.length ? button(`My patterns (${patterns.length})`, () => go('saved')) : null),
     session ? el('div', { className: 'buttons' }, button(`Continue: ${named(session)}`, () => go(pageFor(session)))) : null].filter(Boolean));
 }
@@ -230,6 +236,16 @@ function patternList() {
     button('Delete', () => ask(entry, "Delete this pattern and your progress? This can't be undone.", 'Delete', () => remove(entry)))),
   button('Cancel', () => dialog.close()));
 
+  const restore = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  restore.addEventListener('change', async () => {
+    const file = restore.files[0];
+    restore.value = '';
+    if (!file) return;
+    const added = readBackup(await file.text());
+    render();
+    popup('Restore', el('p', {}, added === null ? "That file isn't a Crochet Longform backup." : added < 0 ? 'This browser ran out of room before every pattern was restored.'
+      : added ? `${count(added, 'pattern', 'patterns')} restored.` : 'Everything in that backup is already here.'), button('OK', () => dialog.close()));
+  });
   view.append(el('h1', {}, 'My patterns'),
     patterns.length ? soft('Saved in this browser only.') : el('p', {}, 'No patterns yet. Add one and it is saved here.'),
     ...patterns.map(entry => {
@@ -241,7 +257,61 @@ function patternList() {
         soft(`${state} · ${new Date(entry.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`),
         entry.total ? el('progress', { max: entry.total, value: entry.done, 'aria-label': 'Progress' }) : null,
         el('div', { className: 'buttons' }, last, menu));
-    }), el('div', { className: 'buttons' }, button('Add a pattern', () => go('start'))));
+    }), el('div', { className: 'buttons' }, button('Add a pattern', () => go('start'))),
+    el('h2', {}, 'Backup'),
+    soft('Save a file with all your patterns, and restore it here or in the Android app. Anyone who can open the file can read them.'),
+    restore, el('div', { className: 'buttons' }, patterns.length ? button('Save a backup', saveBackup) : '', button('Restore from a file', () => restore.click())));
+}
+
+// ---- Backup: one file in the format that the Android app also uses --------------
+
+function saveBackup() {
+  const list = patterns.map(entry => ({ entry, pattern: load(`pattern-${entry.id}`) })).filter(({ pattern }) => pattern).map(({ entry, pattern }) => {
+    const { count: progress, terms, doneFor, rowsFor, ...rest } = pattern;
+    return {
+      note: '', step: 0, repeats: {}, places: {}, working: -1, doneRowsFor: typeof rowsFor === 'string' ? hash(`${rowsFor}\n`) : 0, ...rest,
+      ...(terms ? { terms } : {}), doneFor: typeof doneFor === 'string' ? hash(doneFor) : doneFor, updated: entry.updated,
+      summary: progress?.summary ?? '', doneRows: progress?.done ?? 0, totalRows: progress?.total ?? 0,
+    };
+  });
+  const file = new Blob([JSON.stringify({ format: 'crochet-longform-backup', version: 1, patterns: list, saved })], { type: 'application/json' });
+  const link = el('a', { href: URL.createObjectURL(file), download: 'crochet-longform-backup.json' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+/** A map of plain text values. Anything else in a file is dropped. */
+const texts = map => Object.fromEntries(Object.entries(map ?? {}).filter(([, value]) => ['string', 'number'].includes(typeof value))
+  .map(([key, value]) => [key, String(value)]));
+
+/** Adds the patterns from a file, keeping the newer of two copies. Returns how many, -1 if out of room, or null if it is not a backup. */
+function readBackup(text) {
+  let backup;
+  try { backup = JSON.parse(text); } catch { return null; }
+  if (backup?.format !== 'crochet-longform-backup' || !Array.isArray(backup.patterns)) return null;
+  let added = 0;
+  for (const found of backup.patterns) {
+    if (typeof found?.original !== 'string' || typeof found.source !== 'string' || !/^[a-z0-9]{1,20}$/.test(found.id)) continue;
+    const { summary, doneRows, totalRows, updated, ...rest } = found;
+    const same = patterns.find(entry => entry.id === found.id || load(`pattern-${entry.id}`)?.original === found.original);
+    if (same && same.updated >= updated) continue;
+    const pattern = {
+      ...rest, id: same?.id ?? found.id, name: String(found.name ?? ''), picked: String(found.picked ?? found.original), note: String(found.note ?? ''),
+      terms: ['US', 'UK'].includes(found.terms) ? found.terms : null, size: Number.isInteger(found.size) ? found.size : -1,
+      edits: texts(found.edits), decisions: texts(found.decisions), repeats: texts(found.repeats), places: texts(found.places),
+      done: Array.isArray(found.done) ? found.done.filter(Number.isInteger) : [], working: Number.isInteger(found.working) ? found.working : -1,
+      count: { summary: String(summary ?? ''), done: Number(doneRows) || 0, total: Number(totalRows) || 0 },
+    };
+    if (!store(`pattern-${pattern.id}`, pattern)) return -1;
+    patterns = [{ id: pattern.id, name: pattern.name, generated: Boolean(pattern.generated), ...pattern.count, updated: Number(updated) || Date.now() },
+      ...patterns.filter(entry => entry !== same)].sort((a, b) => b.updated - a.updated);
+    store('patterns', patterns);
+    if (session?.id === pattern.id) session = pattern;
+    added++;
+  }
+  for (const terms of ['US', 'UK']) saved[terms] = { ...texts(backup.saved?.[terms]), ...saved[terms] };
+  store('saved', saved);
+  return added;
 }
 
 // ---- Links ----------------------------------------------------------------------
@@ -649,14 +719,26 @@ function result() {
 
 /** Drops progress that no longer fits. If only the wording changed, finished rows are kept. */
 function fit(translation) {
-  const all = translation.plain, rows = translation.lines.map(line => line.rows ? line.label : '').join('\n');
+  const all = hash(translation.plain), rows = hash(translation.lines.map(line => `${line.rows ? line.label : ''}\n`).join(''));
+  if (typeof session.doneFor === 'string') session.doneFor = hash(session.doneFor); // Earlier versions kept the text.
+  if (typeof session.rowsFor === 'string') {
+    session.doneRowsFor = hash(`${session.rowsFor}\n`);
+    delete session.rowsFor;
+  }
+  if (session.doneFor === all && session.doneRowsFor === rows) return;
   if (session.doneFor !== all) {
     Object.assign(session, { repeats: {}, places: {} });
-    if (session.rowsFor !== rows) Object.assign(session, { done: [], working: -1 });
+    if (session.doneRowsFor !== rows) Object.assign(session, { done: [], working: -1 });
   }
-  if (session.doneFor === all && session.rowsFor === rows) return;
-  Object.assign(session, { doneFor: all, rowsFor: rows });
+  Object.assign(session, { doneFor: all, doneRowsFor: rows });
   save();
+}
+
+/** The same number as Java's String.hashCode, so that the app recognizes progress made here. */
+function hash(text) {
+  let value = 0;
+  for (let i = 0; i < text.length; i++) value = Math.imul(value, 31) + text.charCodeAt(i) | 0;
+  return value;
 }
 
 function reading() {

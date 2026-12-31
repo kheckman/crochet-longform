@@ -10,7 +10,8 @@
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
 - Milestone 7, part 1 ("My patterns"): released as 0.7.15, and on the website. Waiting for Kyle's try on the phone.
-- Next: camera button, then a backup file and an offer to keep it in Google Drive (Android's file picker, no Google sign-in), then the store version. Website sync is on hold.
+- Milestone 7, part 2 (camera button, backup file, automatic copy to a place such as Google Drive): released as 0.7.16. Whether Drive accepts repeated writes is untested. Kyle needs to try it.
+- Next: the store version. Website sync is on hold.
 
 ## Google Play plan (decided by Kyle 2026-12-30)
 - Everything is free: no ads, no accounts, no tracking, no limits. Privacy comes first. Paying is optional, through a "Support this app" page that unlocks nothing and asks once, after a finished pattern. Check Google's rules on tips before building it.
@@ -102,6 +103,12 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Both move the single pattern of earlier versions over on first use.
 - `PatternName` (core, tested) suggests a name from the first title-like line, then the file name.
 
+### Camera and backup
+- `CameraFiles` is a small provider that the phone's camera app writes to, so no camera permission is needed and photos skip the gallery.
+- `Backup` writes one JSON file (`format`, `version`, `patterns`, `saved`) through Android's file access. With lasting access to the file, it is rewritten when a screen closes and something has changed. A failure shows on the home screen. The offer appears once, after the first written-out pattern.
+- The website saves and restores the same file by hand. `hash` in `app.js` equals Java's `String.hashCode`, so progress carries over both ways.
+- Restoring keeps the newer copy of a pattern and never replaces saved abbreviations. IDs are checked because they become file names.
+
 ### Row layout and counter
 - A row is a `Translation.Line`: label, `Step`s (one instruction each, repeats one level deeper) and stitch count. The app and site draw the steps; `plainText()` is for copying.
 - If any row has 5 or more counted stitches, all rows use the short form "1 bobble stitch, then 15 single crochet" with numbered steps.
@@ -118,7 +125,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `PatternsActivity`, `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`, `PhotoActivity`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `PatternsActivity`, `BackupActivity`, `Backup`, `CameraFiles`, `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`, `PhotoActivity`
 - `app/src/debug/res`: debug app name
 - `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `Repeat`, `Place`, `PatternName`, `WebPage` with `Html` and `Json`, `PdfText`, `PhotoText`, `PhotoCheck` and `RowMath`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.

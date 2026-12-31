@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/backup_title"
+            android:textColor="@color/accent"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:lineSpacingMultiplier="1.2"
+            android:textColor="@color/text"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/result"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:lineSpacingMultiplier="1.2"
+            android:accessibilityLiveRegion="polite"
+            android:textStyle="bold"
+            android:textColor="@color/text"
+            android:textSize="17sp" />
+
+        <Button
+            android:id="@+id/keep"
+            style="@style/Button.Primary"
+            android:text="@string/backup_keep" />
+
+        <Button
+            android:id="@+id/now"
+            style="@style/Button.Secondary"
+            android:text="@string/backup_now" />
+
+        <Button
+            android:id="@+id/stop"
+            style="@style/Button.Secondary"
+            android:text="@string/backup_stop" />
+
+        <TextView
+            android:id="@+id/help"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/backup_help"
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/save"
+            style="@style/Button.Secondary"
+            android:text="@string/backup_save" />
+
+        <Button
+            android:id="@+id/restore"
+            style="@style/Button.Secondary"
+            android:text="@string/backup_restore" />
+
+        <Button
+            android:id="@+id/back"
+            style="@style/Button.Secondary"
+            android:text="@string/back" />
+    </LinearLayout>
+</ScrollView>

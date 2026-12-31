@@ -57,6 +57,12 @@ public final class ReviewActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        Backup.later(this);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (session != null) {

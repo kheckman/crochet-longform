@@ -178,6 +178,17 @@ final class Session {
         return id.isEmpty() ? null : read(new File(folder, id + ".json"));
     }
 
+    /** When any pattern was last changed, added or deleted. */
+    static long newest(Context context) {
+        File folder = folder(context);
+        long newest = folder.lastModified();
+        File[] files = folder.listFiles();
+        for (File file : files == null ? new File[0] : files) {
+            newest = Math.max(newest, file.lastModified());
+        }
+        return newest;
+    }
+
     static boolean any(Context context) {
         String[] files = folder(context).list();
         return files != null && files.length > 0;
@@ -223,9 +234,24 @@ final class Session {
 
     private static Session read(File file) {
         try {
-            JSONObject json = new JSONObject(new String(new AtomicFile(file).readFully(), StandardCharsets.UTF_8));
+            return from(new JSONObject(new String(new AtomicFile(file).readFully(), StandardCharsets.UTF_8)));
+        } catch (IOException | JSONException e) {
+            return null;
+        }
+    }
+
+    /** Reads a saved pattern, or returns null if it is not one. */
+    static Session from(JSONObject json) {
+        if (json == null) {
+            return null;
+        }
+        try {
             Session s = new Session();
             s.id = json.optString("id");
+            if (!s.id.matches("[a-z0-9]{0,20}")) {
+                // The ID becomes a file name, and a backup can come from anywhere.
+                return null;
+            }
             s.name = json.optString("name");
             s.updated = json.optLong("updated");
             s.summary = json.optString("summary");
@@ -237,7 +263,7 @@ final class Session {
             s.note = json.optString("note");
             s.source = json.getString("source");
             s.removed = json.getInt("removed");
-            s.terms = json.has("terms") ? Terms.valueOf(json.getString("terms")) : null;
+            s.terms = json.has("terms") && !json.isNull("terms") ? Terms.valueOf(json.getString("terms")) : null;
             s.size = json.getInt("size");
             s.step = json.getInt("step");
             s.generated = json.getBoolean("generated");
@@ -256,7 +282,7 @@ final class Session {
             s.working = json.optInt("working", -1);
             s.doneFor = json.getInt("doneFor");
             return s;
-        } catch (IOException | JSONException | IllegalArgumentException e) {
+        } catch (JSONException | IllegalArgumentException e) {
             return null;
         }
     }
@@ -270,25 +296,42 @@ final class Session {
 
     void save(Context context) {
         updated = System.currentTimeMillis();
+        write(context);
+    }
+
+    /** True if this is the same pattern, perhaps on another device. */
+    boolean isSame(Session other) {
+        return !id.isEmpty() && id.equals(other.id) || original.equals(other.original);
+    }
+
+    /** Takes over the file of an older copy. */
+    void replace(Session older) {
+        id = older.id;
+    }
+
+    JSONObject toJson() throws JSONException {
+        JSONObject json = new JSONObject().put("id", id).put("name", name).put("updated", updated)
+                .put("summary", summary).put("doneRows", doneRows).put("totalRows", totalRows).put("doneRowsFor", doneRowsFor)
+                .put("original", original).put("picked", picked).put("note", note).put("source", source).put("removed", removed)
+                .put("size", size).put("step", step).put("generated", generated)
+                .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))
+                .put("done", new JSONArray(done)).put("doneFor", doneFor)
+                .put("repeats", new JSONObject(repeats))
+                .put("places", new JSONObject(places)).put("working", working);
+        return terms == null ? json : json.put("terms", terms.name());
+    }
+
+    /** Saves without changing when the pattern was last used. */
+    void write(Context context) {
         if (id.isEmpty()) {
-            id = Long.toString(updated, 36);
+            id = Long.toString(System.currentTimeMillis(), 36);
         }
         AtomicFile file = file(context, id);
         FileOutputStream out = null;
         try {
-            JSONObject json = new JSONObject().put("id", id).put("name", name).put("updated", updated)
-                    .put("summary", summary).put("doneRows", doneRows).put("totalRows", totalRows).put("doneRowsFor", doneRowsFor)
-                    .put("original", original).put("picked", picked).put("note", note).put("source", source).put("removed", removed)
-                    .put("size", size).put("step", step).put("generated", generated)
-                    .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))
-                    .put("done", new JSONArray(done)).put("doneFor", doneFor)
-                    .put("repeats", new JSONObject(repeats))
-                    .put("places", new JSONObject(places)).put("working", working);
-            if (terms != null) {
-                json.put("terms", terms.name());
-            }
+            byte[] data = toJson().toString().getBytes(StandardCharsets.UTF_8);
             out = file.startWrite();
-            out.write(json.toString().getBytes(StandardCharsets.UTF_8));
+            out.write(data);
             file.finishWrite(out);
         } catch (IOException | JSONException e) {
             // The previous save stays intact. The screen keeps working from memory.

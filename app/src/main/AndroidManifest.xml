@@ -74,6 +74,17 @@
             android:exported="false"
             android:label="@string/output_title" />
 
+        <activity
+            android:name="com.kheckman.crochetlongform.BackupActivity"
+            android:exported="false"
+            android:label="@string/backup_title" />
+
+        <provider
+            android:name="com.kheckman.crochetlongform.CameraFiles"
+            android:authorities="com.kheckman.crochetlongform.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name="com.kheckman.crochetlongform.InstallReceiver"
             android:exported="false" />

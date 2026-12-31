@@ -3,6 +3,7 @@ package com.kheckman.crochetlongform;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -13,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
@@ -30,6 +32,7 @@ import com.kheckman.crochetlongform.core.WebPage;
 import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -37,6 +40,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final int PICK_FILES = 1;
     private static final int ALLOW_INSTALLS = 2;
+    private static final int TAKE_PHOTO = 3;
     private static final int MAX_NOTES = 600;
     private static final int PREVIEW_TEXT = 1500;
     private static final String HANDLED = "handled";
@@ -93,6 +97,12 @@ public final class MainActivity extends Activity {
         clear.setOnClickListener(view -> clearInbox());
         findViewById(R.id.use_text).setOnClickListener(view -> useTypedText());
         findViewById(R.id.pick_pdf).setOnClickListener(view -> pick("application/pdf", false));
+        findViewById(R.id.take_photo).setOnClickListener(view -> {
+            CameraFiles.clear(this);
+            takePhoto();
+        });
+        findViewById(R.id.backup).setOnClickListener(view -> startActivity(new Intent(this, BackupActivity.class)));
+        findViewById(R.id.backup_warning).setOnClickListener(view -> startActivity(new Intent(this, BackupActivity.class)));
         findViewById(R.id.pick_images).setOnClickListener(view -> pick("image/*", true));
         resume.setOnClickListener(view -> openSession());
         findViewById(R.id.patterns).setOnClickListener(view -> startActivity(new Intent(this, PatternsActivity.class)));
@@ -119,6 +129,7 @@ public final class MainActivity extends Activity {
             resume.setText(getString(R.string.resume, session.title(this)));
         }
         findViewById(R.id.patterns).setVisibility(!Session.any(this) ? View.GONE : View.VISIBLE);
+        suggestBackup();
     }
 
     @Override
@@ -140,7 +151,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PICK_FILES && resultCode == RESULT_OK && data != null) {
+        if (requestCode == TAKE_PHOTO) {
+            photoTaken();
+        } else if (requestCode == PICK_FILES && resultCode == RESULT_OK && data != null) {
             receive(data);
         } else if (requestCode == ALLOW_INSTALLS && waiting != null) {
             if (getPackageManager().canRequestPackageInstalls()) {
@@ -189,6 +202,52 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // ---- Camera ----------------------------------------------------------------
+
+    private void takePhoto() {
+        Uri target = CameraFiles.next(this);
+        Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, target)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.setClipData(ClipData.newRawUri("", target));
+        try {
+            startActivityForResult(intent, TAKE_PHOTO);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            request++;
+            showProblem(R.string.no_camera);
+        }
+    }
+
+    /** Asks for more pages after each photo. */
+    private void photoTaken() {
+        List<Uri> photos = CameraFiles.taken(this);
+        if (photos.isEmpty()) {
+            return;
+        }
+        int count = photos.size();
+        new AlertDialog.Builder(this).setTitle(getResources().getQuantityString(R.plurals.photos_taken, count, count))
+                .setMessage(R.string.photo_more)
+                .setPositiveButton(R.string.photo_use, (dialog, which) -> start(() -> inbox.receivePhotos(photos)))
+                .setNeutralButton(R.string.photo_another, (dialog, which) -> takePhoto())
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    // ---- Backup ----------------------------------------------------------------
+
+    /** Offers to keep a copy, once, after the first pattern has been written out. */
+    private void suggestBackup() {
+        TextView warning = findViewById(R.id.backup_warning);
+        warning.setVisibility(Backup.hasFailed(this) ? View.VISIBLE : View.GONE);
+        Session session = Session.load(this);
+        if (session == null || !session.generated || Backup.isOn(this) || Backup.wasAsked(this) || !intentHandled) {
+            return;
+        }
+        Backup.setAsked(this);
+        new AlertDialog.Builder(this).setTitle(R.string.backup_offer_title).setMessage(R.string.backup_offer)
+                .setPositiveButton(R.string.backup_offer_yes, (dialog, which) ->
+                        startActivity(new Intent(this, BackupActivity.class).putExtra(BackupActivity.CHOOSE, true)))
+                .setNegativeButton(R.string.backup_offer_no, null).show();
+    }
+
     private void clearInbox() {
         request++;
         card.setVisibility(View.GONE);
@@ -229,6 +288,8 @@ public final class MainActivity extends Activity {
                         readPage(item.text);
                     } else if (item.type == Received.Type.PDF) {
                         readPdf(item.files.get(0), item.name);
+                    } else {
+                        startActivity(PhotoActivity.open(this, item.files, false));
                     }
                 });
             } catch (Inbox.UnusableException e) {

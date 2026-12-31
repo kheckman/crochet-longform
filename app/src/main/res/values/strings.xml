@@ -37,6 +37,42 @@
 
     <string name="review">Review pattern</string>
     <string name="resume">Continue: %1$s</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="no_camera">No camera app was found. Take the photo first, then use Choose images.</string>
+    <string name="photo_more">Take another if the pattern has more pages.</string>
+    <string name="photo_use">Use</string>
+    <string name="photo_another">Take another</string>
+    <plurals name="photos_taken">
+        <item quantity="one">%d photo taken</item>
+        <item quantity="other">%d photos taken</item>
+    </plurals>
+    <string name="backup_title">Backup</string>
+    <string name="backup_off">Your patterns are only on this phone. Keep a copy somewhere else, such as Google Drive, and the app updates it as you work.</string>
+    <string name="backup_on">A copy is kept up to date as you work.</string>
+    <string name="backup_on_since">A copy is kept up to date as you work. Last saved: %1$s.</string>
+    <string name="backup_failed">The backup copy couldn\'t be saved. The file may have been moved or deleted, or the phone may be offline. Try again, or choose where to keep it.</string>
+    <string name="backup_done">Saved. If it is in Google Drive, the upload can take a moment.</string>
+    <string name="backup_once_only">Saved once. That place doesn\'t allow automatic updates, so choose another to keep the copy up to date.</string>
+    <string name="backup_working">Saving\u2026</string>
+    <string name="backup_stopped">Automatic updates are off. The file is still where you put it.</string>
+    <string name="backup_keep">Keep a copy up to date</string>
+    <string name="backup_move">Choose another place</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_stop">Stop automatic updates</string>
+    <string name="backup_help">On the next screen, open the menu and pick Google Drive or another place. The app only sees the file you create there. Anyone who can open the file can read your patterns.\n\nTo use your patterns on the website or another phone, save a copy here and restore it there.</string>
+    <string name="backup_save">Save a separate copy</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="restore_working">Restoring\u2026</string>
+    <string name="restore_nothing">Everything in that backup is already here.</string>
+    <string name="restore_not_backup">That file isn\'t a Crochet Longform backup.</string>
+    <plurals name="restored">
+        <item quantity="one">%d pattern restored.</item>
+        <item quantity="other">%d patterns restored.</item>
+    </plurals>
+    <string name="backup_offer_title">Keep a copy of your patterns?</string>
+    <string name="backup_offer">They are only on this phone. Choose a place, such as Google Drive, and the app keeps a copy there. You can change this under Backup.</string>
+    <string name="backup_offer_yes">Choose a place</string>
+    <string name="backup_offer_no">Not now</string>
     <string name="patterns_title">My patterns</string>
     <string name="patterns_empty">No patterns yet. Add one and it is saved here.</string>
     <string name="pattern_add">Add a pattern</string>

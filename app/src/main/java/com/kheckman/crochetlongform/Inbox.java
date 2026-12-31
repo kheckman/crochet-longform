@@ -65,6 +65,10 @@ final class Inbox {
         return save(fromText(text, 0));
     }
 
+    Received receivePhotos(List<Uri> photos) throws IOException, UnusableException {
+        return receiveFiles(photos);
+    }
+
     /** Saves a PDF that a link leads to. */
     Received receivePdf(String address) throws IOException, UnusableException {
         startIncoming();

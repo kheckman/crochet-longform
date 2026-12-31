@@ -31,6 +31,12 @@ public final class PatternsActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        Backup.later(this);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         show();
