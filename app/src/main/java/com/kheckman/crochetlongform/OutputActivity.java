@@ -4,10 +4,11 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.graphics.Color;
+import android.content.res.ColorStateList;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
@@ -41,14 +42,36 @@ import java.util.Map;
 /** The finished pattern, with a large-text mode for following along while crocheting. */
 public final class OutputActivity extends Activity {
     private static final String READING = "reading";
-    private static final int DIM = 0xFF8C8C8C;
-    private static final int SOFT = 0xFFD0D0D0;
-    private static final int CURRENT = 0xFF4A4A4A;
-    private static final int DISPLAY_CARD = 0xFF1A1A1A;
     private static final String DISPLAY = "display";
     private static final String BY_ROW = "counter_by_row";
-    private static final int READING_HIGHLIGHT = 0xFF6B5200;
 
+    private static final String LIGHT = "reading_light";
+
+    /** The colors of reading mode. Light is cream with dark brown, which is gentler than black on white. */
+    private enum Look {
+        DARK(0xFF000000, 0xFFFFFFFF, 0xFFD0D0D0, 0xFF8C8C8C, 0xFF1A1A1A, 0xFF4A4A4A, 0xFF6B5200),
+        LIGHT(0xFFF6EFE2, 0xFF2E2622, 0xFF5A4E45, 0xFF6E6257, 0xFFECE2D0, 0xFFD8C6A8, 0xFFFFD97A);
+
+        final int paper;
+        final int ink;
+        final int soft;
+        final int dim;
+        final int card;
+        final int current;
+        final int highlight;
+
+        Look(int paper, int ink, int soft, int dim, int card, int current, int highlight) {
+            this.paper = paper;
+            this.ink = ink;
+            this.soft = soft;
+            this.dim = dim;
+            this.card = card;
+            this.current = current;
+            this.highlight = highlight;
+        }
+    }
+
+    private Look look = Look.DARK;
     private Session session;
     private Translation result;
     private boolean reading;
@@ -90,6 +113,22 @@ public final class OutputActivity extends Activity {
         here = findViewById(R.id.here);
         bar = findViewById(R.id.bar);
         byRow = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(BY_ROW, false);
+        look = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(LIGHT, false) ? Look.LIGHT : Look.DARK;
+        findViewById(R.id.look).setOnClickListener(view -> {
+            look = look == Look.DARK ? Look.LIGHT : Look.DARK;
+            getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(LIGHT, look == Look.LIGHT).apply();
+            int place = scroll.getScrollY();
+            showLook();
+            showProgress();
+            for (int i = 0; i < result.lines.size(); i++) {
+                if (result.lines.get(i).rows == 0) {
+                    LinearLayout box = (LinearLayout) viewOf(i);
+                    box.removeAllViews();
+                    fillText(box, result.lines.get(i));
+                }
+            }
+            scroll.post(() -> scroll.scrollTo(0, place));
+        });
         counter.setOnClickListener(view -> {
             byRow = !byRow;
             getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(BY_ROW, byRow).apply();
@@ -178,9 +217,38 @@ public final class OutputActivity extends Activity {
 
     // ---- Display ---------------------------------------------------------------
 
+    /** Colors everything that is not part of the pattern's own lines. */
+    private void showLook() {
+        root.setBackgroundColor(reading ? look.paper : getColor(R.color.background));
+        for (int id : new int[] {R.id.leave, R.id.my_row, R.id.look, R.id.undo, R.id.forward}) {
+            Button button = findViewById(id);
+            boolean filled = id == R.id.forward;
+            button.setTextColor(filled ? look.paper : look.ink);
+            button.setBackground(new RippleDrawable(ColorStateList.valueOf(look.current), outline(filled ? look.ink : look.paper), null));
+        }
+        ((Button) findViewById(R.id.look)).setText(look == Look.DARK ? R.string.look_light : R.string.look_dark);
+        ((TextView) findViewById(R.id.reading_help)).setTextColor(look.soft);
+        counter.setTextColor(look.ink);
+        here.setTextColor(look.ink);
+        here.setBackgroundColor(look.paper);
+        bar.setProgressTintList(ColorStateList.valueOf(look.ink));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(look.dim));
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Dark icons would vanish on a black background.
+            boolean night = (getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance((reading ? look == Look.DARK : night) ? 0 : light, light);
+            }
+        }
+    }
+
     private void setReading(boolean on) {
         reading = on;
-        root.setBackgroundColor(on ? Color.BLACK : getColor(R.color.background));
+        showLook();
         findViewById(R.id.normal_header).setVisibility(on ? View.GONE : View.VISIBLE);
         findViewById(R.id.reading_header).setVisibility(on ? View.VISIBLE : View.GONE);
         findViewById(R.id.reading_footer).setVisibility(on ? View.VISIBLE : View.GONE);
@@ -189,18 +257,6 @@ public final class OutputActivity extends Activity {
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        if (Build.VERSION.SDK_INT >= 30) {
-            // Dark icons would vanish on the black background.
-            boolean night = (getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) {
-                controller.setSystemBarsAppearance(on || night ? 0 : light, light);
-            }
-        }
-
         lines.removeAllViews();
         if (!on && session.terms == Terms.UK) {
             Screen.addText(lines, getString(R.string.uk_note), 16, R.color.text_secondary, 12);
@@ -245,6 +301,14 @@ public final class OutputActivity extends Activity {
             // Filled in by showProgress, which knows which row is being worked.
             return;
         }
+        fillText(box, line);
+    }
+
+    /** A line that is not a row to follow. */
+    private void fillText(LinearLayout box, Translation.Line line) {
+        if (line.type == Translation.LineType.ROW) {
+            box.setBackground(card(false));
+        }
         addText(box, line, 0, line.steps.size(), true, true);
     }
 
@@ -259,7 +323,7 @@ public final class OutputActivity extends Activity {
             boolean done = session.done.contains(index);
             TextView text = addText(box, line, 0, line.steps.size(), true, true);
             if (done) {
-                text.setTextColor(DIM);
+                text.setTextColor(look.dim);
                 text.setPaintFlags(text.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             }
             box.setSelected(done);
@@ -274,7 +338,7 @@ public final class OutputActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView name = new TextView(this);
         name.setText(line.label);
-        name.setTextColor(Color.WHITE);
+        name.setTextColor(look.ink);
         name.setTextSize(27);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -296,14 +360,14 @@ public final class OutputActivity extends Activity {
             view.setPadding(0, pad, pad, pad);
             if (i == place.step) {
                 GradientDrawable here = new GradientDrawable();
-                here.setColor(CURRENT);
+                here.setColor(look.current);
                 here.setCornerRadius(Screen.dp(this, 8));
                 view.setBackground(here);
                 view.setSelected(true);
                 view.setContentDescription(getString(R.string.step_current, step.text));
                 currentStep = view;
             } else if (place.isPassed(i)) {
-                view.setTextColor(DIM);
+                view.setTextColor(look.dim);
             }
             if (!step.header && !step.remark) {
                 int target = i;
@@ -330,7 +394,7 @@ public final class OutputActivity extends Activity {
                 heading ? R.color.accent : R.color.text, 0);
         view.setLineSpacing(0, 1.15f);
         if (reading) {
-            view.setTextColor(Color.WHITE);
+            view.setTextColor(look.ink);
         } else {
             view.setTextIsSelectable(true);
         }
@@ -363,8 +427,8 @@ public final class OutputActivity extends Activity {
         boolean full = repeat.isFull(count);
         add.setText(full ? "\u2713  " + repeat.text(count) : "+1    " + repeat.text(count));
         add.setContentDescription(full ? repeat.text(count) : getString(R.string.repeat_add_label, repeat.text(count)));
-        add.setBackground(outline(full ? Color.WHITE : Color.BLACK));
-        add.setTextColor(full ? Color.BLACK : Color.WHITE);
+        add.setBackground(outline(full ? look.ink : look.paper));
+        add.setTextColor(full ? look.paper : look.ink);
         less.setAlpha(count == 0 ? 0.4f : 1f);
         if (!full) {
             add.setOnClickListener(view -> move(line, place(line).count(which, 1)));
@@ -378,11 +442,11 @@ public final class OutputActivity extends Activity {
         Button button = new Button(this);
         button.setAllCaps(false);
         button.setTextSize(20);
-        button.setTextColor(Color.WHITE);
+        button.setTextColor(look.ink);
         button.setTypeface(Typeface.DEFAULT_BOLD);
         button.setStateListAnimator(null);
         button.setPadding(0, 0, 0, 0);
-        button.setBackground(outline(Color.BLACK));
+        button.setBackground(outline(look.paper));
         return button;
     }
 
@@ -390,16 +454,16 @@ public final class OutputActivity extends Activity {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(fill);
         shape.setCornerRadius(Screen.dp(this, 12));
-        shape.setStroke(Screen.dp(this, 2), Color.WHITE);
+        shape.setStroke(Screen.dp(this, 2), look.ink);
         return shape;
     }
 
     private GradientDrawable card(boolean next) {
         GradientDrawable card = new GradientDrawable();
-        card.setColor(reading ? DISPLAY_CARD : getColor(R.color.card));
+        card.setColor(reading ? look.card : getColor(R.color.card));
         card.setCornerRadius(Screen.dp(this, 14));
         if (next) {
-            card.setStroke(Screen.dp(this, 3), Color.WHITE);
+            card.setStroke(Screen.dp(this, 3), look.ink);
         }
         return card;
     }
@@ -407,8 +471,8 @@ public final class OutputActivity extends Activity {
     /** The row's name, then one step to a line, then its stitch count. */
     private CharSequence styled(Translation.Line line, int from, int to, boolean named, boolean counted) {
         SpannableStringBuilder text = new SpannableStringBuilder();
-        int soft = reading ? SOFT : getColor(R.color.text_secondary);
-        int highlight = reading ? READING_HIGHLIGHT : getColor(R.color.highlight);
+        int soft = reading ? look.soft : getColor(R.color.text_secondary);
+        int highlight = reading ? look.highlight : getColor(R.color.highlight);
         boolean listed = line.type == Translation.LineType.ROW || line.type == Translation.LineType.ITEM;
         if (named && !line.label.isEmpty()) {
             text.append(line.label);

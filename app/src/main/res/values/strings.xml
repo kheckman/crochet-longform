@@ -153,6 +153,9 @@
     <string name="repeat_undo">\u22121</string>
     <string name="repeat_undo_label">Take back one repeat</string>
     <string name="repeat_add_label">Count one repeat. %1$s</string>
+    <string name="leave">Leave</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
     <string name="next_step">Next step</string>
     <string name="step_back">Back</string>
     <string name="finish_row">Finish row</string>

@@ -25,8 +25,9 @@
                 style="@style/Button.Reading"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="3"
-                android:text="@string/leave_reading" />
+                android:layout_weight="1"
+                android:contentDescription="@string/leave_reading"
+                android:text="@string/leave" />
 
             <Button
                 android:id="@+id/my_row"
@@ -34,8 +35,17 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:layout_weight="2"
+                android:layout_weight="1"
                 android:text="@string/my_row" />
+
+            <Button
+                android:id="@+id/look"
+                style="@style/Button.Reading"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:text="@string/look_light" />
         </LinearLayout>
 
         <TextView

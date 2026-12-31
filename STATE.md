@@ -114,6 +114,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - If any row has 5 or more counted stitches, all rows use the short form "1 bobble stitch, then 15 single crochet" with numbered steps.
 - Running totals ("29 so far") show only if they add up to the row's stated count. After a repeat the total comes last, never beside the heading.
 - Numbers are tied to their stitch with a no-break space. `plainText()` puts ordinary spaces back.
+- Reading mode has a Light and Dark switch, which is remembered. Light is cream (`#F6EFE2`) with dark brown text. The other light screens use the same cream. Colors are in `Look` (`OutputActivity`) and the variables on `body.reading` (`style.css`).
 - `Progress` (core, tested) makes the counter: "3 of 245 rows done", or "Row 4 of 245". Tapping the counter switches and is remembered. Ticking a row scrolls to the next one. The name of a long row stays pinned.
 - `Repeat` (core, tested) finds the repeats in a row and counts them: "2 of 6 done", or "2 done" if the pattern gives no number. The +1 button sits after the repeat. A new round of an outer repeat restarts its inner ones. A line such as "Rounds 7 to 8" counts as a repeat of its rounds.
 - `Place` (core, tested) is the step being worked. "Next step" moves on, counts a repeat at its end and goes back until it is done. Finishing the last step ticks off the row. Tapping a step moves there, tapping another row works on it, and "Back" takes back any tap. Only the row being worked is split into steps on screen.

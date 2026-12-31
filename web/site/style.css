@@ -1,5 +1,5 @@
 :root {
-  --background: #FFFBF7; --card: #F6E9EE; --text: #2B2024; --soft: #65555B;
+  --background: #F6EFE2; --card: #EEDFDC; --text: #2B2024; --soft: #5E4F52;
   --accent: #8A2F55; --on-accent: #FFFFFF; --highlight: #FFE08A;
 }
 @media (prefers-color-scheme: dark) {
@@ -77,30 +77,37 @@ dialog h2 { margin-top: 0; }
 dialog .choices button { display: block; width: 100%; margin: .5rem 0; text-align: left; font-weight: 400; }
 
 /* Reading mode is always white on black, whatever the theme. */
-body.reading { background: #000; color: #FFF; }
+body.reading {
+  --paper: #000; --ink: #FFF; --faint: #D0D0D0; --dim: #8C8C8C; --panel: #1A1A1A; --here: #4A4A4A; --mark: #6B5200; --line: #555; --done: #F2A7C3;
+}
+/* Cream with dark brown, which is gentler than black on white. */
+body.reading.light {
+  --paper: #F6EFE2; --ink: #2E2622; --faint: #5A4E45; --dim: #6E6257; --panel: #ECE2D0; --here: #D8C6A8; --mark: #FFD97A; --line: #B7A78E; --done: #8A2F55;
+}
+body.reading { background: var(--paper); color: var(--ink); }
 .reading .bar, .reading footer { display: none; }
 .reading main { max-width: 56rem; }
-.reading .soft { color: #D0D0D0; }
+.reading .soft { color: var(--faint); }
 .reading .lines { font-size: 1.65rem; line-height: 1.45; }
-.reading .lines h2 { color: #FFF; font-size: 1.85rem; }
-.reading mark { background: #6B5200; }
-.reading > main > button { color: #FFF; background: #000; border-color: #FFF; width: 100%; }
-.reading .step { margin: 1rem 0; padding: .9rem 1rem; border: 1.5px solid #555; border-radius: 12px; cursor: pointer; scroll-margin-top: 5.6rem; }
-.reading .step .name { position: sticky; z-index: 1; top: 5.1rem; margin: -.4rem 0 .2rem; padding: .4rem 0; background: #000; }
-.reading .number, .reading .remark, .reading .so-far { color: #D0D0D0; }
-.reading .row-lines { background: #1A1A1A; }
-.reading .step.next { border-color: #FFF; }
-.reading .count { color: #D0D0D0; }
-.reading .step.done { color: #8C8C8C; }
+.reading .lines h2 { color: var(--ink); font-size: 1.85rem; }
+.reading mark { background: var(--mark); }
+.reading > main > button { color: var(--ink); background: var(--paper); border-color: var(--ink); width: 100%; }
+.reading .step { margin: 1rem 0; padding: .9rem 1rem; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; scroll-margin-top: 5.6rem; }
+.reading .step .name { position: sticky; z-index: 1; top: 5.1rem; margin: -.4rem 0 .2rem; padding: .4rem 0; background: var(--paper); }
+.reading .number, .reading .remark, .reading .so-far { color: var(--faint); }
+.reading .row-lines { background: var(--panel); }
+.reading .step.next { border-color: var(--ink); }
+.reading .count { color: var(--faint); }
+.reading .step.done { color: var(--dim); }
 .reading .step.done :is(.count, .number, .remark, .so-far) { color: inherit; }
-.tracker { position: sticky; top: 0; z-index: 1; background: #000; padding: .6rem 0; }
+.tracker { position: sticky; top: 0; z-index: 1; background: var(--paper); padding: .6rem 0; }
 .tracker-row { display: flex; gap: .75rem; align-items: center; }
-.tracker button { padding: .6rem .8rem; color: #FFF; background: #000; border-color: #555; }
-.tracker .counter { flex: 1; padding: .6rem .8rem; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; text-align: left; border-color: #FFF; font-variant-numeric: tabular-nums; }
-.track { height: 6px; margin-top: .6rem; background: #333; border-radius: 3px; overflow: hidden; }
-.fill { height: 100%; width: 0; background: #F2A7C3; transition: width .2s; }
+.tracker button { padding: .6rem .8rem; color: var(--ink); background: var(--paper); border-color: var(--line); }
+.tracker .counter { flex: 1; padding: .6rem .8rem; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; text-align: left; border-color: var(--ink); font-variant-numeric: tabular-nums; }
+.track { height: 6px; margin-top: .6rem; background: var(--panel); border-radius: 3px; overflow: hidden; }
+.fill { height: 100%; width: 0; background: var(--done); transition: width .2s; }
 @media (prefers-reduced-motion: reduce) { .fill { transition: none; } html { scroll-behavior: auto; } }
-body.reading :focus-visible { outline-color: #FFF; }
+body.reading :focus-visible { outline-color: var(--ink); }
 @media print { .bar, footer, .buttons, .soft { display: none; } }
 
 /* Room for the running total on the same line as its stitches. */
@@ -133,25 +140,28 @@ summary { min-height: 3rem; padding: .75rem 0; color: var(--accent); cursor: poi
 
 /* Counting repeats within a row */
 .repeat { display: flex; gap: .6rem; margin: .6rem 0 .8rem calc(1.5em + var(--depth) * 1.4em); cursor: default; }
-.repeat button { min-height: 3.5rem; padding: .4rem .6rem; font-size: 1.2rem; color: #FFF; background: #000; border: 2px solid #FFF; touch-action: manipulation; }
+.repeat button { min-height: 3.5rem; padding: .4rem .6rem; font-size: 1.2rem; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); touch-action: manipulation; }
 .repeat .add { flex: 1; font-variant-numeric: tabular-nums; }
-.repeat .add.full { color: #000; background: #FFF; }
+.repeat .add.full { color: var(--paper); background: var(--ink); }
 .repeat button:not(.add) { min-width: 3.5rem; }
 .repeat .none { opacity: .45; }
 
 /* Following a row step by step */
-.name-row { display: flex; gap: .75rem; align-items: center; justify-content: space-between; position: sticky; top: 5.1rem; z-index: 1; background: #000; padding: .2rem 0; }
+.name-row { display: flex; gap: .75rem; align-items: center; justify-content: space-between; position: sticky; top: 5.1rem; z-index: 1; background: var(--paper); padding: .2rem 0; }
 .reading .step .name-row .name { position: static; margin: 0; }
-.finish { min-height: 2.75rem; padding: .3rem 1rem; font-size: 1.05rem; color: #FFF; background: #000; border-color: #FFF; }
+.finish { min-height: 2.75rem; padding: .3rem 1rem; font-size: 1.05rem; color: var(--ink); background: var(--paper); border-color: var(--ink); }
 .open { all: unset; cursor: pointer; }
-.open:focus-visible { outline: 3px solid #FFF; outline-offset: 3px; }
+.open:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .do.tap { cursor: pointer; padding: .2rem 0; }
-.reading .passed, .reading .passed :is(.number, .so-far) { color: #8C8C8C; }
-.reading .current { background: #4A4A4A; border-radius: 8px; box-shadow: 0 0 0 .3rem #4A4A4A; }
-.walker { position: sticky; bottom: 0; z-index: 2; display: flex; gap: .75rem; padding: .75rem 0 1rem; background: #000; }
-.walker button { min-height: 4.25rem; color: #FFF; background: #000; border-color: #FFF; }
-.walker .forward { flex: 1; color: #000; background: #FFF; font-size: 1.4rem; font-weight: 700; }
+.reading .passed, .reading .passed :is(.number, .so-far) { color: var(--dim); }
+.reading .current { background: var(--here); border-radius: 8px; box-shadow: 0 0 0 .3rem var(--here); }
+.walker { position: sticky; bottom: 0; z-index: 2; display: flex; gap: .75rem; padding: .75rem 0 1rem; background: var(--paper); }
+.walker button { min-height: 4.25rem; color: var(--ink); background: var(--paper); border-color: var(--ink); }
+.walker .forward { flex: 1; color: var(--paper); background: var(--ink); font-size: 1.4rem; font-weight: 700; }
 
 .saved { margin: 1.25rem 0; padding: 1rem 1.25rem .25rem; background: var(--card); border-radius: 12px; }
 .saved h2 { margin: 0; overflow-wrap: anywhere; }
 .saved progress { margin-top: .5rem; }
+.top { display: flex; gap: .75rem; }
+.reading .top button { flex: 1; color: var(--ink); background: var(--paper); border-color: var(--ink); }
+body.light button:hover { filter: brightness(.96); }

@@ -119,6 +119,7 @@ function render() {
   // Without a pattern, every other page would be empty.
   const page = name === 'extension' || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
+  document.body.classList.toggle('light', load('light') === true);
   keepAwake(page === 'reading');
   view.replaceChildren();
   pages[page]();
@@ -868,7 +869,17 @@ function reading() {
   const jump = button('My row', () => cards[now.next]?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   const hasRows = translation.lines.some(line => line.rows > 0);
 
-  view.append(button('Leave reading mode', () => go('result')),
+  const look = button('', () => {
+    store('light', load('light') !== true);
+    showLook();
+  });
+  const showLook = () => {
+    const light = load('light') === true;
+    document.body.classList.toggle('light', light);
+    look.textContent = light ? 'Dark' : 'Light';
+  };
+  showLook();
+  view.append(el('div', { className: 'top' }, button('Leave reading mode', () => go('result')), look),
     soft('Select Next step as you go. At the end of a repeat it counts for you. Select any step to move there, or any row to work on it. Select the counter to change what it shows.'),
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
