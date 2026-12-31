@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="root"></main>
+<script type="module">
+// The website's photo page, run inside the app. PhotoActivity answers every request from the phone itself.
+import { readPhotos } from './photo.js';
+const phone = window.Phone;
+const page = i => async () => {
+  const reply = await fetch(`photo/${i}`);
+  if (!reply.ok) throw new Error(`photo ${i}: ${reply.status}`);
+  return reply.blob();
+};
+readPhotos({
+  root: document.getElementById('root'),
+  photos: Array.from({ length: phone.count() }, (_, i) => page(i)),
+  scanned: phone.isScanned(),
+  api: { read: words => JSON.parse(phone.read(words)), check: text => JSON.parse(phone.check(text)) },
+  done: text => phone.done(text),
+  cancel: () => phone.cancel(),
+});
+</script>
+</body>
+</html>

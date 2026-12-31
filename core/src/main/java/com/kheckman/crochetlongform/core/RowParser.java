@@ -23,11 +23,42 @@ final class RowParser {
     RowParser(String line, List<Token> tokens, Glossary glossary, Options options, Translation result,
             Map<String, Issue> issues) {
         this.line = line;
-        this.tokens = tokens;
+        this.tokens = tidy(line, tokens);
         this.glossary = glossary;
         this.options = options;
         this.result = result;
         this.issues = issues;
+    }
+
+    /** Smooths over spellings that say the same thing in another way. */
+    private static List<Token> tidy(String line, List<Token> tokens) {
+        boolean capitals = line.matches("[^a-z]*[A-Z]{2}[^a-z]*");
+        int stars = 0;
+        for (int i = 0; i < tokens.size(); i++) {
+            Token t = tokens.get(i);
+            Token next = i + 1 < tokens.size() ? tokens.get(i + 1) : null;
+            if (capitals && t.type == Type.WORD && t.text.length() > 1) {
+                tokens.set(i, new Token(t.type, t.text.toLowerCase(), t.start, t.end));
+            }
+            if (t.is("each") && next != null && next.isAny("around", "across")) {
+                // "inc in each around"
+                tokens.add(i + 1, new Token(Type.WORD, "st", t.end, t.end));
+            }
+            if (t.type == Type.STAR) {
+                Token before = i > 0 ? tokens.get(i - 1) : null;
+                Token after = i + 2 < tokens.size() ? tokens.get(i + 2) : null;
+                boolean times = stars % 2 == 0 && before != null && (before.type == Type.WORD || before.type == Type.CLOSE)
+                        && next != null && next.type == Type.NUMBER
+                        && (after == null || after.type == Type.SEPARATOR || after.type == Type.OPEN || after.type == Type.CLOSE);
+                if (times) {
+                    // "[sc, inc] * 6" is "[sc, inc] x 6".
+                    tokens.set(i, new Token(Type.TIMES, "x", t.start, t.end));
+                } else {
+                    stars++;
+                }
+            }
+        }
+        return tokens;
     }
 
     /** The line as one paragraph, for instructions outside the rows. */
@@ -336,6 +367,10 @@ final class RowParser {
                 return sized(count) + (more ? " more" : "") + (number(count).equals("1") ? " time" : " times");
             }
         }
+        if (type(at) == Type.NUMBER && at == back && (at + 1 >= end || type(at + 1) == Type.SEPARATOR)) {
+            // "*sc 2, inc* 6"
+            return timesText(at++);
+        }
         if (tokens.get(at).isAny("once", "twice")) {
             String text = tokens.get(at++).text.toLowerCase();
             if (at < end && tokens.get(at).is("more")) {
@@ -564,6 +599,15 @@ final class RowParser {
             if (type(at) == Type.OPEN) {
                 return;
             }
+        }
+        if (tokens.get(at).isAny("mr", "magic ring", "magic circle", "magic loop") && at + 1 < end && type(at + 1) == Type.NUMBER
+                && (at + 2 >= end || type(at + 2) == Type.SEPARATOR)) {
+            // "Magic ring 6"
+            String ring = inlineText(at, at + 1);
+            String count = sized(at + 1);
+            at += 2;
+            out.add(Piece.phrase("make a " + ring + " and work " + count + (count.equals("1") ? " stitch" : " stitches") + " into it"));
+            return;
         }
         // "6 x (sc, inc)"
         if (type(at) == Type.NUMBER && at + 2 < end && type(at + 1) == Type.TIMES && type(at + 2) == Type.OPEN) {

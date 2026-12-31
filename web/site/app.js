@@ -1,4 +1,4 @@
-import { isolate, hint, known, link, page as readPage, pdf as readPdf, progress, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, progress, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -76,9 +76,9 @@ function go(name) {
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
-  const pages = { start, text, terms, check, words, result, reading, extension };
+  const pages = { start, photos, text, terms, check, words, result, reading, extension };
   // Without a pattern, every other page would be empty.
-  const page = name === 'extension' || session && pages[name] ? name : 'start';
+  const page = name === 'extension' || name === 'photos' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
   keepAwake(page === 'reading');
   view.replaceChildren();
@@ -121,6 +121,12 @@ function start() {
     go('text');
   };
   const submit = button('Use this', use, 'main');
+  const images = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  images.addEventListener('change', () => {
+    const chosen = [...images.files];
+    images.value = '';
+    if (chosen.length) openPhotos(chosen.map(photo => async () => photo));
+  });
   const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true });
   file.addEventListener('change', () => {
     if (file.files.length) openPdf(file.files[0], submit);
@@ -128,9 +134,10 @@ function start() {
   });
   view.append(
     el('h1', {}, 'Crochet shorthand, written out'),
-    el('p', {}, 'Paste a pattern, paste a link to one or choose a PDF to get each row in full sentences. You check anything unclear before it is written out.'),
+    el('p', {}, 'Paste a pattern, paste a link to one, or choose a PDF or photos to get each row in full sentences. You check anything unclear before it is written out.'),
     el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
-    file, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
+    file, images, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
+      button('Choose photos', () => images.click()),
       session ? button('Continue last pattern', () => go(session.generated ? 'result' : 'text')) : null));
 }
 
@@ -176,6 +183,46 @@ async function openLink(address, submit) {
   submit.disabled = false;
   submit.textContent = 'Use this';
   problem(message);
+}
+
+// ---- Photos: read in this browser, never uploaded --------------------------------
+
+let waiting = null;
+
+function openPhotos(list, scanned = false) {
+  waiting = { list, scanned };
+  go('photos');
+}
+
+async function photos() {
+  if (!waiting) { go('start'); return; }
+  const { list, scanned } = waiting;
+  waiting = null;
+  const root = el('div', {});
+  view.append(root);
+  const { readPhotos } = await import('./photo.js?v=__BUILD__');
+  await readPhotos({
+    root, photos: list, scanned,
+    api: { read: words => JSON.parse(photo(words)), check: text => JSON.parse(doubts(text)) },
+    done: text => { begin(text); go('text'); },
+    cancel: () => go('start'),
+  });
+}
+
+/** Draws the pages of a scanned PDF, one at a time as they are needed. */
+async function pagePictures(file) {
+  const pdfjs = await import('./pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const document_ = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+  return Array.from({ length: Math.min(60, document_.numPages) }, (_, i) => async () => {
+    const page = await document_.getPage(i + 1);
+    const size = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 2200 / Math.max(size.width, size.height) });
+    const canvas = el('canvas', { width: Math.round(viewport.width), height: Math.round(viewport.height) });
+    await page.render({ canvas, viewport }).promise;
+    page.cleanup();
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  });
 }
 
 // ---- PDFs: read in this browser, never uploaded ----------------------------------
@@ -224,8 +271,12 @@ async function openPdf(file, submit) {
       go('text');
       return;
     }
-    message = found.full ? "There are no crochet rows in this PDF's text. The steps may be in pictures or charts."
-      : 'This PDF is made of pictures, so there is no text to read.';
+    // Scanned pages hold no text, or only a stray line or two.
+    if (found.full.trim().length < 200) {
+      openPhotos(await pagePictures(file), true);
+      return;
+    }
+    message = "There are no crochet rows in this PDF's text. The steps may be in pictures or charts.";
   } catch (error) {
     message = error?.name === 'PasswordException' ? 'This PDF needs a password, so it can\'t be read here.'
       : "This PDF couldn't be read. It may be damaged.";

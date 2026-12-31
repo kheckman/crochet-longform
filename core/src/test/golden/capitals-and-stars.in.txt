@@ -1,0 +1,7 @@
+Ball
+R1. MAGIC RING 7 (7)
+R2. INC IN EACH AROUND (14)
+R3. *SC, INC, SC* REP 7 TIMES: (28)
+R4. *sc 2, dec* 7 (21)
+R5. [sc, dec] * 7 (14)
+R6. dec * 7 (7)

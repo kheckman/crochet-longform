@@ -5,10 +5,11 @@
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
 - Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
 - Milestone 4 (web links): released, on the phone and the website. Kyle said to go on from here on 2026-12-30.
-- Milestone 5 (PDF text): released as 0.5.9, and on the website. 0.5.11 has the new row layout and the row counter, after Kyle's first real PDF (245 rows). A crocheter-persona agent approved the layout on the third review. Waiting for Kyle's own view.
+- Milestone 5 (PDF text): released as 0.5.9, and on the website. 0.5.11 has the new row layout and the row counter, after Kyle's first real PDF (245 rows). A crocheter-persona agent approved the layout on the third review. Kyle moved on to photos on 2026-12-30.
+- Milestone 6 (photos and scanned PDFs): released as 0.6.12, and on the website. Tested in a browser with Kyle's two photos (a book page and a decorative graphic with two patterns side by side): every row is right after the suggested changes. Waiting for Kyle's try on the phone.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
-- Next: Milestone 6 (OCR for photos and scanned PDFs), only after Milestone 5 works on the phone.
+- Next: Milestone 7 (history, glossary export and import), only after Milestone 6 works on the phone. A camera button could come first.
 
 ## How updates reach the phone
 1. Claude (or you) pushes to `main` with a higher `versionCode` in `version.properties`.
@@ -58,6 +59,20 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `PdfText` (core, tested) drops page numbers and running titles, joins wrapped lines, and leaves out pages with no rows, sections or making-up steps. Page order is kept. "Show all the text" brings every page back.
 - Links to PDFs are downloaded into the inbox by the app. The website asks for the file instead.
 
+### Photos and scanned PDFs
+| Option | Without Gradle | Size | Verdict |
+|---|---|---|---|
+| Tesseract as WebAssembly (`tesseract.js` 7.0.0, Apache 2.0, with `eng` data, all pinned by SHA-256) | Plain asset files | About 7 MB | Used in the app and on the website |
+| Tesseract as a native library | Needs an AAR unpacked and one `.so` per processor | About 10 MB or more | Kept as a fallback |
+| ML Kit | Needs many AARs and manifest merging | Several MB | Not used |
+
+- `web/site/photo.js` is the whole photo step: crop, turn, read, compare. The website imports it. The app shows it in `PhotoActivity`, a WebView that answers every request from the phone, so it works offline. `build.ps1` copies it into the APK.
+- `PhotoText` (core, tested) rebuilds lines, splits side-by-side patterns into "Left side" and "Right side", joins wrapped notes and sets picture scraps aside. The scraps are listed for the user.
+- `PhotoCheck` and `RowMath` (core, tested) flag likely misreadings. Rows are checked by stitch counts: each row must use the stitches of the row before and make its stated count. That often leaves only one number that fits. A suggestion never contradicts the row before it.
+- Nothing is changed without a tap, and the user must confirm the comparison before the review starts.
+- `tesseract.js` 7.0.0 fails if language data is passed in directly, so its request for the file is answered from memory.
+- Handwriting and stitch charts are not read. A PDF with fewer than 200 characters of text and no rows counts as scanned (60 pages at most).
+
 ### Translator
 - Android's regex engine is ICU, which is stricter than desktop Java. It rejects a repeated `\b`. `AndroidRegexTest` guards against that; check new patterns against ICU too.
 - Flow: `PatternText.isolate` > `Translator` (sections, guide, row headers) > `RowParser` (one line) > `Piece` (joins sentences). Same text and options always give the same result.
@@ -70,6 +85,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Unknown words: short words not in `BuiltIn.ENGLISH`, or words without a vowel, are flagged.
 - UK patterns keep UK stitch names in the output, with a note.
 - `Guide` reads "MB = x", "MB - x", two columns ("MB   x", or keys first and meanings after) and "Name (MB) - long steps". Definitions outside the guide count if the rows use the short form. Extra words after a dash ("main colour") go to the stitch notes, or into the meaning if two abbreviations would read the same.
+- "[sc, inc] * 6" means 6 times, and so does "*sc, inc* 6". "Magic ring 6" becomes "Make a magic ring and work 6 stitches into it". Rows in capitals are read as lower case.
 - "(sc) x 3" is 3 stitches, not a repeat. `Piece.compress` turns runs that repeat into "Do this N times:".
 
 ### Row layout and counter
@@ -86,9 +102,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`, `PhotoActivity`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `WebPage` with `Html` and `Json`, and `PdfText`
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `WebPage` with `Html` and `Json`, `PdfText`, `PhotoText`, `PhotoCheck` and `RowMath`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 

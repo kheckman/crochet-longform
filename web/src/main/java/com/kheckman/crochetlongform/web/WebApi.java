@@ -5,6 +5,8 @@ import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
+import com.kheckman.crochetlongform.core.PhotoCheck;
+import com.kheckman.crochetlongform.core.PhotoText;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
@@ -42,6 +44,25 @@ public final class WebApi {
     public static String page(String html) {
         WebPage page = WebPage.read(html);
         return "{\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + "}";
+    }
+
+    /** Lines from the words read in photos. See PhotoText for the format. */
+    @JSExport
+    public static String photo(String words) {
+        PhotoText photo = PhotoText.read(words);
+        return "{\"text\":" + quote(photo.text) + ",\"left\":" + quote(photo.left) + "}";
+    }
+
+    /** Likely misreadings in text from a photo. */
+    @JSExport
+    public static String doubts(String text) {
+        StringBuilder out = new StringBuilder("[");
+        for (PhotoCheck.Item item : PhotoCheck.check(text)) {
+            out.append(out.length() > 1 ? "," : "").append("{\"start\":").append(item.start).append(",\"end\":").append(item.end)
+                    .append(",\"read\":").append(quote(item.read)).append(",\"suggestion\":").append(quote(item.suggestion))
+                    .append(",\"reason\":").append(quote(item.reason)).append('}');
+        }
+        return out.append(']').toString();
     }
 
     /** Reads the text of a PDF's pages, with each page ended by a form feed. */

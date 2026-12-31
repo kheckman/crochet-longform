@@ -29,6 +29,7 @@ import com.kheckman.crochetlongform.core.WebPage;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -263,7 +264,8 @@ public final class MainActivity extends Activity {
 
     private void readPdf(File file) {
         if (!PdfReader.isSupported()) {
-            pageDone(getString(R.string.pdf_old_phone));
+            // Without a text reader, the pages can still be read as pictures.
+            startActivity(PhotoActivity.open(this, Collections.singletonList(file), true));
             return;
         }
         int id = ++request;
@@ -277,8 +279,12 @@ public final class MainActivity extends Activity {
                     if (pdf.hasPattern) {
                         pageDone("");
                         review(Session.start(pdf));
+                    } else if (pdf.full.trim().length() < 200) {
+                        // Scanned pages hold no text, or only a stray line or two.
+                        pageDone("");
+                        startActivity(PhotoActivity.open(this, Collections.singletonList(file), true));
                     } else {
-                        pageDone(getString(pdf.full.isEmpty() ? R.string.pdf_scanned : R.string.pdf_no_rows));
+                        pageDone(getString(R.string.pdf_no_rows));
                     }
                 });
             } catch (IOException | RuntimeException e) {
@@ -493,9 +499,12 @@ public final class MainActivity extends Activity {
                 showCard(R.string.got_images);
                 setOrHide(detail, getResources().getQuantityString(
                         R.plurals.images, item.files.size(), item.files.size()));
+                review.setVisibility(View.VISIBLE);
+                review.setText(R.string.photo_open);
+                review.setOnClickListener(view -> startActivity(PhotoActivity.open(this, item.files, false)));
                 break;
         }
-        String notes = item.type != Received.Type.IMAGES ? "" : getString(R.string.not_read_yet);
+        String notes = "";
         if (item.skipped > 0) {
             notes = (getResources().getQuantityString(R.plurals.skipped, item.skipped, item.skipped) + " " + notes).trim();
         }

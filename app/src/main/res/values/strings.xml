@@ -37,7 +37,6 @@
 
     <string name="review">Review pattern</string>
     <string name="resume">Continue last pattern</string>
-    <string name="not_read_yet">The app can\'t read patterns from pictures yet. For now, copy the text and paste it below.</string>
 
     <string name="back">Back</string>
     <string name="next">Next</string>
@@ -131,9 +130,9 @@
     <string name="page_offline">The page couldn\'t be reached. Check the link and your connection, then try again.</string>
     <string name="page_is_other">This link isn\'t a web page the app can read.</string>
 
+    <string name="photo_title">Photo</string>
+    <string name="photo_open">Read the pattern</string>
     <string name="pdf_open">Read this PDF</string>
     <string name="pdf_reading">Reading the PDF\u2026</string>
-    <string name="pdf_scanned">This PDF is made of pictures, so there is no text to read yet. Reading pictures is the next update.</string>
     <string name="pdf_no_rows">There are no crochet rows in this PDF\'s text. The steps may be in pictures or charts.</string>
-    <string name="pdf_old_phone">This phone\'s Android version can\'t read text from PDFs. Open the PDF, copy the pattern and paste it below.</string>
 </resources>

@@ -212,10 +212,16 @@ function New-Apk($T, [string]$Variant, $Version, $Signing, [string]$Output) {
     Say "Resources ($Variant $($Version.Name), API $($T.Api), build-tools $(Split-Path $T.BuildTools -Leaf))"
     $resMain = Join-Path $work 'res-main.zip'
     Invoke-Tool $aapt2 @('compile', '--dir', (Join-Parts $Root 'app' 'src' 'main' 'res'), '-o', $resMain)
+    # The photo page is shared with the website.
+    $assets = New-Dir (Join-Path $work 'assets')
+    Copy-Item -LiteralPath (Join-Parts $Root 'app' 'src' 'main' 'assets' 'photo') -Destination $assets -Recurse
+    $photo = Join-Path $assets 'photo'
+    foreach ($name in 'photo.js', 'style.css') { Copy-Item -LiteralPath (Join-Parts $Root 'web' 'site' $name) -Destination $photo }
+    Add-Reader $photo $work
     $apk = Join-Path $work 'unaligned.apk'
     $link = @('link', '-o', $apk, '-I', $T.AndroidJar,
         '--manifest', (Join-Parts $Root 'app' 'src' 'main' 'AndroidManifest.xml'),
-        '--java', $gen, '--min-sdk-version', "$MinSdk", '--target-sdk-version', "$TargetSdk",
+        '-A', $assets, '--java', $gen, '--min-sdk-version', "$MinSdk", '--target-sdk-version', "$TargetSdk",
         '--version-code', "$($Version.Code)", '--version-name', $Version.Name)
     if ($isDebug) {
         # Separate app id, so debug and release can be installed side by side.
@@ -299,6 +305,31 @@ function Get-Library([string]$Name, [string]$Url, [string]$Sha256) {
     return $file
 }
 
+# The text reader for photos: Tesseract compiled to WebAssembly, with its English data. Used by the app and the website.
+function Add-Reader([string]$Target, [string]$Work) {
+    $target = New-Dir (Join-Path $Target 'reader')
+    $registry = 'https://registry.npmjs.org'
+    $packages = @(
+        @{ File = 'tesseract.js-7.0.0.tgz'; Url = "$registry/tesseract.js/-/tesseract.js-7.0.0.tgz"
+           Hash = '9a93bf51c3387f945d10a24bf8b3a4bf2e45c7c7161b8242aafbaf9d3c4b606a'
+           Take = @{ 'dist/tesseract.esm.min.js' = 'tesseract.esm.min.js'; 'dist/worker.min.js' = 'worker.min.js'; 'LICENSE.md' = 'LICENSE.txt' } },
+        @{ File = 'tesseract.js-core-7.0.0.tgz'; Url = "$registry/tesseract.js-core/-/tesseract.js-core-7.0.0.tgz"
+           Hash = 'ba584355515eaff877552022853c0e71f2cb70466e759d1d6940484929718ee0'
+           Take = @{ 'tesseract-core-simd-lstm.wasm.js' = 'tesseract-core-simd-lstm.wasm.js' } },
+        @{ File = 'tesseract-eng-1.0.0.tgz'; Url = "$registry/@tesseract.js-data/eng/-/eng-1.0.0.tgz"
+           Hash = 'c9bddf2e2f0a214ac7918f3f4a3caf45e09ce8674fe26662ae7787ac8927f7bb'
+           Take = @{ '4.0.0_best_int/eng.traineddata.gz' = 'eng.traineddata.gz' } })
+    foreach ($package in $packages) {
+        $archive = Get-Library $package.File $package.Url $package.Hash
+        $unpacked = Reset-Dir (Join-Path $Work 'unpacked')
+        Invoke-Tool 'tar' @('-xzf', $archive, '-C', $unpacked)
+        foreach ($name in $package.Take.Keys) {
+            Copy-Item -LiteralPath (Join-Path (Join-Path $unpacked 'package') $name) -Destination (Join-Path $target $package.Take[$name])
+        }
+        Remove-Item -LiteralPath $unpacked -Recurse -Force
+    }
+}
+
 function Build-Web($T) {
     Assert-Jdk $T
     $central = 'https://repo1.maven.org/maven2'
@@ -329,6 +360,8 @@ function Build-Web($T) {
         Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'legacy' 'build' $name) -Destination $target
     }
     Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'LICENSE') -Destination $target
+
+    Add-Reader $site $work
 
     Say 'Checking it against the same expected results as the app'
     $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1

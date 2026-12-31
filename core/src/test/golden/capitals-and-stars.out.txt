@@ -1,0 +1,36 @@
+== Terms: US ==
+== Issues ==
+== Glossary ==
+r = round [BUILT_IN]
+inc = 2 single crochet in the same stitch [BUILT_IN]
+st = stitch [BUILT_IN]
+rep = repeat [BUILT_IN]
+sc = single crochet [BUILT_IN]
+dec = single crochet 2 stitches together [BUILT_IN]
+== Output ==
+## Ball
+Round 1
+  - Make a magic ring and work 7 stitches into it
+  = 7 stitches
+Round 2
+  - Work 2 single crochet in each stitch around
+  = 14 stitches
+Round 3
+  - Do this 7 times:
+    - Single crochet in the next stitch
+    - Work 2 single crochet in the next stitch
+    - Single crochet in the next stitch
+  = 28 stitches
+Round 4
+  - Do this 7 times:
+    - Single crochet in each of the next 2 stitches
+    - Single crochet the next 2 stitches together
+  = 21 stitches
+Round 5
+  - Do this 7 times:
+    - Single crochet in the next stitch
+    - Single crochet the next 2 stitches together
+  = 14 stitches
+Round 6
+  - Single crochet the next 2 stitches together (7 times)
+  = 7 stitches
