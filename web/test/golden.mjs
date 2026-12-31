@@ -75,14 +75,14 @@ if (!pdf.hasPattern || pdf.text !== 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (1
   console.log('FAIL pdf', pdf);
 }
 engine.translate('Row 1: sc across\nRow 2: sc across', 'US', '-1', '', '', '');
-if (JSON.parse(engine.progress('0')).byRow !== 'Row 2 of 2') {
+if (JSON.parse(engine.progress('0', -1)).byRow !== 'Row 2 of 2') {
   failed++;
   console.log('FAIL progress');
 }
 engine.translate('Rnd 4: [inc, 2 sc] x 6 (24)', 'US', '-1', '', '', '');
-if (JSON.parse(engine.repeats(0, '1', 0, 1)).repeats[0]?.text !== '2 of 6 done') {
+if (JSON.parse(engine.place(0, '2', '1', 'next', 0)).repeats[0]?.text !== '2 of 6 done') {
   failed++;
-  console.log('FAIL repeats');
+  console.log('FAIL place');
 }
 if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
   failed++;

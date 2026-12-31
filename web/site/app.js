@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, progress, repeats, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -553,90 +553,147 @@ function reading() {
   const all = translation.plain;
   if (session.doneFor !== all) {
     session.done = [];
-    session.repeats = {};
+    Object.assign(session, { repeats: {}, places: {}, working: -1 });
     session.doneFor = all;
     save();
   }
-  const steps = [];
+  session.repeats ??= {};
+  session.places ??= {};
+  session.working ??= -1;
+  const cards = [];
+  let now = null;
+  const history = [];
   const counter = el('button', { type: 'button', className: 'counter', title: 'Change how progress is shown' });
   const fill = el('div', { className: 'fill' });
-  const update = () => {
-    const now = JSON.parse(progress(session.done.join(',')));
-    counter.textContent = load('counter') === 'row' ? now.byRow : now.byCount;
-    fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
-    steps.forEach(step => step?.classList.remove('next'));
-    steps[now.next]?.classList.add('next');
-    return steps[now.next];
-  };
+  const label = () => { counter.textContent = load('counter') === 'row' ? now.byRow : now.byCount; };
   counter.addEventListener('click', () => {
     store('counter', load('counter') === 'row' ? 'count' : 'row');
-    update();
+    label();
   });
-  const jump = button('My row', () => update()?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  const at = (line, action = 'look', which = 0) =>
+    JSON.parse(place(line, String(session.places[line] ?? ''), session.repeats[line] ?? '', action, which));
+
+  /** Runs a change to one row, keeping what is needed to take it back. */
+  const change = (line, action) => {
+    history.push({ line, done: session.done.includes(line), counts: session.repeats[line], step: session.places[line], working: session.working });
+    action();
+    changed(line);
+  };
+  const tick = (line, done) => { session.done = [...session.done.filter(n => n !== line), ...(done ? [line] : [])]; };
+  const move = (line, next) => change(line, () => {
+    session.repeats[line] = next.counts;
+    if (next.step < 0) {
+      delete session.places[line];
+      tick(line, true);
+      session.working = -1;
+    } else {
+      session.places[line] = next.step;
+      session.working = line;
+    }
+  });
+  const workOn = line => change(line, () => {
+    if (session.done.includes(line)) delete session.repeats[line];
+    tick(line, false);
+    session.working = line;
+  });
+  const back = () => {
+    const before = history.pop();
+    if (!before) return;
+    tick(before.line, before.done);
+    for (const [map, value] of [[session.repeats, before.counts], [session.places, before.step]]) {
+      if (value === undefined) delete map[before.line];
+      else map[before.line] = value;
+    }
+    session.working = before.working;
+    changed(before.line);
+  };
+
+  const forward = button('Next step', () => { if (now.next >= 0) move(now.next, at(now.next, 'next')); }, 'forward');
+  const undo = button('Back', back);
+
+  /** Only the row being worked is split into steps to follow. */
+  const draw = i => {
+    const line = translation.lines[i], card = cards[i];
+    const active = i === now.next, done = session.done.includes(i);
+    card.className = `step${active ? ' next' : ''}${done ? ' done' : ''}`;
+    if (!active) {
+      const open = el('button', { type: 'button', className: 'open' }, `${line.label}${done ? ' \u2713' : ''}`);
+      open.setAttribute('aria-label', done ? `${line.label}, done. Open it again` : `Work on ${line.label}`);
+      const [, ...rest] = rowParts(line);
+      card.replaceChildren(el('div', { className: 'name' }, open), ...rest.filter(Boolean));
+      card.onclick = () => workOn(i);
+      return;
+    }
+    card.onclick = null;
+    const here = at(i);
+    const counters = here.repeats.map(({ last, depth, text, full, none }, which) => {
+      const add = button(full ? `\u2713 ${text}` : `+1 \u00A0 ${text}`, () => { if (!full) move(i, at(i, 'add', which)); }, full ? 'add full' : 'add');
+      add.setAttribute('aria-label', full ? text : `Count one repeat. ${text}`);
+      const less = button('\u22121', () => { if (!none) move(i, at(i, 'take', which)); }, none ? 'none' : '');
+      less.setAttribute('aria-label', 'Take back one repeat');
+      return { last, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, add, less) };
+    });
+    const [name, ...rest] = rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar));
+    const finish = button('Done', () => change(i, () => { delete session.places[i]; tick(i, true); session.working = -1; }), 'finish');
+    finish.setAttribute('aria-label', `${line.label} is done`);
+    card.replaceChildren(el('div', { className: 'name-row' }, name, finish), ...rest.filter(Boolean));
+    [...card.children].filter(node => node.matches('.do, .remark')).forEach((node, n) => {
+      const step = line.steps[n];
+      node.classList.toggle('passed', here.passed[n]);
+      if (n === here.step) {
+        node.classList.add('current');
+        node.setAttribute('aria-current', 'step');
+      }
+      if (step.header || step.remark) return;
+      node.classList.add('tap');
+      node.addEventListener('click', () => move(i, n === here.step ? at(i, 'next') : at(i, 'to', n)));
+    });
+  };
+
+  const update = (...only) => {
+    const last = now?.next;
+    now = JSON.parse(progress(session.done.join(','), session.working));
+    label();
+    fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
+    cards.forEach((card, i) => { if (!only.length || [...only, last, now.next].includes(i)) draw(i); });
+    forward.disabled = now.next < 0;
+    forward.textContent = now.next < 0 ? 'All done' : at(now.next).last ? `Finish ${translation.lines[now.next].label.startsWith('Round') ? 'round' : 'row'}` : 'Next step';
+    undo.disabled = !history.length;
+  };
+  const changed = line => {
+    save();
+    navigator.vibrate?.(15);
+    update(line);
+    follow();
+  };
+  /** Scrolls only if the current step is out of view. */
+  const follow = () => {
+    const card = cards[now.next], step = card?.querySelector('.current');
+    if (!step) return;
+    const box = step.getBoundingClientRect(), bottom = window.innerHeight - 110;
+    if (box.top > 135 && box.bottom < bottom) return;
+    const top = card.getBoundingClientRect().top;
+    if (box.bottom - top + 90 < bottom) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    else window.scrollBy({ top: box.top - 170, behavior: 'smooth' });
+  };
+  const jump = button('My row', () => cards[now.next]?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   const hasRows = translation.lines.some(line => line.rows > 0);
 
   view.append(button('Leave reading mode', () => go('result')),
-    soft('Select a row when you finish it. Select it again to undo. Select +1 to count a repeat. Select the counter to change what it shows.'),
+    soft('Select Next step as you go. At the end of a repeat it counts for you. Select any step to move there, or any row to work on it. Select the counter to change what it shows.'),
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
     el('div', { className: 'lines' }, ...patternLines(translation.lines, (line, i) => {
-      // Stitch descriptions are not rows, so there is nothing to tick off.
+      // Stitch descriptions are not rows, so there is nothing to follow.
       if (!line.rows) return el('section', { className: 'row-lines' }, ...rowParts(line));
-      const counters = repeatCounters(i);
-      const step = el('div', { className: 'step' }, ...rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar)));
-      const name = step.querySelector('.name');
-      for (const [key, value] of [['role', 'checkbox'], ['tabindex', 0]]) name.setAttribute(key, value);
-      const mark = done => { step.classList.toggle('done', done); name.setAttribute('aria-checked', done); };
-      mark(session.done.includes(i));
-      const toggle = () => {
-        const done = !session.done.includes(i);
-        session.done = done ? [...session.done, i] : session.done.filter(n => n !== i);
-        mark(done);
-        save();
-        const next = update();
-        // Keep the next row in view without anyone having to scroll.
-        if (done && next) next.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      };
-      step.addEventListener('click', event => { if (!event.target.closest('.repeat')) toggle(); });
-      name.addEventListener('keydown', event => {
-        if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); toggle(); }
-      });
-      steps[i] = step;
-      return step;
-    })));
+      cards[i] = el('div', { className: 'step' });
+      return cards[i];
+    })), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
   update();
 }
 
-/** Counters for the repeats in a row, each with the step it belongs after. */
-function repeatCounters(line) {
-  const ask = (which, by) => JSON.parse(repeats(line, session.repeats?.[line] ?? '', which, by));
-  const counters = ask(0, 0).repeats.map(({ last, depth }, which) => {
-    const count = by => {
-      session.repeats = { ...session.repeats, [line]: ask(which, by).saved };
-      save();
-      navigator.vibrate?.(15);
-      show();
-    };
-    const add = button('', () => count(1), 'add');
-    const undo = button('\u22121', () => count(-1));
-    undo.setAttribute('aria-label', 'Take back one repeat');
-    return { last, add, undo, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, add, undo) };
-  });
-  function show() {
-    ask(0, 0).repeats.forEach(({ text, full, none }, i) => {
-      const { add, undo } = counters[i];
-      add.textContent = full ? `\u2713 ${text}` : `+1 \u00A0 ${text}`;
-      add.setAttribute('aria-label', full ? text : `Count one repeat. ${text}`);
-      add.classList.toggle('full', full);
-      undo.classList.toggle('none', none);
-    });
-  }
-  show();
-  return counters;
-}
-
 function returnToPlace() {
-  if (session.done.length) view.querySelector('.step.next')?.scrollIntoView({ block: 'start' });
+  if (session.done.length || session.working >= 0) view.querySelector('.step.next')?.scrollIntoView({ block: 'start' });
 }
 
 /** Keeps the screen on while reading, where the browser allows it. */

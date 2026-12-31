@@ -19,6 +19,11 @@ public final class Progress {
     public final String byRow;
 
     public Progress(List<Translation.Line> lines, Set<Integer> ticked) {
+        this(lines, ticked, -1);
+    }
+
+    /** {@code working} is the row the user chose to work on, or -1. */
+    public Progress(List<Translation.Line> lines, Set<Integer> ticked, int working) {
         int finished = 0;
         int all = 0;
         int last = -1;
@@ -41,7 +46,8 @@ public final class Progress {
         }
         done = finished;
         total = all;
-        next = next(lines, ticked, last);
+        boolean open = working >= 0 && working < lines.size() && lines.get(working).rows > 0 && !ticked.contains(working);
+        next = open ? working : next(lines, ticked, last);
         String word = rounds ? all == 1 ? "round" : "rounds" : all == 1 ? "row" : "rows";
         byCount = finished + " of " + all + " " + word + " done";
         byRow = next < 0 ? "All " + all + " " + word + " done" : describe(lines, lines.get(next), parts);

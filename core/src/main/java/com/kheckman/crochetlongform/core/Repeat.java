@@ -11,19 +11,22 @@ public final class Repeat {
     private static final Pattern MORE = Pattern.compile("Do this once, then (\\d{1,3}) more times?:");
     private static final Pattern TIMES = Pattern.compile("Do this (\\d{1,3}) times?:|.*\\((\\d{1,3}) times\\)");
 
-    /** Position of the step that says how often. */
+    /** Position of the step that says how often, or -1 for a line that covers several rows. */
     public final int step;
     /** Position of the last step in the repeat. The counter belongs after it. */
     public final int last;
     public final int depth;
     /** How often, or 0 if the pattern gives no number, as in "Repeat around:". */
     public final int times;
+    /** "rounds " for a line that covers several, such as "Rounds 7 to 8", otherwise empty. */
+    private final String what;
 
-    private Repeat(int step, int last, int depth, int times) {
+    private Repeat(int step, int last, int depth, int times, String what) {
         this.step = step;
         this.last = last;
         this.depth = depth;
         this.times = times;
+        this.what = what;
     }
 
     /** The repeats of a row in the order their counters appear, with inner repeats first. */
@@ -42,7 +45,14 @@ public final class Repeat {
             for (int j = i + 1; step.header && j < line.steps.size() && line.steps.get(j).depth > step.depth; j++) {
                 last = line.steps.get(j).remark ? last : j;
             }
-            out.add(new Repeat(i, last, step.depth, times));
+            out.add(new Repeat(i, last, step.depth, times, ""));
+        }
+        if (line.rows > 1) {
+            int last = line.steps.size() - 1;
+            while (last > 0 && line.steps.get(last).remark) {
+                last--;
+            }
+            out.add(new Repeat(-1, last, -1, line.rows, line.label.startsWith("Round") ? "rounds " : "rows "));
         }
         out.sort((a, b) -> a.last != b.last ? Integer.compare(a.last, b.last) : Integer.compare(b.depth, a.depth));
         return out;
@@ -53,8 +63,11 @@ public final class Repeat {
         if (step.header && more.matches()) {
             return Integer.parseInt(more.group(1)) + 1;
         }
-        if (step.header && step.text.startsWith("Do this twice")) {
+        if (step.header && (step.text.equals("Do this twice:") || step.text.equals("Do this once, then once more:"))) {
             return 2;
+        }
+        if (step.header && step.text.equals("Do this once, then twice more:")) {
+            return 3;
         }
         if (step.header && step.text.equals("Do this once:")) {
             return 1;
@@ -65,7 +78,7 @@ public final class Repeat {
 
     /** "2 of 6 done", "All 6 done", or "2 done" if the pattern gives no number. */
     public String text(int count) {
-        return times == 0 ? count + " done" : isFull(count) ? "All " + times + " done" : count + " of " + times + " done";
+        return times == 0 ? count + " done" : isFull(count) ? "All " + times + " " + what + "done" : count + " of " + times + " " + what + "done";
     }
 
     public boolean isFull(int count) {
@@ -88,13 +101,19 @@ public final class Repeat {
         Repeat outer = repeats.get(which);
         int before = counts[which];
         counts[which] = Math.max(0, Math.min(outer.times == 0 ? MOST : outer.times, before + by));
-        StringBuilder out = new StringBuilder();
         for (int i = 0; i < counts.length; i++) {
             Repeat inner = repeats.get(i);
             if (by > 0 && counts[which] != before && inner.step > outer.step && inner.last <= outer.last) {
                 counts[i] = outer.isFull(counts[which]) ? inner.times : 0;
             }
-            out.append(i == 0 ? "" : ",").append(counts[i]);
+        }
+        return join(counts);
+    }
+
+    static String join(int[] counts) {
+        StringBuilder out = new StringBuilder();
+        for (int count : counts) {
+            out.append(out.length() == 0 ? "" : ",").append(count);
         }
         return out.toString();
     }

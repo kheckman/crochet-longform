@@ -53,6 +53,10 @@ final class Session {
     int doneFor;
     /** Counts of the repeats in each row, by line number. See Repeat. */
     final Map<String, String> repeats = new TreeMap<>();
+    /** The step reached in each unfinished row, by line number. See Place. */
+    final Map<String, String> places = new TreeMap<>();
+    /** The row the user chose to work on, or -1 for the next open one. */
+    int working = -1;
 
     static Session start(String text) {
         Session session = new Session();
@@ -116,6 +120,10 @@ final class Session {
             if (json.has("repeats")) {
                 read(json.getJSONObject("repeats"), s.repeats);
             }
+            if (json.has("places")) {
+                read(json.getJSONObject("places"), s.places);
+            }
+            s.working = json.optInt("working", -1);
             s.doneFor = json.getInt("doneFor");
             return s;
         } catch (IOException | JSONException | IllegalArgumentException e) {
@@ -139,7 +147,8 @@ final class Session {
                     .put("size", size).put("step", step).put("generated", generated)
                     .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))
                     .put("done", new JSONArray(done)).put("doneFor", doneFor)
-                    .put("repeats", new JSONObject(repeats));
+                    .put("repeats", new JSONObject(repeats))
+                    .put("places", new JSONObject(places)).put("working", working);
             if (terms != null) {
                 json.put("terms", terms.name());
             }

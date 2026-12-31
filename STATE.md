@@ -6,7 +6,7 @@
 - Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
 - Milestone 4 (web links): released, on the phone and the website. Kyle said to go on from here on 2026-12-30.
 - Milestone 5 (PDF text): released as 0.5.9, and on the website. 0.5.11 has the new row layout and the row counter, after Kyle's first real PDF (245 rows). A crocheter-persona agent approved the layout on the third review. Kyle moved on to photos on 2026-12-30.
-- Milestone 6 (photos and scanned PDFs): released as 0.6.12, and on the website. Tested in a browser with Kyle's two photos (a book page and a decorative graphic with two patterns side by side): every row is right after the suggested changes. Kyle read the book page on his phone on 2026-12-30. 0.6.13 adds repeat counters.
+- Milestone 6 (photos and scanned PDFs): released as 0.6.12, and on the website. Tested in a browser with Kyle's two photos (a book page and a decorative graphic with two patterns side by side): every row is right after the suggested changes. Kyle read the book page on his phone on 2026-12-30. 0.6.13 adds repeat counters, and 0.6.14 follows each step.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
 - Next: Milestone 7 (history, glossary export and import), once Kyle says to go on. A camera button could come first.
@@ -94,8 +94,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Running totals ("29 so far") show only if they add up to the row's stated count. After a repeat the total comes last, never beside the heading.
 - Numbers are tied to their stitch with a no-break space. `plainText()` puts ordinary spaces back.
 - `Progress` (core, tested) makes the counter: "3 of 245 rows done", or "Row 4 of 245". Tapping the counter switches and is remembered. Ticking a row scrolls to the next one. The name of a long row stays pinned.
-- `Repeat` (core, tested) finds the repeats in a row and counts them: "2 of 6 done", or "2 done" if the pattern gives no number. The +1 button sits after the repeat. A new round of an outer repeat restarts its inner ones. Counting never ticks off the row.
-- Ticks and repeat counts are cleared when the written-out text changes, which includes updates that change the wording.
+- `Repeat` (core, tested) finds the repeats in a row and counts them: "2 of 6 done", or "2 done" if the pattern gives no number. The +1 button sits after the repeat. A new round of an outer repeat restarts its inner ones. A line such as "Rounds 7 to 8" counts as a repeat of its rounds.
+- `Place` (core, tested) is the step being worked. "Next step" moves on, counts a repeat at its end and goes back until it is done. Finishing the last step ticks off the row. Tapping a step moves there, tapping another row works on it, and "Back" takes back any tap. Only the row being worked is split into steps on screen.
+- Ticks, places and repeat counts are cleared when the written-out text changes, which includes updates that change the wording.
 - Never commit Kyle's PDFs or other real patterns. Test files are self-written.
 
 ## Files
@@ -105,7 +106,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `version.properties`: version numbers
 - `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`, `PhotoActivity`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `Repeat`, `WebPage` with `Html` and `Json`, `PdfText`, `PhotoText`, `PhotoCheck` and `RowMath`
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `Repeat`, `Place`, `WebPage` with `Html` and `Json`, `PdfText`, `PhotoText`, `PhotoCheck` and `RowMath`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 

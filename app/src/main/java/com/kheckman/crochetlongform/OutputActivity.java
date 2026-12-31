@@ -16,6 +16,7 @@ import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsetsController;
@@ -27,19 +28,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 
-import java.util.Collections;
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Map;
 
 /** The finished pattern, with a large-text mode for following along while crocheting. */
 public final class OutputActivity extends Activity {
     private static final String READING = "reading";
     private static final int DIM = 0xFF8C8C8C;
     private static final int SOFT = 0xFFD0D0D0;
+    private static final int CURRENT = 0xFF4A4A4A;
     private static final int DISPLAY_CARD = 0xFF1A1A1A;
     private static final String DISPLAY = "display";
     private static final String BY_ROW = "counter_by_row";
@@ -56,6 +60,12 @@ public final class OutputActivity extends Activity {
     private ProgressBar bar;
     private Progress progress;
     private boolean byRow;
+    private Button forward;
+    private Button undo;
+    /** The highlighted step, or null. */
+    private View currentStep;
+    /** What each tap changed, newest last, so that a mistake can be taken back. */
+    private final ArrayDeque<Before> history = new ArrayDeque<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +83,8 @@ public final class OutputActivity extends Activity {
         if (session.doneFor != text) {
             session.done.clear();
             session.repeats.clear();
+            session.places.clear();
+            session.working = -1;
             session.doneFor = text;
         }
 
@@ -87,9 +99,18 @@ public final class OutputActivity extends Activity {
         counter.setOnClickListener(view -> {
             byRow = !byRow;
             getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(BY_ROW, byRow).apply();
-            showProgress();
+            counter.setText(byRow ? progress.byRow : progress.byCount);
         });
         findViewById(R.id.my_row).setOnClickListener(view -> goToNext(true));
+        forward = findViewById(R.id.forward);
+        undo = findViewById(R.id.undo);
+        forward.setOnClickListener(view -> {
+            int row = progress.next;
+            if (row >= 0) {
+                move(row, place(row).next());
+            }
+        });
+        undo.setOnClickListener(view -> undo());
         scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> showHere());
         Screen.keepClearOfSystemBars(root);
         findViewById(R.id.copy).setOnClickListener(view -> copy());
@@ -154,6 +175,7 @@ public final class OutputActivity extends Activity {
         root.setBackgroundColor(on ? Color.BLACK : getColor(R.color.background));
         findViewById(R.id.normal_header).setVisibility(on ? View.GONE : View.VISIBLE);
         findViewById(R.id.reading_header).setVisibility(on ? View.VISIBLE : View.GONE);
+        findViewById(R.id.reading_footer).setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
@@ -187,7 +209,7 @@ public final class OutputActivity extends Activity {
         showProgress();
         // Return to the row being worked.
         scroll.post(() -> {
-            if (reading && progress.done > 0) {
+            if (reading && (progress.done > 0 || session.working >= 0 || !session.places.isEmpty())) {
                 goToNext(false);
             } else {
                 scroll.scrollTo(0, 0);
@@ -211,29 +233,92 @@ public final class OutputActivity extends Activity {
             box.setBackground(card(false));
         }
 
-        List<Repeat> repeats = reading ? Repeat.in(line) : Collections.emptyList();
-        int from = 0;
-        for (int i = 0; i < repeats.size(); i++) {
-            Repeat repeat = repeats.get(i);
-            if (repeat.last >= from) {
-                addText(box, line, from, repeat.last + 1);
-                from = repeat.last + 1;
-            }
-            addCounter(box, index, repeats, i);
-        }
-        if (from == 0 || from < line.steps.size() || !line.count.isEmpty()) {
-            addText(box, line, from, line.steps.size());
-        }
         if (reading && line.rows > 0) {
-            box.setOnClickListener(clicked -> toggle(index));
+            // Filled in by showProgress, which knows which row is being worked.
+            return;
+        }
+        addText(box, line, 0, line.steps.size(), true, true);
+    }
+
+    /** Draws a row in reading mode. Only the row being worked is split into steps to follow. */
+    private void fillRow(int index) {
+        LinearLayout box = (LinearLayout) viewOf(index);
+        Translation.Line line = result.lines.get(index);
+        boolean active = index == progress.next;
+        box.removeAllViews();
+        box.setBackground(card(active));
+        if (!active) {
+            boolean done = session.done.contains(index);
+            TextView text = addText(box, line, 0, line.steps.size(), true, true);
+            if (done) {
+                text.setTextColor(DIM);
+                text.setPaintFlags(text.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            }
+            box.setSelected(done);
+            box.setOnClickListener(view -> workOn(index));
+            return;
+        }
+        box.setOnClickListener(null);
+        box.setClickable(false);
+        box.setSelected(false);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = new TextView(this);
+        name.setText(line.label);
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(27);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        top.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Button finish = counterButton();
+        finish.setText(R.string.row_done);
+        finish.setTextSize(17);
+        finish.setPadding(Screen.dp(this, 14), 0, Screen.dp(this, 14), 0);
+        finish.setContentDescription(getString(R.string.row_done_label, line.label));
+        finish.setOnClickListener(view -> finishRow(index));
+        top.addView(finish, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Screen.dp(this, 48)));
+        box.addView(top);
+
+        Place place = place(index);
+        List<Repeat> repeats = Repeat.in(line);
+        for (int i = 0; i < line.steps.size(); i++) {
+            Translation.Step step = line.steps.get(i);
+            TextView view = addText(box, line, i, i + 1, false, false);
+            int pad = Screen.dp(this, 5);
+            view.setPadding(0, pad, pad, pad);
+            if (i == place.step) {
+                GradientDrawable here = new GradientDrawable();
+                here.setColor(CURRENT);
+                here.setCornerRadius(Screen.dp(this, 8));
+                view.setBackground(here);
+                view.setSelected(true);
+                view.setContentDescription(getString(R.string.step_current, step.text));
+                currentStep = view;
+            } else if (place.isPassed(i)) {
+                view.setTextColor(DIM);
+            }
+            if (!step.header && !step.remark) {
+                int target = i;
+                view.setOnClickListener(tapped -> {
+                    Place now = place(index);
+                    move(index, now.step == target ? now.next() : now.to(target));
+                });
+            }
+            for (int j = 0; j < repeats.size(); j++) {
+                if (repeats.get(j).last == i) {
+                    addCounter(box, index, repeats, j);
+                }
+            }
+        }
+        if (!line.count.isEmpty()) {
+            addText(box, line, line.steps.size(), line.steps.size(), false, true);
         }
     }
 
-    private void addText(LinearLayout box, Translation.Line line, int from, int to) {
+    private TextView addText(LinearLayout box, Translation.Line line, int from, int to, boolean named, boolean counted) {
         boolean heading = line.type == Translation.LineType.HEADING;
         float size = reading ? 24 : 18;
-        boolean last = to == line.steps.size();
-        TextView view = Screen.addText(box, styled(line, from, to, last), heading ? size + 3 : size,
+        TextView view = Screen.addText(box, styled(line, from, to, named, counted), heading ? size + 3 : size,
                 heading ? R.color.accent : R.color.text, 0);
         view.setLineSpacing(0, 1.15f);
         if (reading) {
@@ -241,6 +326,7 @@ public final class OutputActivity extends Activity {
         } else {
             view.setTextIsSelectable(true);
         }
+        return view;
     }
 
     /** A wide button that counts one repeat, with a small one to take it back. */
@@ -250,34 +336,34 @@ public final class OutputActivity extends Activity {
         // A near miss must not tick off the row.
         bar.setClickable(true);
         Button add = counterButton();
-        Button undo = counterButton();
-        undo.setText(R.string.repeat_undo);
-        undo.setContentDescription(getString(R.string.repeat_undo_label));
+        Button less = counterButton();
+        less.setText(R.string.repeat_undo);
+        less.setContentDescription(getString(R.string.repeat_undo_label));
         int height = Screen.dp(this, 56);
         bar.addView(add, new LinearLayout.LayoutParams(0, height, 1));
         LinearLayout.LayoutParams small = new LinearLayout.LayoutParams(Screen.dp(this, 60), height);
         small.setMarginStart(Screen.dp(this, 10));
-        bar.addView(undo, small);
+        bar.addView(less, small);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.setMargins(0, Screen.dp(this, 8), 0, Screen.dp(this, 10));
         params.setMarginStart(Screen.dp(this, 38) * (repeats.get(which).depth + 1));
         box.addView(bar, params);
 
-        Runnable show = () -> {
-            int count = Repeat.counts(repeats, session.repeats.get(String.valueOf(line)))[which];
-            Repeat repeat = repeats.get(which);
-            boolean full = repeat.isFull(count);
-            add.setText(full ? "\u2713  " + repeat.text(count) : "+1    " + repeat.text(count));
-            add.setContentDescription(full ? repeat.text(count) : getString(R.string.repeat_add_label, repeat.text(count)));
-            add.setBackground(outline(full ? Color.WHITE : Color.BLACK));
-            add.setTextColor(full ? Color.BLACK : Color.WHITE);
-            undo.setAlpha(count == 0 ? 0.4f : 1f);
-        };
-        bar.setTag(show);
-        show.run();
-        add.setOnClickListener(view -> count(box, line, repeats, which, 1));
-        undo.setOnClickListener(view -> count(box, line, repeats, which, -1));
+        Repeat repeat = repeats.get(which);
+        int count = Repeat.counts(repeats, session.repeats.get(String.valueOf(line)))[which];
+        boolean full = repeat.isFull(count);
+        add.setText(full ? "\u2713  " + repeat.text(count) : "+1    " + repeat.text(count));
+        add.setContentDescription(full ? repeat.text(count) : getString(R.string.repeat_add_label, repeat.text(count)));
+        add.setBackground(outline(full ? Color.WHITE : Color.BLACK));
+        add.setTextColor(full ? Color.BLACK : Color.WHITE);
+        less.setAlpha(count == 0 ? 0.4f : 1f);
+        if (!full) {
+            add.setOnClickListener(view -> move(line, place(line).count(which, 1)));
+        }
+        if (count > 0) {
+            less.setOnClickListener(view -> move(line, place(line).count(which, -1)));
+        }
     }
 
     private Button counterButton() {
@@ -300,20 +386,6 @@ public final class OutputActivity extends Activity {
         return shape;
     }
 
-    private void count(LinearLayout box, int line, List<Repeat> repeats, int which, int by) {
-        String key = String.valueOf(line);
-        session.repeats.put(key, Repeat.change(repeats, session.repeats.get(key), which, by));
-        session.save(this);
-        // Felt without looking up from the yarn.
-        box.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        for (int i = 0; i < box.getChildCount(); i++) {
-            Object show = box.getChildAt(i).getTag();
-            if (show instanceof Runnable) {
-                ((Runnable) show).run();
-            }
-        }
-    }
-
     private GradientDrawable card(boolean next) {
         GradientDrawable card = new GradientDrawable();
         card.setColor(reading ? DISPLAY_CARD : getColor(R.color.card));
@@ -325,12 +397,12 @@ public final class OutputActivity extends Activity {
     }
 
     /** The row's name, then one step to a line, then its stitch count. */
-    private CharSequence styled(Translation.Line line, int from, int to, boolean last) {
+    private CharSequence styled(Translation.Line line, int from, int to, boolean named, boolean counted) {
         SpannableStringBuilder text = new SpannableStringBuilder();
         int soft = reading ? SOFT : getColor(R.color.text_secondary);
         int highlight = reading ? READING_HIGHLIGHT : getColor(R.color.highlight);
         boolean listed = line.type == Translation.LineType.ROW || line.type == Translation.LineType.ITEM;
-        if (from == 0 && !line.label.isEmpty()) {
+        if (named && !line.label.isEmpty()) {
             text.append(line.label);
             span(text, new StyleSpan(Typeface.BOLD), 0);
             span(text, new RelativeSizeSpan(1.15f), 0);
@@ -367,7 +439,7 @@ public final class OutputActivity extends Activity {
                 span(text, new StepMargin(mark, Screen.dp(this, reading ? 38 : 30), step.depth), start);
             }
         }
-        if (last && !line.count.isEmpty()) {
+        if (counted && !line.count.isEmpty()) {
             int start = text.length();
             text.append(start == 0 ? "(" : "\n(").append(line.count).append(')');
             span(text, new RelativeSizeSpan(0.85f), start);
@@ -382,15 +454,115 @@ public final class OutputActivity extends Activity {
 
     // ---- Keeping your place ----------------------------------------------------
 
-    private void toggle(int index) {
-        boolean added = !session.done.remove(index);
-        if (added) {
-            session.done.add(index);
+    /** One row and the choice of row as they were before a tap. */
+    private static final class Before {
+        int row;
+        boolean done;
+        String counts;
+        String step;
+        int working;
+    }
+
+    private Place place(int row) {
+        String key = String.valueOf(row);
+        return Place.of(result.lines.get(row), session.places.get(key), session.repeats.get(key));
+    }
+
+    private void remember(int row) {
+        String key = String.valueOf(row);
+        Before before = new Before();
+        before.row = row;
+        before.done = session.done.contains(row);
+        before.counts = session.repeats.get(key);
+        before.step = session.places.get(key);
+        before.working = session.working;
+        history.addLast(before);
+        if (history.size() > 200) {
+            history.removeFirst();
         }
+    }
+
+    private void move(int row, Place place) {
+        remember(row);
+        String key = String.valueOf(row);
+        put(session.repeats, key, place.counts);
+        if (place.isFinished()) {
+            session.places.remove(key);
+            session.done.add(row);
+            session.working = -1;
+        } else {
+            session.places.put(key, String.valueOf(place.step));
+            session.working = row;
+        }
+        changed(row);
+    }
+
+    private void finishRow(int row) {
+        remember(row);
+        session.places.remove(String.valueOf(row));
+        session.done.add(row);
+        session.working = -1;
+        changed(row);
+    }
+
+    /** Makes a row the one being worked. A finished row is opened again. */
+    private void workOn(int row) {
+        remember(row);
+        if (session.done.remove(row)) {
+            session.repeats.remove(String.valueOf(row));
+        }
+        session.working = row;
+        changed(row);
+    }
+
+    private void undo() {
+        Before before = history.pollLast();
+        if (before == null) {
+            return;
+        }
+        String key = String.valueOf(before.row);
+        if (before.done) {
+            session.done.add(before.row);
+        } else {
+            session.done.remove(before.row);
+        }
+        put(session.repeats, key, before.counts);
+        put(session.places, key, before.step);
+        session.working = before.working;
+        changed(before.row);
+    }
+
+    private static void put(Map<String, String> map, String key, String value) {
+        if (value == null || value.isEmpty()) {
+            map.remove(key);
+        } else {
+            map.put(key, value);
+        }
+    }
+
+    private void changed(int row) {
         session.save(this);
-        showProgress();
-        if (added) {
-            goToNext(true);
+        // Felt without looking up from the yarn.
+        root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        int last = progress.next;
+        showProgress(row, last);
+        // The new views have no position until they are laid out.
+        scroll.post(this::follow);
+    }
+
+    /** Scrolls only if the current step is out of view, or the row has just changed. */
+    private void follow() {
+        if (currentStep == null || progress.next < 0) {
+            return;
+        }
+        View box = viewOf(progress.next);
+        int step = lines.getTop() + box.getTop() + currentStep.getTop();
+        int top = scroll.getScrollY();
+        boolean seen = step > top + Screen.dp(this, 56) && step + currentStep.getHeight() < top + scroll.getHeight() - Screen.dp(this, 24);
+        if (!seen) {
+            int start = lines.getTop() + box.getTop() - Screen.dp(this, 8);
+            boolean fits = step + currentStep.getHeight() - start < scroll.getHeight() - Screen.dp(this, 24);
+            scroll.smoothScrollTo(0, Math.max(0, fits ? start : step - Screen.dp(this, 90)));
         }
     }
 
@@ -400,7 +572,12 @@ public final class OutputActivity extends Activity {
     }
 
     private void showProgress() {
-        progress = new Progress(result.lines, session.done);
+        showProgress(-1, -1);
+    }
+
+    /** Updates the counter and redraws the rows that changed, or every row if none is given. */
+    private void showProgress(int changed, int last) {
+        progress = new Progress(result.lines, session.done, session.working);
         counter.setText(byRow ? progress.byRow : progress.byCount);
         bar.setMax(Math.max(1, progress.total));
         bar.setProgress(progress.done);
@@ -409,26 +586,21 @@ public final class OutputActivity extends Activity {
         if (!reading) {
             return;
         }
+        currentStep = null;
         for (int i = 0; i < result.lines.size(); i++) {
-            if (result.lines.get(i).rows == 0) {
-                continue;
+            if (result.lines.get(i).rows > 0 && (changed < 0 || i == changed || i == last || i == progress.next)) {
+                fillRow(i);
             }
-            LinearLayout box = (LinearLayout) viewOf(i);
-            boolean done = session.done.contains(i);
-            for (int j = 0; j < box.getChildCount(); j++) {
-                View child = box.getChildAt(j);
-                if (child instanceof TextView) {
-                    TextView view = (TextView) child;
-                    view.setTextColor(done ? DIM : Color.WHITE);
-                    view.setPaintFlags(done ? view.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
-                            : view.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
-                } else {
-                    // A finished row needs no counters.
-                    child.setVisibility(done ? View.GONE : View.VISIBLE);
-                }
-            }
-            box.setSelected(done);
-            box.setBackground(card(i == progress.next));
+        }
+        boolean open = progress.next >= 0;
+        forward.setEnabled(open);
+        forward.setAlpha(open ? 1f : 0.4f);
+        forward.setText(!open ? getString(R.string.all_done) : place(progress.next).next().isFinished()
+                ? getString(result.lines.get(progress.next).label.startsWith("Round") ? R.string.finish_round : R.string.finish_row) : getString(R.string.next_step));
+        undo.setEnabled(!history.isEmpty());
+        undo.setAlpha(history.isEmpty() ? 0.4f : 1f);
+        if (progress.total == 0) {
+            findViewById(R.id.reading_footer).setVisibility(View.GONE);
         }
     }
 

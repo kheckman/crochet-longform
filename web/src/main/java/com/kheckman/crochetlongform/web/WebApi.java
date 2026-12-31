@@ -7,6 +7,7 @@ import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.PhotoCheck;
 import com.kheckman.crochetlongform.core.PhotoText;
+import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.SharedText;
@@ -99,27 +100,38 @@ public final class WebApi {
     /** The latest translation, so the row counter does not have to repeat it. */
     private static Translation last;
 
-    /** How far along the latest translation is. {@code ticked} lists finished lines, as "3,4,7". */
+    /** How far along the latest translation is. {@code ticked} lists finished lines, as "3,4,7". {@code working} is a line or -1. */
     @JSExport
-    public static String progress(String ticked) {
+    public static String progress(String ticked, int working) {
         Set<Integer> done = new HashSet<>();
         for (String number : ticked.split(",")) {
             if (!number.isEmpty()) {
                 done.add(Integer.parseInt(number));
             }
         }
-        Progress progress = new Progress(last.lines, done);
+        Progress progress = new Progress(last.lines, done, working);
         return "{\"byCount\":" + quote(progress.byCount) + ",\"byRow\":" + quote(progress.byRow) + ",\"next\":" + progress.next
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
     }
 
-    /** The repeats in a line of the latest translation, after adding {@code by} to one of their counts. */
+    /**
+     * The place in a line of the latest translation, after an action: "next", "to" a step, or "add" or "take" one
+     * of a repeat. Anything else only looks.
+     */
     @JSExport
-    public static String repeats(int line, String saved, int which, int by) {
-        List<Repeat> repeats = Repeat.in(last.lines.get(line));
-        String counts = by == 0 || repeats.isEmpty() ? saved : Repeat.change(repeats, saved, which, by);
-        int[] numbers = Repeat.counts(repeats, counts);
-        StringBuilder out = new StringBuilder("{\"saved\":" + quote(counts) + ",\"repeats\":[");
+    public static String place(int line, String step, String counts, String action, int which) {
+        Translation.Line row = last.lines.get(line);
+        Place place = Place.of(row, step, counts);
+        place = action.equals("next") ? place.next() : action.equals("to") ? place.to(which)
+                : action.equals("add") ? place.count(which, 1) : action.equals("take") ? place.count(which, -1) : place;
+        List<Repeat> repeats = Repeat.in(row);
+        int[] numbers = Repeat.counts(repeats, place.counts);
+        StringBuilder out = new StringBuilder("{\"step\":" + place.step + ",\"counts\":" + quote(place.counts) + ",\"last\":"
+                + place.next().isFinished() + ",\"passed\":[");
+        for (int i = 0; i < row.steps.size(); i++) {
+            out.append(i > 0 ? "," : "").append(place.isPassed(i));
+        }
+        out.append("],\"repeats\":[");
         for (int i = 0; i < numbers.length; i++) {
             Repeat repeat = repeats.get(i);
             out.append(i > 0 ? "," : "").append("{\"last\":").append(repeat.last).append(",\"depth\":").append(repeat.depth)

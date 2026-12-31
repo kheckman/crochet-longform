@@ -93,7 +93,6 @@ body.reading { background: #000; color: #FFF; }
 .reading .count { color: #D0D0D0; }
 .reading .step.done { color: #8C8C8C; }
 .reading .step.done :is(.count, .number, .remark, .so-far) { color: inherit; }
-.reading .step.done .name::after { content: " \2713"; }
 .tracker { position: sticky; top: 0; z-index: 1; background: #000; padding: .6rem 0; }
 .tracker-row { display: flex; gap: .75rem; align-items: center; }
 .tracker button { padding: .6rem .8rem; color: #FFF; background: #000; border-color: #555; }
@@ -139,4 +138,16 @@ summary { min-height: 3rem; padding: .75rem 0; color: var(--accent); cursor: poi
 .repeat .add.full { color: #000; background: #FFF; }
 .repeat button:not(.add) { min-width: 3.5rem; }
 .repeat .none { opacity: .45; }
-.done .repeat { display: none; }
+
+/* Following a row step by step */
+.name-row { display: flex; gap: .75rem; align-items: center; justify-content: space-between; position: sticky; top: 5.1rem; z-index: 1; background: #000; padding: .2rem 0; }
+.reading .step .name-row .name { position: static; margin: 0; }
+.finish { min-height: 2.75rem; padding: .3rem 1rem; font-size: 1.05rem; color: #FFF; background: #000; border-color: #FFF; }
+.open { all: unset; cursor: pointer; }
+.open:focus-visible { outline: 3px solid #FFF; outline-offset: 3px; }
+.do.tap { cursor: pointer; padding: .2rem 0; }
+.reading .passed, .reading .passed :is(.number, .so-far) { color: #8C8C8C; }
+.reading .current { background: #4A4A4A; border-radius: 8px; box-shadow: 0 0 0 .3rem #4A4A4A; }
+.walker { position: sticky; bottom: 0; z-index: 2; display: flex; gap: .75rem; padding: .75rem 0 1rem; background: #000; }
+.walker button { min-height: 4.25rem; color: #FFF; background: #000; border-color: #FFF; }
+.walker .forward { flex: 1; color: #000; background: #FFF; font-size: 1.4rem; font-weight: 700; }
