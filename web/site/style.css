@@ -91,9 +91,9 @@ body.reading { background: #000; color: #FFF; }
 .reading .row-lines { background: #1A1A1A; }
 .reading .step.next { border-color: #FFF; }
 .reading .count { color: #D0D0D0; }
-.reading .step[aria-checked=true] { color: #8C8C8C; }
-.reading .step[aria-checked=true] :is(.count, .number, .remark, .so-far) { color: inherit; }
-.reading .step[aria-checked=true] .name::after { content: " \2713"; }
+.reading .step.done { color: #8C8C8C; }
+.reading .step.done :is(.count, .number, .remark, .so-far) { color: inherit; }
+.reading .step.done .name::after { content: " \2713"; }
 .tracker { position: sticky; top: 0; z-index: 1; background: #000; padding: .6rem 0; }
 .tracker-row { display: flex; gap: .75rem; align-items: center; }
 .tracker button { padding: .6rem .8rem; color: #FFF; background: #000; border-color: #555; }
@@ -131,3 +131,12 @@ progress { width: 100%; height: 1rem; accent-color: var(--accent); }
 .doubt .buttons .main { flex: 0 1 auto; }
 summary { min-height: 3rem; padding: .75rem 0; color: var(--accent); cursor: pointer; }
 .scraps { white-space: pre-line; color: var(--soft); overflow-wrap: anywhere; }
+
+/* Counting repeats within a row */
+.repeat { display: flex; gap: .6rem; margin: .6rem 0 .8rem calc(1.5em + var(--depth) * 1.4em); cursor: default; }
+.repeat button { min-height: 3.5rem; padding: .4rem .6rem; font-size: 1.2rem; color: #FFF; background: #000; border: 2px solid #FFF; touch-action: manipulation; }
+.repeat .add { flex: 1; font-variant-numeric: tabular-nums; }
+.repeat .add.full { color: #000; background: #FFF; }
+.repeat button:not(.add) { min-width: 3.5rem; }
+.repeat .none { opacity: .45; }
+.done .repeat { display: none; }

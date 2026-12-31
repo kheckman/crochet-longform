@@ -79,6 +79,11 @@ if (JSON.parse(engine.progress('0')).byRow !== 'Row 2 of 2') {
   failed++;
   console.log('FAIL progress');
 }
+engine.translate('Rnd 4: [inc, 2 sc] x 6 (24)', 'US', '-1', '', '', '');
+if (JSON.parse(engine.repeats(0, '1', 0, 1)).repeats[0]?.text !== '2 of 6 done') {
+  failed++;
+  console.log('FAIL repeats');
+}
 if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
   failed++;
   console.log('FAIL link');

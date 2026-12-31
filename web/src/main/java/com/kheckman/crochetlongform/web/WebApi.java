@@ -8,6 +8,7 @@ import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.PhotoCheck;
 import com.kheckman.crochetlongform.core.PhotoText;
 import com.kheckman.crochetlongform.core.Progress;
+import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
@@ -110,6 +111,22 @@ public final class WebApi {
         Progress progress = new Progress(last.lines, done);
         return "{\"byCount\":" + quote(progress.byCount) + ",\"byRow\":" + quote(progress.byRow) + ",\"next\":" + progress.next
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
+    }
+
+    /** The repeats in a line of the latest translation, after adding {@code by} to one of their counts. */
+    @JSExport
+    public static String repeats(int line, String saved, int which, int by) {
+        List<Repeat> repeats = Repeat.in(last.lines.get(line));
+        String counts = by == 0 || repeats.isEmpty() ? saved : Repeat.change(repeats, saved, which, by);
+        int[] numbers = Repeat.counts(repeats, counts);
+        StringBuilder out = new StringBuilder("{\"saved\":" + quote(counts) + ",\"repeats\":[");
+        for (int i = 0; i < numbers.length; i++) {
+            Repeat repeat = repeats.get(i);
+            out.append(i > 0 ? "," : "").append("{\"last\":").append(repeat.last).append(",\"depth\":").append(repeat.depth)
+                    .append(",\"text\":").append(quote(repeat.text(numbers[i]))).append(",\"full\":").append(repeat.isFull(numbers[i]))
+                    .append(",\"none\":").append(numbers[i] == 0).append('}');
+        }
+        return out.append("]}").toString();
     }
 
     /** Maps arrive as key, value, key, value, with each part ended by the character U+0000. */

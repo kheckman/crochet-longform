@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, progress, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, progress, repeats, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -504,13 +504,13 @@ function marked({ text, marks }) {
   return [...parts, text.slice(at)];
 }
 
-/** A row's name, its steps one per line, and its stitch count. */
-function rowParts(line) {
+/** A row's name, its steps one per line, and its stitch count. `after` gives anything to put after a step. */
+function rowParts(line, after = () => []) {
   return [el('div', { className: 'name' }, line.label),
-    ...line.steps.map(step => el('div', {
+    ...line.steps.flatMap((step, i) => [el('div', {
       className: step.remark ? `remark${step.depth ? ' after' : ''}` : `do${step.header ? ' head' : ''}${step.number ? ' numbered' : ''}`, style: `--depth:${step.depth}`,
     }, step.number ? el('span', { className: 'number' }, `${step.number}.`) : null, ...marked(step),
-    step.soFar ? el('span', { className: 'so-far' }, ` ${step.soFar}\u00A0so\u00A0far`) : null)),
+    step.soFar ? el('span', { className: 'so-far' }, ` ${step.soFar}\u00A0so\u00A0far`) : null), ...after(i)]),
     line.count ? el('div', { className: 'count' }, line.count) : null];
 }
 
@@ -553,6 +553,7 @@ function reading() {
   const all = translation.plain;
   if (session.doneFor !== all) {
     session.done = [];
+    session.repeats = {};
     session.doneFor = all;
     save();
   }
@@ -575,30 +576,63 @@ function reading() {
   const hasRows = translation.lines.some(line => line.rows > 0);
 
   view.append(button('Leave reading mode', () => go('result')),
-    soft('Select a row when you finish it. Select it again to undo. Select the counter to change what it shows.'),
+    soft('Select a row when you finish it. Select it again to undo. Select +1 to count a repeat. Select the counter to change what it shows.'),
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
     el('div', { className: 'lines' }, ...patternLines(translation.lines, (line, i) => {
       // Stitch descriptions are not rows, so there is nothing to tick off.
       if (!line.rows) return el('section', { className: 'row-lines' }, ...rowParts(line));
-      const step = el('div', { className: 'step', role: 'checkbox', tabIndex: 0, 'aria-checked': session.done.includes(i) }, ...rowParts(line));
+      const counters = repeatCounters(i);
+      const step = el('div', { className: 'step' }, ...rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar)));
+      const name = step.querySelector('.name');
+      for (const [key, value] of [['role', 'checkbox'], ['tabindex', 0]]) name.setAttribute(key, value);
+      const mark = done => { step.classList.toggle('done', done); name.setAttribute('aria-checked', done); };
+      mark(session.done.includes(i));
       const toggle = () => {
         const done = !session.done.includes(i);
         session.done = done ? [...session.done, i] : session.done.filter(n => n !== i);
-        step.setAttribute('aria-checked', done);
+        mark(done);
         save();
         const next = update();
         // Keep the next row in view without anyone having to scroll.
         if (done && next) next.scrollIntoView({ block: 'start', behavior: 'smooth' });
       };
-      step.addEventListener('click', toggle);
-      step.addEventListener('keydown', event => {
+      step.addEventListener('click', event => { if (!event.target.closest('.repeat')) toggle(); });
+      name.addEventListener('keydown', event => {
         if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); toggle(); }
       });
       steps[i] = step;
       return step;
     })));
   update();
+}
+
+/** Counters for the repeats in a row, each with the step it belongs after. */
+function repeatCounters(line) {
+  const ask = (which, by) => JSON.parse(repeats(line, session.repeats?.[line] ?? '', which, by));
+  const counters = ask(0, 0).repeats.map(({ last, depth }, which) => {
+    const count = by => {
+      session.repeats = { ...session.repeats, [line]: ask(which, by).saved };
+      save();
+      navigator.vibrate?.(15);
+      show();
+    };
+    const add = button('', () => count(1), 'add');
+    const undo = button('\u22121', () => count(-1));
+    undo.setAttribute('aria-label', 'Take back one repeat');
+    return { last, add, undo, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, add, undo) };
+  });
+  function show() {
+    ask(0, 0).repeats.forEach(({ text, full, none }, i) => {
+      const { add, undo } = counters[i];
+      add.textContent = full ? `\u2713 ${text}` : `+1 \u00A0 ${text}`;
+      add.setAttribute('aria-label', full ? text : `Count one repeat. ${text}`);
+      add.classList.toggle('full', full);
+      undo.classList.toggle('none', none);
+    });
+  }
+  show();
+  return counters;
 }
 
 function returnToPlace() {
