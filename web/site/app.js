@@ -1,4 +1,4 @@
-import { isolate, hint, known, link, page as readPage, pdf as readPdf, translate } from './engine.js?v=__BUILD__';
+import { isolate, hint, known, link, page as readPage, pdf as readPdf, progress, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -442,31 +442,41 @@ function finished() {
   return translation;
 }
 
-function styled(line) {
+/** Text with the words kept as written highlighted. */
+function marked({ text, marks }) {
   const parts = [];
   let at = 0;
-  const label = line.type === 'ROW' ? line.text.indexOf(':') + 1 || line.text.length : 0;
-  const plain = (from, to) => {
-    if (from < label) {
-      parts.push(el('strong', {}, line.text.slice(from, Math.min(to, label))));
-      from = Math.min(to, label);
-    }
-    if (from < to) parts.push(line.text.slice(from, to));
-  };
-  for (const [from, to] of line.marks) {
-    plain(at, from);
-    parts.push(el('mark', {}, line.text.slice(from, to)));
+  for (const [from, to] of marks) {
+    parts.push(text.slice(at, from), el('mark', {}, text.slice(from, to)));
     at = to;
   }
-  plain(at, line.text.length);
-  return parts;
+  return [...parts, text.slice(at)];
+}
+
+/** A row's name, its steps one per line, and its stitch count. */
+function rowParts(line) {
+  return [el('div', { className: 'name' }, line.label),
+    ...line.steps.map(step => el('div', {
+      className: step.remark ? `remark${step.depth ? ' after' : ''}` : `do${step.header ? ' head' : ''}${step.number ? ' numbered' : ''}`, style: `--depth:${step.depth}`,
+    }, step.number ? el('span', { className: 'number' }, `${step.number}.`) : null, ...marked(step),
+    step.soFar ? el('span', { className: 'so-far' }, ` ${step.soFar}\u00A0so\u00A0far`) : null)),
+    line.count ? el('div', { className: 'count' }, line.count) : null];
+}
+
+/** Lines of the pattern as elements. `row` builds the element for a row. */
+function patternLines(lines, row) {
+  return lines.map((line, i) => {
+    if (line.type === 'ROW') return row(line, i);
+    const [step] = line.steps;
+    return el({ HEADING: 'h2', ITEM: 'li', TEXT: 'p' }[line.type], {}, ...marked(step));
+  });
 }
 
 function result() {
   const translation = finished();
   if (!translation) return;
   const uk = session.terms === 'UK';
-  const full = (uk ? `${UK_NOTE}\n\n` : '') + translation.lines.map(line => line.text).join('\n\n');
+  const full = (uk ? `${UK_NOTE}\n\n` : '') + translation.plain;
   const copy = button('Copy all', async () => {
     try {
       await navigator.clipboard.writeText(full);
@@ -482,36 +492,66 @@ function result() {
       button('Print', () => window.print()), button('Review pattern', () => go('text')),
       button('New pattern', () => go('start'))),
     ...(uk ? [soft(UK_NOTE)] : []),
-    el('div', { className: 'lines' }, ...translation.lines.map(line => el(line.type === 'HEADING' ? 'h2' : 'p', {}, ...styled(line)))),
-    ...(translation.lines.some(line => line.marks.length) ? [soft('Highlighted words were kept as written.')] : []));
+    el('div', { className: 'lines' }, ...patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...rowParts(line)))),
+    ...(translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
 }
 
 function reading() {
   const translation = finished();
   if (!translation) return;
-  const all = translation.lines.map(line => line.text).join('\n');
+  const all = translation.plain;
   if (session.doneFor !== all) {
     session.done = [];
     session.doneFor = all;
     save();
   }
+  const steps = [];
+  const counter = el('button', { type: 'button', className: 'counter', title: 'Change how progress is shown' });
+  const fill = el('div', { className: 'fill' });
+  const update = () => {
+    const now = JSON.parse(progress(session.done.join(',')));
+    counter.textContent = load('counter') === 'row' ? now.byRow : now.byCount;
+    fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
+    steps.forEach(step => step?.classList.remove('next'));
+    steps[now.next]?.classList.add('next');
+    return steps[now.next];
+  };
+  counter.addEventListener('click', () => {
+    store('counter', load('counter') === 'row' ? 'count' : 'row');
+    update();
+  });
+  const jump = button('My row', () => update()?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  const hasRows = translation.lines.some(line => line.rows > 0);
+
   view.append(button('Leave reading mode', () => go('result')),
-    soft('Select a step when you finish it. Select it again to undo.'),
-    el('div', { className: 'lines' }, ...translation.lines.map((line, i) => {
-      if (line.type === 'HEADING') return el('h2', {}, ...styled(line));
-      const step = el('button', { type: 'button', className: 'step', 'aria-pressed': session.done.includes(i) }, ...styled(line));
-      step.addEventListener('click', () => {
+    soft('Select a row when you finish it. Select it again to undo. Select the counter to change what it shows.'),
+    ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
+      el('div', { className: 'track' }, fill))] : []),
+    el('div', { className: 'lines' }, ...patternLines(translation.lines, (line, i) => {
+      // Stitch descriptions are not rows, so there is nothing to tick off.
+      if (!line.rows) return el('section', { className: 'row-lines' }, ...rowParts(line));
+      const step = el('div', { className: 'step', role: 'checkbox', tabIndex: 0, 'aria-checked': session.done.includes(i) }, ...rowParts(line));
+      const toggle = () => {
         const done = !session.done.includes(i);
         session.done = done ? [...session.done, i] : session.done.filter(n => n !== i);
-        step.setAttribute('aria-pressed', done);
+        step.setAttribute('aria-checked', done);
         save();
+        const next = update();
+        // Keep the next row in view without anyone having to scroll.
+        if (done && next) next.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      };
+      step.addEventListener('click', toggle);
+      step.addEventListener('keydown', event => {
+        if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); toggle(); }
       });
+      steps[i] = step;
       return step;
     })));
+  update();
 }
 
 function returnToPlace() {
-  if (session.done.length) view.querySelector('.step[aria-pressed=false]')?.scrollIntoView({ block: 'center' });
+  if (session.done.length) view.querySelector('.step.next')?.scrollIntoView({ block: 'start' });
 }
 
 /** Keeps the screen on while reading, where the browser allows it. */

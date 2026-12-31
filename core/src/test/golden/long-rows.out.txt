@@ -1,0 +1,35 @@
+== Terms: US ==
+! This pattern mentions a chart, graph or diagram. Charts can’t be read yet, so check it for steps the text leaves out.
+== Issues ==
+== Glossary ==
+sts = stitches [BUILT_IN]
+sc = single crochet [PATTERN_GUIDE]
+bob = bobble stitch [PATTERN_GUIDE]
+ch = chain [BUILT_IN]
+st = stitch [BUILT_IN]
+== Output ==
+Row 1
+  1. 3 single crochet, then 1 bobble stitch [4]
+  2. 5 single crochet, then 1 bobble stitch [10]
+  3. 2 single crochet [12]
+  4. Chain 1, then turn
+  = 12 stitches
+Row 2
+  Reading from the left of the graph
+  1. 1 single crochet [1]
+  2. Do this 3 times:
+    - 1 bobble stitch
+    - 3 single crochet
+    13 so far, after all 3 times
+  3. 1 bobble stitch, then 2 single crochet [16]
+  4. Chain 1, then turn
+  = 2 bobble stitches, 14 single crochet
+Row 3
+  1. 3 single crochet, then 1 bobble stitch
+  2. 5 single crochet, then 1 bobble stitch
+  3. 2 single crochet
+  4. Chain 1, then turn
+  = 13 stitches
+Row 4
+  - Single crochet in each stitch across
+  = 12 stitches

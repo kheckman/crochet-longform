@@ -38,6 +38,9 @@ public final class PatternText {
     private static final Pattern STITCHES = Pattern.compile(
             "\\b\\d*(sc|hdc|dc|htr|tr|ch|sl st|inc|dec|sts?|rep|mr|sc\\d+tog|(?:single|double|treble) crochet|stitch(?:es)?|chain)\\b", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern UNFINISHED = Pattern.compile(
+            "(?i).*([,;*\\[(]|[^-]-|\\b(in|into|and|then|next|from|to|of|the|x|rep|each|with))");
+
     /** The part of the text that looks like the pattern, and how many lines were left out. */
     public static final class Isolated {
         public final String text;
@@ -68,6 +71,11 @@ public final class PatternText {
             return Section.NOTES;
         }
         return START.matcher(text).matches() ? Section.PATTERN : null;
+    }
+
+    /** True if a line stops in the middle of an instruction, as in "(sc) x". */
+    static boolean unfinished(String line) {
+        return UNFINISHED.matcher(line).matches();
     }
 
     static boolean isRow(String line) {

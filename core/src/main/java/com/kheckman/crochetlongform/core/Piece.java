@@ -2,31 +2,193 @@ package com.kheckman.crochetlongform.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Part of a row's wording, before it is joined into sentences. */
 final class Piece {
     enum Type { PHRASE, SENTENCES, NOTE, BREAK }
 
-    /** The most steps that still read well as one sentence. */
-    private static final int LONGEST = 6;
+    /** Counted stitches in a row before it is written with counts. */
+    private static final int LONG = 5;
+    private static final Pattern REMARK = Pattern.compile("(reading|working|starting|following)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NO_STITCHES = Pattern.compile("(chain \\d+|turn|join|fasten off)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TIMES = Pattern.compile("Do this (\\d{1,4}) times?:");
+    private static final Pattern LEADING = Pattern.compile("(\\d{1,5})\\u00A0[^(]*");
+    private static final Pattern FINISHING = Pattern.compile("(do not |don't )?turn( .*)?", Pattern.CASE_INSENSITIVE);
 
     final Type type;
     final String text;
     /** Wording for use inside brackets. */
     final String inline;
+    /** For a repeat: "Do this 3 times:" and the steps it covers. Otherwise null. */
+    final String header;
+    final List<Piece> body;
+    /** "5 single crochet", for stitches worked one after another. Otherwise null. */
+    final String brief;
 
-    private Piece(Type type, String text, String inline) {
+    private Piece(Type type, String text, String inline, String header, List<Piece> body, String brief) {
         this.type = type;
         this.text = text;
         this.inline = inline;
+        this.header = header;
+        this.body = body;
+        this.brief = brief;
+    }
+
+    private Piece(Type type, String text, String inline) {
+        this(type, text, inline, null, null, null);
     }
 
     static Piece phrase(String text) {
         return new Piece(Type.PHRASE, text, text);
     }
 
-    static Piece sentences(String text, String inline) {
-        return new Piece(Type.SENTENCES, text, inline);
+    static Piece counted(String text, String brief) {
+        return new Piece(Type.PHRASE, text, text, null, null, brief);
+    }
+
+    /** A repeated part. {@code times} is "3 times", "5 more times", "around", "to the last 2 stitches" or empty. */
+    static Piece repeat(List<Piece> body, String times) {
+        String header;
+        if (times.isEmpty()) {
+            header = "Repeat this sequence:";
+        } else if (times.contains("more")) {
+            header = "Do this once, then " + times + ":";
+        } else if (times.matches("[\\d(].*|once.*|twice.*")) {
+            header = "Do this " + times + ":";
+        } else {
+            header = "Repeat " + times + ":";
+        }
+        String inside = inline(body);
+        String how = header.substring(0, header.length() - 1);
+        return new Piece(Type.SENTENCES, header + " " + capital(inside) + ".",
+                Character.toLowerCase(how.charAt(0)) + how.substring(1) + " [" + inside + "]", header, body, null);
+    }
+
+    /** True if a row is mostly a string of counted stitches, as in picture patterns. */
+    static boolean isLong(List<Piece> pieces) {
+        return briefs(pieces) >= LONG;
+    }
+
+    private static int briefs(List<Piece> pieces) {
+        int count = 0;
+        for (Piece piece : pieces) {
+            count += piece.body != null ? briefs(piece.body) : piece.brief != null ? 1 : 0;
+        }
+        return count;
+    }
+
+    /**
+     * One step for each instruction, with repeated steps one level deeper. With {@code counts}, stitches are
+     * written as "3 single crochet", two to a line, and the steps are numbered. {@code expected} is the
+     * pattern's own stitch count, or -1. Running totals are shown only if they add up to it.
+     */
+    static List<Translation.Step> steps(List<Piece> pieces, boolean counts, int expected) {
+        List<Translation.Step> out = new ArrayList<>();
+        boolean brief = counts && briefs(pieces) >= 2;
+        int total = steps(pieces, 0, brief, 0, out);
+        if (brief) {
+            int number = 0;
+            boolean known = total == expected;
+            // The total after a repeat is a remark of its own.
+            out.removeIf(step -> step.remark && step.soFar > 0 && !known);
+            for (Translation.Step step : out) {
+                step.number = step.depth == 0 && !step.remark ? ++number : 0;
+                step.soFar = known && !step.remark ? step.soFar : 0;
+            }
+        }
+        return out;
+    }
+
+    /** Adds the steps and returns the stitches worked so far, or -1 if they cannot be counted. */
+    private static int steps(List<Piece> pieces, int depth, boolean brief, int worked, List<Translation.Step> out) {
+        Translation.Step last = null;
+        String waiting = null;
+        for (int i = 0; i < pieces.size(); i++) {
+            Piece piece = pieces.get(i);
+            if (piece.type == Type.BREAK) {
+                continue;
+            }
+            boolean joins = waiting != null && (piece.type == Type.NOTE || piece.type == Type.PHRASE && FINISHING.matcher(piece.text).matches());
+            if (joins) {
+                // "Chain 1, then turn" is one movement, and a note belongs with its step.
+                out.remove(out.size() - 1);
+                waiting += (piece.type == Type.NOTE ? " " : ", then ") + piece.text;
+                last = add(out, depth, false, waiting, last);
+                continue;
+            }
+            if (piece.type == Type.SENTENCES) {
+                waiting = null;
+                last = add(out, depth, true, piece.header, null);
+                int inside = stitches(piece);
+                steps(piece.body, depth + 1, brief, -1, out);
+                worked = worked < 0 || inside < 0 ? -1 : worked + inside;
+                if (brief && depth == 0 && worked > 0) {
+                    // Placed after the repeat, so that it does not look like stitches already worked.
+                    Matcher times = TIMES.matcher(piece.header);
+                    String when = times.matches() ? ", after all " + times.group(1) + " times" : "";
+                    Translation.Step after = add(out, depth + 1, false, worked + " so far" + when, null);
+                    after.soFar = worked;
+                    after.remark = true;
+                }
+                continue;
+            }
+            int inside = stitches(piece);
+            waiting = piece.text;
+            if (brief && piece.brief != null) {
+                waiting = piece.brief;
+                boolean pair = depth == 0 && i + 1 < pieces.size() && pieces.get(i + 1).brief != null;
+                if (pair) {
+                    Piece next = pieces.get(++i);
+                    waiting += ", then " + next.brief;
+                    inside = inside < 0 || stitches(next) < 0 ? -1 : inside + stitches(next);
+                }
+            }
+            worked = worked < 0 || inside < 0 ? -1 : worked + inside;
+            boolean first = out.isEmpty() && depth == 0;
+            last = add(out, depth, false, waiting, null);
+            last.remark = first && REMARK.matcher(waiting).matches();
+            last.soFar = brief && depth == 0 && inside > 0 ? Math.max(0, worked) : 0;
+        }
+        return worked;
+    }
+
+    private static Translation.Step add(List<Translation.Step> out, int depth, boolean header, String text, Translation.Step replaced) {
+        Translation.Step step = Marks.step(depth, header, capital(text));
+        if (replaced != null) {
+            step.soFar = replaced.soFar;
+            step.remark = replaced.remark;
+        }
+        out.add(step);
+        return step;
+    }
+
+    /** Stitches this adds to the row: 0 for chains, turns and remarks, or -1 if that is not certain. */
+    private static int stitches(Piece piece) {
+        if (piece.type == Type.NOTE || piece.type == Type.BREAK) {
+            return 0;
+        }
+        if (piece.body != null) {
+            Matcher times = TIMES.matcher(piece.header);
+            if (!times.matches()) {
+                return -1;
+            }
+            int once = 0;
+            for (Piece inner : piece.body) {
+                int count = stitches(inner);
+                if (count < 0) {
+                    return -1;
+                }
+                once += count;
+            }
+            return once * Integer.parseInt(times.group(1));
+        }
+        if (piece.brief != null) {
+            Matcher count = LEADING.matcher(piece.brief);
+            return count.matches() ? Integer.parseInt(count.group(1)) : -1;
+        }
+        return NO_STITCHES.matcher(piece.text).matches() || REMARK.matcher(piece.text).matches() ? 0 : -1;
     }
 
     static Piece note(String text) {
@@ -62,8 +224,7 @@ final class Piece {
                 out.add(pieces.get(at++));
                 continue;
             }
-            String body = inline(pieces.subList(at, at + best));
-            out.add(sentences("Work the following " + times + " times: " + capital(body) + ".", "work [" + body + "] " + times + " times"));
+            out.add(repeat(new ArrayList<>(pieces.subList(at, at + best)), times + " times"));
             at += best * times;
         }
         return out;
@@ -106,33 +267,12 @@ final class Piece {
                 if (piece.type == Type.SENTENCES) {
                     space(all).append(piece.text);
                 }
-            } else if (sentence.length() == 0 && phrases(pieces, i) > LONGEST) {
-                // A long run is easier to follow as a list.
-                space(all).append("Work these steps in order:");
-                int step = 0;
-                for (; i < pieces.size() && pieces.get(i).type != Type.BREAK && pieces.get(i).type != Type.SENTENCES; i++) {
-                    if (pieces.get(i).type == Type.NOTE) {
-                        all.append(' ').append(pieces.get(i).text);
-                    } else {
-                        all.append("\n").append(++step).append(". ").append(capital(pieces.get(i).text));
-                    }
-                }
-                i--;
-                all.append('\n');
             } else {
                 append(sentence, piece, isLast(pieces, i, true));
             }
         }
         finish(all, sentence);
         return all.toString();
-    }
-
-    private static int phrases(List<Piece> pieces, int from) {
-        int count = 0;
-        for (int i = from; i < pieces.size() && pieces.get(i).type != Type.BREAK && pieces.get(i).type != Type.SENTENCES; i++) {
-            count += pieces.get(i).type == Type.PHRASE ? 1 : 0;
-        }
-        return count;
     }
 
     private static void append(StringBuilder out, Piece piece, boolean last) {
@@ -172,7 +312,7 @@ final class Piece {
     }
 
     private static StringBuilder space(StringBuilder out) {
-        return out.length() == 0 || out.charAt(out.length() - 1) == '\n' ? out : out.append(' ');
+        return out.length() == 0 ? out : out.append(' ');
     }
 
     static String capital(String text) {

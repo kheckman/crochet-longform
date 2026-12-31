@@ -7,20 +7,25 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.view.View;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 
@@ -28,6 +33,10 @@ import com.kheckman.crochetlongform.core.Translation;
 public final class OutputActivity extends Activity {
     private static final String READING = "reading";
     private static final int DIM = 0xFF8C8C8C;
+    private static final int SOFT = 0xFFD0D0D0;
+    private static final int DISPLAY_CARD = 0xFF1A1A1A;
+    private static final String DISPLAY = "display";
+    private static final String BY_ROW = "counter_by_row";
     private static final int READING_HIGHLIGHT = 0xFF6B5200;
 
     private Session session;
@@ -36,6 +45,11 @@ public final class OutputActivity extends Activity {
     private View root;
     private ScrollView scroll;
     private LinearLayout lines;
+    private TextView counter;
+    private TextView here;
+    private ProgressBar bar;
+    private Progress progress;
+    private boolean byRow;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +73,17 @@ public final class OutputActivity extends Activity {
         root = findViewById(R.id.root);
         scroll = findViewById(R.id.scroll);
         lines = findViewById(R.id.lines);
+        counter = findViewById(R.id.counter);
+        here = findViewById(R.id.here);
+        bar = findViewById(R.id.bar);
+        byRow = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(BY_ROW, false);
+        counter.setOnClickListener(view -> {
+            byRow = !byRow;
+            getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(BY_ROW, byRow).apply();
+            showProgress();
+        });
+        findViewById(R.id.my_row).setOnClickListener(view -> goToNext(true));
+        scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> showHere());
         Screen.keepClearOfSystemBars(root);
         findViewById(R.id.copy).setOnClickListener(view -> copy());
         findViewById(R.id.share).setOnClickListener(view -> share());
@@ -144,72 +169,183 @@ public final class OutputActivity extends Activity {
             Screen.addText(lines, getString(R.string.uk_note), 16, R.color.text_secondary, 12);
         }
         boolean marked = false;
-        View current = null;
         for (int i = 0; i < result.lines.size(); i++) {
             Translation.Line line = result.lines.get(i);
-            TextView view = addLine(line, i);
-            marked |= !line.marks.isEmpty();
-            if (on && current == null && line.type != Translation.LineType.HEADING && !session.done.contains(i)) {
-                current = view;
-            }
+            addLine(line, i);
+            marked |= line.hasMarks();
         }
         if (!on && marked) {
             Screen.addText(lines, getString(R.string.kept_help), 16, R.color.text_secondary, 20);
         }
-        // Return to the first unfinished step.
-        View target = session.done.isEmpty() ? null : current;
-        scroll.post(() -> scroll.scrollTo(0, target == null ? 0
-                : Math.max(0, lines.getTop() + target.getTop() - Screen.dp(this, 80))));
+        showProgress();
+        // Return to the row being worked.
+        scroll.post(() -> {
+            if (reading && progress.done > 0) {
+                goToNext(false);
+            } else {
+                scroll.scrollTo(0, 0);
+            }
+            showHere();
+        });
     }
 
-    private TextView addLine(Translation.Line line, int index) {
+    private void addLine(Translation.Line line, int index) {
         boolean heading = line.type == Translation.LineType.HEADING;
-        float size = reading ? 26 : 18;
+        float size = reading ? 24 : 18;
         TextView view = Screen.addText(lines, styled(line), heading ? size + 3 : size,
-                heading ? R.color.accent : R.color.text, heading ? 28 : reading ? 10 : 16);
+                heading ? R.color.accent : R.color.text, heading ? 28 : 14);
+        view.setLineSpacing(0, 1.15f);
+        if (!heading && line.type == Translation.LineType.ROW) {
+            int pad = Screen.dp(this, 12);
+            view.setPadding(pad, pad, pad, pad);
+            view.setBackground(card(false));
+        }
         if (reading) {
             view.setTextColor(Color.WHITE);
-            int pad = Screen.dp(this, 10);
-            view.setPadding(0, pad, 0, pad);
-            if (!heading) {
-                view.setOnClickListener(clicked -> toggle(view, index));
-                showDone(view, index);
+            if (line.rows > 0) {
+                view.setOnClickListener(clicked -> toggle(index));
             }
         } else {
             view.setTextIsSelectable(true);
         }
-        return view;
     }
 
-    private CharSequence styled(Translation.Line line) {
-        SpannableString text = new SpannableString(line.text);
-        if (line.type == Translation.LineType.HEADING) {
-            text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        } else if (line.type == Translation.LineType.ROW) {
-            int label = line.text.indexOf(':');
-            text.setSpan(new StyleSpan(Typeface.BOLD), 0, label < 0 ? text.length() : label + 1,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    private GradientDrawable card(boolean next) {
+        GradientDrawable card = new GradientDrawable();
+        card.setColor(reading ? DISPLAY_CARD : getColor(R.color.card));
+        card.setCornerRadius(Screen.dp(this, 14));
+        if (next) {
+            card.setStroke(Screen.dp(this, 3), Color.WHITE);
         }
+        return card;
+    }
+
+    /** The row's name, then one step to a line, then its stitch count. */
+    private CharSequence styled(Translation.Line line) {
+        SpannableStringBuilder text = new SpannableStringBuilder();
+        int soft = reading ? SOFT : getColor(R.color.text_secondary);
         int highlight = reading ? READING_HIGHLIGHT : getColor(R.color.highlight);
-        for (int[] mark : line.marks) {
-            text.setSpan(new BackgroundColorSpan(highlight), mark[0], mark[1], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        boolean listed = line.type == Translation.LineType.ROW || line.type == Translation.LineType.ITEM;
+        if (!line.label.isEmpty()) {
+            text.append(line.label);
+            span(text, new StyleSpan(Typeface.BOLD), 0);
+            span(text, new RelativeSizeSpan(1.15f), 0);
+        }
+        for (Translation.Step step : line.steps) {
+            if (text.length() > 0) {
+                text.append('\n');
+            }
+            int start = text.length();
+            text.append(step.text);
+            for (int[] mark : step.marks) {
+                text.setSpan(new BackgroundColorSpan(highlight), start + mark[0], start + mark[1],
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (step.header || line.type == Translation.LineType.HEADING) {
+                span(text, new StyleSpan(Typeface.BOLD), start);
+            }
+            if (step.remark) {
+                span(text, new StyleSpan(Typeface.ITALIC), start);
+                span(text, new ForegroundColorSpan(soft), start);
+                if (step.depth > 0) {
+                    span(text, new RelativeSizeSpan(0.72f), start);
+                    span(text, new StepMargin("", Screen.dp(this, reading ? 38 : 30), step.depth), start);
+                }
+            }
+            if (step.soFar > 0) {
+                int total = text.length();
+                text.append("  ").append(getString(R.string.so_far, step.soFar).replace(' ', '\u00A0'));
+                span(text, new RelativeSizeSpan(0.72f), total);
+                span(text, new ForegroundColorSpan(soft), total);
+            }
+            if (listed && !step.remark) {
+                String mark = step.number > 0 ? step.number + "." : "\u2022";
+                span(text, new StepMargin(mark, Screen.dp(this, reading ? 38 : 30), step.depth), start);
+            }
+        }
+        if (!line.count.isEmpty()) {
+            int start = text.length();
+            text.append("\n(").append(line.count).append(')');
+            span(text, new RelativeSizeSpan(0.85f), start);
+            span(text, new ForegroundColorSpan(soft), start);
         }
         return text;
     }
 
-    private void toggle(TextView view, int index) {
-        if (!session.done.remove(index)) {
+    private static void span(SpannableStringBuilder text, Object style, int start) {
+        text.setSpan(style, start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    // ---- Keeping your place ----------------------------------------------------
+
+    private void toggle(int index) {
+        boolean added = !session.done.remove(index);
+        if (added) {
             session.done.add(index);
         }
         session.save(this);
-        showDone(view, index);
+        showProgress();
+        if (added) {
+            goToNext(true);
+        }
     }
 
-    private void showDone(TextView view, int index) {
-        boolean done = session.done.contains(index);
-        view.setTextColor(done ? DIM : Color.WHITE);
-        view.setPaintFlags(done ? view.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
-                : view.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
-        view.setSelected(done);
+    private View viewOf(int index) {
+        // The note about British terms is only shown outside reading mode.
+        return lines.getChildAt(index + (!reading && session.terms == Terms.UK ? 1 : 0));
+    }
+
+    private void showProgress() {
+        progress = new Progress(result.lines, session.done);
+        counter.setText(byRow ? progress.byRow : progress.byCount);
+        bar.setMax(Math.max(1, progress.total));
+        bar.setProgress(progress.done);
+        findViewById(R.id.tracker).setVisibility(progress.total == 0 ? View.GONE : View.VISIBLE);
+        if (!reading) {
+            return;
+        }
+        for (int i = 0; i < result.lines.size(); i++) {
+            if (result.lines.get(i).rows == 0) {
+                continue;
+            }
+            TextView view = (TextView) viewOf(i);
+            boolean done = session.done.contains(i);
+            view.setTextColor(done ? DIM : Color.WHITE);
+            view.setPaintFlags(done ? view.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
+                    : view.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            view.setSelected(done);
+            view.setBackground(card(i == progress.next));
+        }
+    }
+
+    private void goToNext(boolean smooth) {
+        if (progress.next < 0) {
+            return;
+        }
+        int top = Math.max(0, lines.getTop() + viewOf(progress.next).getTop() - Screen.dp(this, 8));
+        if (smooth) {
+            scroll.smoothScrollTo(0, top);
+        } else {
+            scroll.scrollTo(0, top);
+        }
+    }
+
+    /** Keeps a long row's name in view after its first line has scrolled away. */
+    private void showHere() {
+        String name = "";
+        int top = scroll.getScrollY() - lines.getTop();
+        for (int i = 0; reading && i < result.lines.size(); i++) {
+            View view = viewOf(i);
+            if (view != null && result.lines.get(i).rows > 0
+                    && view.getTop() + Screen.dp(this, 30) < top && view.getBottom() > top) {
+                name = result.lines.get(i).label;
+                break;
+            }
+        }
+        if (!name.contentEquals(here.getText())) {
+            here.setText(name);
+            // Laid over the text, so that showing it does not move the page.
+            here.setVisibility(name.isEmpty() ? View.GONE : View.VISIBLE);
+        }
     }
 }

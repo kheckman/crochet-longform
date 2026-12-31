@@ -54,6 +54,14 @@ public final class PdfTextTest {
         Check.equal("Row 1: sc across (20)\nRow 1: sc across (20)\nRow 1: sc across (20)", pdf.text);
     }
 
+    public void testBrokenCountIsNotANewRow() {
+        PdfText pdf = PdfText.read(Arrays.asList("Row 1: (Sc) x 1, (MB) x 1, (Sc) x 127, (MB) x 1, (Sc) x\n1.  Ch1, turn (2 MB, 129 Sc)\n\nRow 2: Sc in each st across"));
+        Check.equal("Row 1: (Sc) x 1, (MB) x 1, (Sc) x 127, (MB) x 1, (Sc) x 1.  Ch1, turn (2 MB, 129 Sc)\n\nRow 2: Sc in each st across", pdf.text);
+        String pasted = "Row 1: (Sc) x 1, (Sc) x\n1. Ch1, turn (2 Sc)";
+        Check.equal("Row 1:\n- Single crochet in the next stitch\n- Single crochet in the next stitch\n- Chain 1, then turn\n(2 single crochet)",
+                Translator.translate(pasted, new Options()).plainText());
+    }
+
     public void testHyphens() {
         String filler = "This line is here to set the usual width of the page for the test.\n";
         PdfText pdf = PdfText.read(Arrays.asList(filler + "Row 1: work a half double cro\u0002\r\nchet in each stitch across the row, then ch-\n3 and turn\n"

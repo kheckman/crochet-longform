@@ -23,24 +23,99 @@ sc inc = 2 single crochet in the same stitch [BUILT_IN]
 hdc dec = half double crochet 2 stitches together [BUILT_IN]
 yo = yarn over [BUILT_IN]
 == Output ==
-Round 1: Work 6 single crochet in the magic ring.
-Round 2: Single crochet in each of the next 3 stitches, work 2 single crochet in the next stitch, then single crochet in each of the next 3 stitches.
-Round 3: Single crochet in each of the next 3 stitches, work 2 single crochet in the next stitch, then single crochet in each of the next 3 stitches. (9 stitches)
-Round 4: Single crochet in each stitch around, working in the back loop only.
-Round 5: Working in the front loop only, work 2 single crochet in each of the next 3 stitches, single crochet in each of the next 2 stitches, then work 2 single crochet in the next stitch.
-Round 6: Work 2 double crochet in the same stitch as join, double crochet in each of the next 5 double crochet stitches, then skip the next chain-1 space.
-Round 7: Work the following, repeating across: Chain 1, skip the next chain, then double crochet in the next double crochet. Chain 1, then turn.
-Round 8: Work 5 double crochet in the next stitch (shell made), then slip stitch in each of the next 2 stitches and into the chain space.
-Round 9: Work the following, repeating around: Work 2 single crochet in the next stitch, then single crochet in the next stitch. (24 stitches)
-Round 10: Single crochet the next 2 stitches together, single crochet the next 2 stitches together (twice), single crochet the next 2 stitches together (2 times), work an invisible decrease over the next 2 stitches (3 times), then single crochet the next 2 stitches together, repeating around.
-Round 11: Change to contrasting color, half double crochet evenly around edge, then join.
-Rounds 12 to 14: Repeat rounds 9-11 twice.
-Round 15: Chain 3, then turn. Double crochet in the stitch at the base of the chain-3, then work 3 double crochet in each chain-2 space around. Join to the top of the chain-3, do not turn.
-Round 16: Single crochet in the next stitch, double crochet in the next stitch, skip the next 2 stitches, then double crochet in the last stitch.
-Round 17: Single crochet in each of the next 2 stitches, work 2 single crochet in the next stitch, then single crochet in each stitch around to the last 3 stitches.
-Round 18: Single crochet in each stitch and chain-1 space across, work a picot in the next stitch, work 3 single crochet in the corner, then single crochet in the 3rd stitch from the hook.
-Round 19: With color A, single crochet in each of the next 4 stitches, then change to color B in the last stitch.
-Round 20: Slip stitch in the next stitch, chain 2, then work (1 double crochet, chain 1) 3 times, all in the next space. Then work this sequence: Single crochet in the next stitch, then chain 2. Repeat this sequence to the end of the round.
-Round 21: Work 2 single crochet in the next stitch, half double crochet the next 2 stitches together, then double crochet in the next stitch changing to B in the last yarn over.
-Round 22: Single crochet in each of the next 6 stitches, then work 2 single crochet in each of the next 2 stitches. Work the following 6 times: Single crochet in each of the next 5 stitches, then single crochet the next 2 stitches together.
-Round 23: Work [single crochet in the next stitch, then chain 1] twice, then skip the next stitch. Repeat this sequence to the last 2 stitches. Single crochet in each of the last 2 stitches. Join.
+Round 1
+  - Work 6 single crochet in the magic ring
+Round 2
+  - Single crochet in each of the next 3 stitches
+  - Work 2 single crochet in the next stitch
+  - Single crochet in each of the next 3 stitches
+Round 3
+  - Single crochet in each of the next 3 stitches
+  - Work 2 single crochet in the next stitch
+  - Single crochet in each of the next 3 stitches
+  = 9 stitches
+Round 4
+  - Single crochet in each stitch around, working in the back loop only
+Round 5
+  Working in the front loop only
+  - Work 2 single crochet in each of the next 3 stitches
+  - Single crochet in each of the next 2 stitches
+  - Work 2 single crochet in the next stitch
+Round 6
+  - Work 2 double crochet in the same stitch as join
+  - Double crochet in each of the next 5 double crochet stitches
+  - Skip the next chain-1 space
+Round 7
+  - Repeat across:
+    - Chain 1
+    - Skip the next chain
+    - Double crochet in the next double crochet
+  - Chain 1, then turn
+Round 8
+  - Work 5 double crochet in the next stitch (shell made)
+  - Slip stitch in each of the next 2 stitches and into the chain space
+Round 9
+  - Repeat around:
+    - Work 2 single crochet in the next stitch
+    - Single crochet in the next stitch
+  = 24 stitches
+Round 10
+  - Single crochet the next 2 stitches together
+  - Single crochet the next 2 stitches together (twice)
+  - Single crochet the next 2 stitches together (2 times)
+  - Work an invisible decrease over the next 2 stitches (3 times)
+  - Single crochet the next 2 stitches together, repeating around
+Round 11
+  - Change to contrasting color
+  - Half double crochet evenly around edge
+  - Join
+Rounds 12 to 14
+  - Repeat rounds 9-11 twice
+Round 15
+  - Chain 3, then turn
+  - Double crochet in the stitch at the base of the chain-3
+  - Work 3 double crochet in each chain-2 space around
+  - Join to the top of the chain-3, then do not turn
+Round 16
+  - Single crochet in the next stitch
+  - Double crochet in the next stitch
+  - Skip the next 2 stitches
+  - Double crochet in the last stitch
+Round 17
+  - Single crochet in each of the next 2 stitches
+  - Work 2 single crochet in the next stitch
+  - Single crochet in each stitch around to the last 3 stitches
+Round 18
+  - Single crochet in each stitch and chain-1 space across
+  - Work a picot in the next stitch
+  - Work 3 single crochet in the corner
+  - Single crochet in the 3rd stitch from the hook
+Round 19
+  - With color A
+  - Single crochet in each of the next 4 stitches
+  - Change to color B in the last stitch
+Round 20
+  - Slip stitch in the next stitch
+  - Chain 2
+  - Work (1 double crochet, chain 1) 3 times, all in the next space
+  - Repeat to the end of the round:
+    - Single crochet in the next stitch
+    - Chain 2
+Round 21
+  - Work 2 single crochet in the next stitch
+  - Half double crochet the next 2 stitches together
+  - Double crochet in the next stitch changing to B in the last yarn over
+Round 22
+  - Single crochet in each of the next 6 stitches
+  - Work 2 single crochet in each of the next 2 stitches
+  - Do this 6 times:
+    - Single crochet in each of the next 5 stitches
+    - Single crochet the next 2 stitches together
+Round 23
+  - Repeat to the last 2 stitches:
+    - Do this twice:
+      - Single crochet in the next stitch
+      - Chain 1
+    - Skip the next stitch
+  - Single crochet in each of the last 2 stitches
+  - Join

@@ -5,6 +5,7 @@ import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
+import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
@@ -14,8 +15,10 @@ import com.kheckman.crochetlongform.core.WebPage;
 import org.teavm.jso.JSExport;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** The translator as seen from the web page. Every function takes plain strings and returns JSON. */
 public final class WebApi {
@@ -71,6 +74,23 @@ public final class WebApi {
         return out.append('}').toString();
     }
 
+    /** The latest translation, so the row counter does not have to repeat it. */
+    private static Translation last;
+
+    /** How far along the latest translation is. {@code ticked} lists finished lines, as "3,4,7". */
+    @JSExport
+    public static String progress(String ticked) {
+        Set<Integer> done = new HashSet<>();
+        for (String number : ticked.split(",")) {
+            if (!number.isEmpty()) {
+                done.add(Integer.parseInt(number));
+            }
+        }
+        Progress progress = new Progress(last.lines, done);
+        return "{\"byCount\":" + quote(progress.byCount) + ",\"byRow\":" + quote(progress.byRow) + ",\"next\":" + progress.next
+                + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
+    }
+
     /** Maps arrive as key, value, key, value, with each part ended by the character U+0000. */
     @JSExport
     public static String translate(String source, String terms, String size, String edits, String saved, String decisions) {
@@ -81,13 +101,21 @@ public final class WebApi {
         read(saved, options.saved);
         read(decisions, options.decisions);
         Translation result = Translator.translate(source, options);
+        last = result;
 
-        StringBuilder out = new StringBuilder("{\"lines\":[");
+        StringBuilder out = new StringBuilder("{\"plain\":").append(quote(result.plainText())).append(",\"lines\":[");
         for (Translation.Line line : result.lines) {
-            comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"text\":").append(quote(line.text))
-                    .append(",\"marks\":[");
-            for (int[] mark : line.marks) {
-                comma(out).append('[').append(mark[0]).append(',').append(mark[1]).append(']');
+            comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"label\":").append(quote(line.label))
+                    .append(",\"count\":").append(quote(line.count)).append(",\"rows\":").append(line.rows)
+                    .append(",\"part\":").append(quote(line.part)).append(",\"steps\":[");
+            for (Translation.Step step : line.steps) {
+                comma(out).append("{\"depth\":").append(step.depth).append(",\"header\":").append(step.header)
+                        .append(",\"number\":").append(step.number).append(",\"soFar\":").append(step.soFar)
+                        .append(",\"remark\":").append(step.remark).append(",\"text\":").append(quote(step.text)).append(",\"marks\":[");
+                for (int[] mark : step.marks) {
+                    comma(out).append('[').append(mark[0]).append(',').append(mark[1]).append(']');
+                }
+                out.append("]}");
             }
             out.append("]}");
         }

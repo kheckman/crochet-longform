@@ -146,7 +146,6 @@ final class Guide {
     }
 
     private void add(String item) {
-        lastDescription = null;
         Matcher m = BRACKETS.matcher(item);
         String alias = null;
         if (!m.find()) {
@@ -174,6 +173,7 @@ final class Guide {
             }
             return;
         }
+        lastDescription = null;
         put(key, text);
         if (hasAlias) {
             put(alias, text);

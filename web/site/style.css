@@ -51,9 +51,22 @@ button.row {
 }
 button.row strong, button.row small { display: block; }
 button.row small { color: var(--soft); font-size: 1rem; }
-.lines p, .step { white-space: pre-line; }
 .lines p { margin: 1rem 0; overflow-wrap: anywhere; }
 .lines h2 { color: var(--accent); }
+.lines li { margin: .35rem 0 .35rem 1.25rem; }
+.row-lines { margin: 1.25rem 0; padding: 1rem 1.25rem; background: var(--card); border-radius: 12px; }
+.name { font-weight: 700; font-size: 1.15em; margin-bottom: .35rem; }
+.do { position: relative; margin: .4rem 0 .4rem calc(1.1em + var(--depth) * 1.4em); line-height: 1.4; overflow-wrap: anywhere; }
+.do::before { content: ""; position: absolute; left: -.95em; top: .55em; width: .35em; height: .35em; border-radius: 50%; background: currentColor; }
+.head { font-weight: 600; }
+.numbered { margin-left: calc(2.1em + var(--depth) * 1.4em); }
+.numbered::before { display: none; }
+.number { position: absolute; left: -2.1em; width: 1.7em; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
+.do:not(.numbered):not([style*="depth:0"]) { margin-left: calc(2em + var(--depth) * 1.4em); }
+.remark { margin: .4rem 0; font-style: italic; color: var(--soft); }
+.remark.after { margin: .1rem 0 .4rem calc(2em + var(--depth) * 1.4em); font-size: .8em; }
+.so-far { color: var(--soft); font-size: .72em; font-weight: 400; white-space: nowrap; }
+.count { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); color: var(--soft); }
 mark { background: var(--highlight); color: inherit; border-radius: 4px; padding: 0 .15em; }
 dialog {
   width: min(32rem, calc(100vw - 2rem)); max-height: 85vh; border: 0; border-radius: 16px; padding: 1.25rem;
@@ -72,10 +85,28 @@ body.reading { background: #000; color: #FFF; }
 .reading .lines h2 { color: #FFF; font-size: 1.85rem; }
 .reading mark { background: #6B5200; }
 .reading > main > button { color: #FFF; background: #000; border-color: #FFF; width: 100%; }
-.reading .step {
-  display: block; width: 100%; margin: .4rem 0; padding: .6rem 0; font-size: inherit; font-weight: 400;
-  text-align: left; color: #FFF; background: none; border: 0; overflow-wrap: anywhere;
-}
-.reading .step[aria-pressed=true] { color: #8C8C8C; text-decoration: line-through; }
+.reading .step { margin: 1rem 0; padding: .9rem 1rem; border: 1.5px solid #555; border-radius: 12px; cursor: pointer; scroll-margin-top: 5.6rem; }
+.reading .step .name { position: sticky; z-index: 1; top: 5.1rem; margin: -.4rem 0 .2rem; padding: .4rem 0; background: #000; }
+.reading .number, .reading .remark, .reading .so-far { color: #D0D0D0; }
+.reading .row-lines { background: #1A1A1A; }
+.reading .step.next { border-color: #FFF; }
+.reading .count { color: #D0D0D0; }
+.reading .step[aria-checked=true] { color: #8C8C8C; }
+.reading .step[aria-checked=true] :is(.count, .number, .remark, .so-far) { color: inherit; }
+.reading .step[aria-checked=true] .name::after { content: " \2713"; }
+.tracker { position: sticky; top: 0; z-index: 1; background: #000; padding: .6rem 0; }
+.tracker-row { display: flex; gap: .75rem; align-items: center; }
+.tracker button { padding: .6rem .8rem; color: #FFF; background: #000; border-color: #555; }
+.tracker .counter { flex: 1; padding: .6rem .8rem; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; text-align: left; border-color: #FFF; font-variant-numeric: tabular-nums; }
+.track { height: 6px; margin-top: .6rem; background: #333; border-radius: 3px; overflow: hidden; }
+.fill { height: 100%; width: 0; background: #F2A7C3; transition: width .2s; }
+@media (prefers-reduced-motion: reduce) { .fill { transition: none; } html { scroll-behavior: auto; } }
 body.reading :focus-visible { outline-color: #FFF; }
 @media print { .bar, footer, .buttons, .soft { display: none; } }
+
+/* Room for the running total on the same line as its stitches. */
+.reading .step { padding-left: .75rem; padding-right: .6rem; font-size: 1.5rem; }
+.reading .numbered { margin-left: 1.65em; }
+.reading .number { left: -1.75em; width: 1.5em; white-space: nowrap; }
+.tracker { z-index: 2; }
+.reading .remark.after { margin-left: 3.3em; font-size: .72em; }

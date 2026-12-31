@@ -98,7 +98,9 @@
     <string name="copied">Copied</string>
     <string name="reading_mode">Reading mode</string>
     <string name="leave_reading">Leave reading mode</string>
-    <string name="reading_help">Tap a step when you finish it. Tap again to undo.</string>
+    <string name="reading_help">Tap a row when you finish it. Tap again to undo. Tap the counter to change how it counts.</string>
+    <string name="my_row">My row</string>
+    <string name="so_far">%1$d so far</string>
     <string name="kept_help">Highlighted words were kept as written.</string>
     <string name="uk_note">These are UK stitch names.</string>
 

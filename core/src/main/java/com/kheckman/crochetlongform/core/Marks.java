@@ -19,7 +19,7 @@ final class Marks {
         return text.replace(String.valueOf(START), "").replace(String.valueOf(END), "");
     }
 
-    static Translation.Line line(Translation.LineType type, String marked) {
+    static Translation.Step step(int depth, boolean header, String marked) {
         StringBuilder text = new StringBuilder();
         List<int[]> spans = new ArrayList<>();
         int open = -1;
@@ -35,6 +35,13 @@ final class Marks {
                 text.append(c);
             }
         }
-        return new Translation.Line(type, text.toString(), spans);
+        return new Translation.Step(depth, header, text.toString(), spans);
+    }
+
+    /** A heading or paragraph. */
+    static Translation.Line line(Translation.LineType type, String marked) {
+        List<Translation.Step> steps = new ArrayList<>();
+        steps.add(step(0, false, marked));
+        return new Translation.Line(type, "", steps, "");
     }
 }

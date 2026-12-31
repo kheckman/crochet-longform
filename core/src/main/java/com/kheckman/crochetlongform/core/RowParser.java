@@ -4,9 +4,10 @@ import com.kheckman.crochetlongform.core.Entry.Kind;
 import com.kheckman.crochetlongform.core.Token.Type;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Turns the shorthand of one instruction line into sentences. */
 final class RowParser {
@@ -29,18 +30,56 @@ final class RowParser {
         this.issues = issues;
     }
 
+    /** The line as one paragraph, for instructions outside the rows. */
     String sentences() {
         String count = takeCount();
         String text = Piece.sentences(sequence(tokens.size()));
-        if (count == null) {
-            return text.trim();
+        return count == null ? text : (text + " (" + count + ")").trim();
+    }
+
+    /** A row that has been read but not yet laid out. */
+    static final class Draft {
+        private final String label;
+        private final List<Piece> pieces;
+        private final String count;
+
+        private Draft(String label, List<Piece> pieces, String count) {
+            this.label = label;
+            this.pieces = pieces;
+            this.count = count;
         }
-        return text.isEmpty() ? count : text.endsWith("\n") ? text + count : text + " " + count;
+
+        boolean isLong() {
+            return Piece.isLong(pieces);
+        }
+
+        /** Lays out the row. {@code counts} is set for every row of a pattern that has long ones, so they all match. */
+        Translation.Line line(boolean counts) {
+            int expected = 0;
+            Matcher number = Pattern.compile("\\d{1,6}").matcher(count);
+            while (number.find()) {
+                expected += Integer.parseInt(number.group());
+            }
+            boolean sizes = count.contains("(");
+            return new Translation.Line(Translation.LineType.ROW, label,
+                    Piece.steps(pieces, counts, sizes || expected == 0 ? -2 : expected), tie(count));
+        }
+    }
+
+    Draft row(String label) {
+        String count = takeCount();
+        List<Piece> pieces = sequence(tokens.size());
+        return new Draft(label, pieces, count == null ? "" : Marks.strip(count));
+    }
+
+    /** Keeps each number on the same line as what it counts. */
+    private static String tie(String text) {
+        return text.replaceAll("(\\d) (?=[a-z])", "$1\u00A0").replaceAll("(single|double|treble|bobble|puff|popcorn|slip) (?=[a-z])", "$1\u00A0");
     }
 
     // ---- Stitch count at the end of a row ----------------------------------------
 
-    /** Removes a final "(24)", "- 24 sts" or ". 24 sc" and returns "(24 stitches)". */
+    /** Removes a final "(24)", "- 24 sts" or ". 24 sc" and returns "24 stitches". */
     private String takeCount() {
         int end = tokens.size();
         while (end > 0 && isSeparator(end - 1)) {
@@ -126,12 +165,29 @@ final class RowParser {
             }
             out.append(sized(sizes)).append(" stitches");
         } else {
-            out.append(inlineText(from, to));
+            for (int i = from; i < to; i++) {
+                if (type(i) == Type.SEPARATOR) {
+                    continue;
+                }
+                // "38 MB 117 Sc" and "39, MB" both turn up in real patterns.
+                out.append(out.length() == 0 ? "" : type(i) == Type.NUMBER ? ", " : " ").append(counted(i, from));
+            }
             if (to - from == 1) {
                 out.append(number(from).equals("1") ? " stitch" : " stitches");
             }
         }
-        return "(" + out + ")";
+        return out.toString();
+    }
+
+    /** "6 MB" is "6 bobble stitches". */
+    private String counted(int index, int from) {
+        String text = inlineText(index, index + 1);
+        int before = index - 1;
+        while (before > from && type(before) == Type.SEPARATOR) {
+            before--;
+        }
+        boolean many = index > from && type(before) == Type.NUMBER && !number(before).equals("1");
+        return many && text.endsWith(" stitch") && !text.equals("slip stitch") ? text + "es" : text;
     }
 
     private void cut(int size) {
@@ -241,15 +297,7 @@ final class RowParser {
         }
         List<Piece> body = sequence(open + 1, bodyEnd);
         String times = times(end);
-        String again = times.isEmpty() ? "Repeat this sequence." : "Repeat this sequence " + times + ".";
-        String text = oneSentence(body);
-        if (!from && times.matches("[\\d(].*times|twice|once")) {
-            repeat(out, body, times);
-            return;
-        }
-        boolean first = !hasWords(out);
-        out.add(Piece.sentences((first ? "" : "Then work this sequence: ") + text + " " + again,
-                "[" + Piece.inline(body) + "], repeating " + (times.isEmpty() ? "this sequence" : times)));
+        out.add(Piece.repeat(body, times));
     }
 
     /** Skips the end of "from * to *", "from * to **" and "between *s". */
@@ -426,7 +474,7 @@ final class RowParser {
         useAt(word);
         // A meaning the app does not recognize as a stitch must be one, since it is counted like one.
         Entry stitch = e.kind == Kind.PLAIN ? new Entry(e.key, e.text, Kind.NOUN, e.source) : e;
-        out.add(Piece.phrase(stitch(stitch, "", null, -1, count, null, "")));
+        out.add(counted(stitch, count, stitch(stitch, "", null, -1, count, null, "")));
         return true;
     }
 
@@ -497,15 +545,8 @@ final class RowParser {
         return String.join(", ", parts);
     }
 
-    private void repeat(List<Piece> out, List<Piece> body, String times) {
-        String how = times.matches("[\\d(].*|once.*|twice.*") ? " " + times : ", repeating " + times;
-        out.add(Piece.sentences("Work the following" + how + ": " + oneSentence(body),
-                "work [" + Piece.inline(body) + "]" + how));
-    }
-
-    /** The body of a repeat stays one sentence, so it is clear where the repeat ends. */
-    private static String oneSentence(List<Piece> body) {
-        return Piece.sentences(Collections.singletonList(Piece.phrase(Piece.inline(body))));
+    private static void repeat(List<Piece> out, List<Piece> body, String times) {
+        out.add(Piece.repeat(body, times));
     }
 
     // ---- Single instructions -----------------------------------------------------
@@ -547,10 +588,24 @@ final class RowParser {
         }
         String loop = takeLoop(end, true);
         if (startsAction(at, end)) {
-            out.add(Piece.phrase(action(end, null, loop) + repeated(end)));
+            int first = at;
+            Entry stitch = entryAt(type(first) == Type.NUMBER ? first + 1 : first);
+            String text = action(end, null, loop);
+            // "5 sc" and "sc 5", with no place, loop or repeat, can be written as a plain count.
+            boolean bare = at - first <= 2 && loop == null && stitch != null && !text.contains(",")
+                    && (stitch.kind == Kind.STITCH || stitch.kind == Kind.NOUN);
+            String again = repeated(end);
+            String count = !bare || !again.isEmpty() ? null : at - first == 1 ? "1"
+                    : type(first) == Type.NUMBER ? sized(first) : type(at - 1) == Type.NUMBER ? sized(at - 1) : null;
+            out.add(count == null ? Piece.phrase(text + again) : counted(stitch, count, text));
             return;
         }
         text(out, end, loop);
+    }
+
+    private static Piece counted(Entry stitch, String count, String text) {
+        boolean many = !count.equals("1") && (stitch.kind == Kind.NOUN || stitch.text.endsWith("stitch"));
+        return Piece.counted(text, tie(count + " " + (many ? Wording.plural(stitch.text) : stitch.text)));
     }
 
     /** Reads "twice", "3 times" or "x 3" straight after an instruction. */

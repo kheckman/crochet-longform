@@ -226,11 +226,15 @@ public final class PdfText {
     }
 
     private static boolean wraps(String before, String line, int width) {
-        if (before.isEmpty() || line.isEmpty() || width < 30) {
+        if (before.isEmpty() || line.isEmpty()) {
             return false;
         }
         String next = Token.normalize(line);
-        if (PatternText.isRow(next) || PatternText.sectionOf(next) != null || BULLET.matcher(line).matches()) {
+        // "(Sc) x" above "1. Ch 1, turn" is one instruction, not the start of a numbered list.
+        if (PatternText.unfinished(before) && !next.matches("(?i)(row|round|rnd|rd)s?\\b.*") && !BULLET.matcher(line).matches()) {
+            return true;
+        }
+        if (width < 30 || PatternText.isRow(next) || PatternText.sectionOf(next) != null || BULLET.matcher(line).matches()) {
             return false;
         }
         if (before.matches(".*[a-z]-") && Character.isLowerCase(line.charAt(0))) {

@@ -5,7 +5,7 @@
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
 - Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
 - Milestone 4 (web links): released, on the phone and the website. Kyle said to go on from here on 2026-12-30.
-- Milestone 5 (PDF text): released as 0.5.9, and on the website. 0.5.10 reads two-column abbreviation lists and shortens repeated stitch runs, after Kyle's first real PDF. Waiting for his next try.
+- Milestone 5 (PDF text): released as 0.5.9, and on the website. 0.5.11 has the new row layout and the row counter, after Kyle's first real PDF (245 rows). A crocheter-persona agent approved the layout on the third review. Waiting for Kyle's own view.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
 - Next: Milestone 6 (OCR for photos and scanned PDFs), only after Milestone 5 works on the phone.
@@ -70,17 +70,25 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Unknown words: short words not in `BuiltIn.ENGLISH`, or words without a vowel, are flagged.
 - UK patterns keep UK stitch names in the output, with a note.
 - `Guide` reads "MB = x", "MB - x", two columns ("MB   x", or keys first and meanings after) and "Name (MB) - long steps". Definitions outside the guide count if the rows use the short form. Extra words after a dash ("main colour") go to the stitch notes, or into the meaning if two abbreviations would read the same.
-- "(sc) x 3" is 3 stitches, not a repeat. `Piece.compress` turns runs that repeat into "Work the following N times". More than 6 steps in one sentence become a numbered list.
-- Repeat bodies are always one sentence, so it is clear where a repeat ends.
+- "(sc) x 3" is 3 stitches, not a repeat. `Piece.compress` turns runs that repeat into "Do this N times:".
+
+### Row layout and counter
+- A row is a `Translation.Line`: label, `Step`s (one instruction each, repeats one level deeper) and stitch count. The app and site draw the steps; `plainText()` is for copying.
+- If any row has 5 or more counted stitches, all rows use the short form "1 bobble stitch, then 15 single crochet" with numbered steps.
+- Running totals ("29 so far") show only if they add up to the row's stated count. After a repeat the total comes last, never beside the heading.
+- Numbers are tied to their stitch with a no-break space. `plainText()` puts ordinary spaces back.
+- `Progress` (core, tested) makes the counter: "3 of 245 rows done", or "Row 4 of 245". Tapping the counter switches and is remembered. Ticking a row scrolls to the next one. The name of a long row stays pinned.
+- Ticks are cleared when the written-out text changes, which includes updates that change the wording.
+- Never commit Kyle's PDFs or other real patterns. Test files are self-written.
 
 ## Files
 - `build.ps1`: doctor, clean, test, debug, release, install
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `WebPage` with `Html` and `Json`, and `PdfText`
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `WebPage` with `Html` and `Json`, and `PdfText`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 

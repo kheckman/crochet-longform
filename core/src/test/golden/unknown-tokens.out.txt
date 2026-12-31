@@ -46,9 +46,24 @@ hdc = half double crochet [BUILT_IN]
 dc = double crochet [BUILT_IN]
 sts = stitches [BUILT_IN]
 == Output ==
-Round 1: Single crochet in the next stitch, {zst} in the next stitch, {5c} around, then {MC} in the center.
-Round 2: Single crochet in the next stitch, {§} half double crochet, {inc} {(}, then 12.
-Round 3: {*}, single crochet in the next stitch, then double crochet in the next stitch.
-Round 4: {3 dc in next 3 sts}, single crochet in the next stitch, then {htr}.
-Round 5: {repeat from * around}.
+Round 1
+  - Single crochet in the next stitch
+  - {zst} in the next stitch
+  - {5c} around
+  - {MC} in the center
+Round 2
+  - Single crochet in the next stitch
+  - {§} half double crochet
+  - {inc} {(}
+  - 12
+Round 3
+  - {*}
+  - Single crochet in the next stitch
+  - Double crochet in the next stitch
+Round 4
+  - {3 dc in next 3 sts}
+  - Single crochet in the next stitch
+  - {htr}
+Round 5
+  - {repeat from * around}
 See the chart for the edging.

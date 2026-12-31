@@ -5,4 +5,6 @@ dc = double crochet [BUILT_IN]
 st = stitch [BUILT_IN]
 tr = treble crochet [BUILT_IN]
 == Output ==
-Row 1: Double crochet in each stitch across, treble crochet in the last stitch, then turn.
+Row 1
+  - Double crochet in each stitch across
+  - Treble crochet in the last stitch, then turn

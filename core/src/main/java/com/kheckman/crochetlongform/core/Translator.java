@@ -27,6 +27,7 @@ public final class Translator {
     private final Map<String, Issue> issues = new LinkedHashMap<>();
     private final Guide guide = new Guide();
     private Glossary glossary;
+    private final Map<Integer, RowParser.Draft> drafts = new LinkedHashMap<>();
 
     private Translator(Options options) {
         this.options = options;
@@ -49,9 +50,12 @@ public final class Translator {
 
     private static final class SourceLine {
         final Section section;
+        /** True for an entry in a bulleted list. */
+        final boolean item;
         String text;
 
-        SourceLine(Section section, String text) {
+        SourceLine(Section section, String text, boolean item) {
+            this.item = item;
             this.section = section;
             this.text = text;
         }
@@ -73,14 +77,33 @@ public final class Translator {
         for (SourceLine line : lines) {
             translate(line, letterR);
         }
+        boolean counts = false;
+        for (RowParser.Draft draft : drafts.values()) {
+            counts |= draft.isLong();
+        }
+        for (Map.Entry<Integer, RowParser.Draft> draft : drafts.entrySet()) {
+            Translation.Line row = draft.getValue().line(counts);
+            row.rows = rowCount(row.label);
+            result.lines.set(draft.getKey(), row);
+        }
         List<Translation.Line> special = new ArrayList<>();
         for (Map.Entry<String, String> stitch : guide.descriptions.entrySet()) {
-            special.add(Marks.line(LineType.TEXT, Piece.capital(stitch.getKey()) + ": " + ended(prose(stitch.getValue()))));
+            if (stitch.getValue().length() <= 60) {
+                special.add(Marks.line(LineType.ITEM, Piece.capital(stitch.getKey()) + ": " + prose(stitch.getValue()).toLowerCase()));
+                continue;
+            }
+            List<Translation.Step> steps = new ArrayList<>();
+            // Long stitch descriptions are easier to follow one sentence at a time.
+            for (String sentence : ended(prose(stitch.getValue())).split("(?<=[.!?])\\s+(?=[A-Z*])")) {
+                steps.add(Marks.step(0, false, sentence));
+            }
+            special.add(new Translation.Line(LineType.ROW, Piece.capital(stitch.getKey()), steps, ""));
         }
         if (!special.isEmpty()) {
             special.add(0, Marks.line(LineType.HEADING, "Stitch notes from the pattern"));
             result.lines.addAll(0, special);
         }
+        nameParts();
         result.issues.addAll(issues.values());
         return result;
     }
@@ -106,12 +129,15 @@ public final class Translator {
                     guide.read(inline, true);
                 }
                 if (section != Section.GUIDE) {
-                    lines.add(new SourceLine(section, text));
+                    lines.add(new SourceLine(section, text, false));
                 }
                 gap = true;
                 continue;
             }
-            boolean row = PatternText.isRow(text);
+            // "(Sc) x" above "1. Ch 1, turn" is one instruction that was broken across two lines.
+            boolean broken = !gap && !lines.isEmpty() && text.matches("\\d.*") && PatternText.isRow(lines.get(lines.size() - 1).text)
+                    && PatternText.unfinished(lines.get(lines.size() - 1).text);
+            boolean row = !broken && PatternText.isRow(text);
             if (row) {
                 section = Section.PATTERN;
             }
@@ -132,7 +158,7 @@ public final class Translator {
             } else if (!gap && !row && last != null && last.section == section && section == Section.PATTERN && continues(last.text, text)) {
                 last.text += " " + text;
             } else {
-                lines.add(new SourceLine(section, text));
+                lines.add(new SourceLine(section, text, raw[i].trim().matches("(?s)[\\u2022\\u25CF\\u25AA\\u25E6\\u2023-]\\s.*")));
             }
             gap = false;
         }
@@ -149,7 +175,7 @@ public final class Translator {
         if (!PatternText.isRow(before)) {
             return false;
         }
-        if (before.matches(".*[,;*\\[(-]") || before.matches("(?i).*\\b(in|into|and|then|next|from|to|of|the|x|rep)")) {
+        if (PatternText.unfinished(before)) {
             return true;
         }
         int open = 0;
@@ -249,14 +275,15 @@ public final class Translator {
     private void translate(SourceLine line, String letterR) {
         if (line.section == Section.MATERIALS) {
             result.lines.add(Marks.line(PatternText.sectionOf(line.text) != null && line.text.matches(".*[A-Za-z]:?")
-                    && line.text.length() < 40 ? LineType.HEADING : LineType.TEXT, line.text));
+                    && line.text.length() < 40 ? LineType.HEADING : LineType.ITEM, line.text));
             return;
         }
         Matcher header = PatternText.ROW.matcher(line.text);
         if (PatternText.isRow(line.text) && header.find()) {
             String label = label(header, letterR);
-            String body = sentences(line.text.substring(header.end()));
-            result.lines.add(Marks.line(LineType.ROW, body.isEmpty() ? label : label + ": " + body));
+            // Laid out once every row has been read, so that they all use the same wording.
+            drafts.put(result.lines.size(), parser(line.text.substring(header.end())).row(Marks.strip(label)));
+            result.lines.add(null);
             return;
         }
         if (isHeading(line.text)) {
@@ -264,7 +291,45 @@ public final class Translator {
             return;
         }
         boolean instruction = line.section == Section.PATTERN && isInstruction(line.text);
-        result.lines.add(Marks.line(LineType.TEXT, instruction ? sentences(line.text) : prose(line.text)));
+        result.lines.add(Marks.line(line.item ? LineType.ITEM : LineType.TEXT, instruction ? sentences(line.text) : prose(line.text)));
+    }
+
+    /** Gives each row the heading above it, and starts a new part when the numbers start again. */
+    private void nameParts() {
+        String heading = "";
+        int part = 1;
+        int last = 0;
+        for (Translation.Line line : result.lines) {
+            if (line.type == LineType.HEADING) {
+                heading = line.steps.get(0).text.replaceAll(":$", "");
+            } else if (line.rows > 0) {
+                int number = firstNumber(line.label);
+                part += number > 0 && number <= last ? 1 : 0;
+                last = number > 0 ? number : last;
+                line.part = part + "\n" + heading;
+            }
+        }
+    }
+
+    private static int firstNumber(String label) {
+        Matcher number = Pattern.compile("\\d{1,6}").matcher(label);
+        return number.find() ? Integer.parseInt(number.group()) : 0;
+    }
+
+    /** 4 for "Rows 5 to 8", 3 for "Rows 2, 4 and 6", otherwise 1. */
+    private static int rowCount(String label) {
+        Matcher range = Pattern.compile("(\\d{1,6}) to (\\d{1,6})").matcher(label);
+        int count = 0;
+        String rest = label;
+        while (range.find()) {
+            count += Math.max(1, Integer.parseInt(range.group(2)) - Integer.parseInt(range.group(1)) + 1);
+            rest = rest.replace(range.group(), "");
+        }
+        Matcher single = Pattern.compile("\\d+").matcher(rest);
+        while (single.find()) {
+            count++;
+        }
+        return Math.max(1, count);
     }
 
     private static String ended(String text) {
@@ -272,11 +337,15 @@ public final class Translator {
     }
 
     private String sentences(String text) {
+        return parser(text).sentences();
+    }
+
+    private RowParser parser(String text) {
         List<Token> tokens = Token.read(text);
         tokens.removeIf(t -> (t.type == Token.Type.WORD || t.type == Token.Type.SYMBOL)
                 && Issue.IGNORE.equals(options.decisions.get(t.text.toLowerCase())));
         Sizes.merge(tokens);
-        return new RowParser(text, tokens, glossary, options, result, issues).sentences();
+        return new RowParser(text, tokens, glossary, options, result, issues);
     }
 
     /** Ordinary sentences keep their wording, with known abbreviations spelled out. */

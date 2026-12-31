@@ -1,24 +1,91 @@
 package com.kheckman.crochetlongform.core;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** The result of one pass over a pattern. Complete only when {@link #issues} is empty. */
 public final class Translation {
-    public enum LineType { HEADING, ROW, TEXT }
+    public enum LineType {
+        HEADING,
+        /** A row, round or stitch description: a label, steps and perhaps a stitch count. */
+        ROW,
+        /** An entry in a list, such as a material. */
+        ITEM,
+        TEXT
+    }
 
-    public static final class Line {
-        public final LineType type;
+    /** One thing to do. */
+    public static final class Step {
+        /** 0, or more inside repeats. */
+        public final int depth;
+        /** True for "Do this 3 times:", which introduces the deeper steps after it. */
+        public final boolean header;
         public final String text;
         /** Start and end positions of words kept as written. */
         public final List<int[]> marks;
+        /** Position in a long row, from 1. 0 where steps are not numbered. */
+        public int number;
+        /** Stitches worked in the row by the end of this step. 0 if not known. */
+        public int soFar;
+        /** True for a remark, not a step: "Reading from far left on graph" or "13 so far, after all 3 times". */
+        public boolean remark;
 
-        Line(LineType type, String text, List<int[]> marks) {
-            this.type = type;
+        Step(int depth, boolean header, String text, List<int[]> marks) {
+            this.depth = depth;
+            this.header = header;
             this.text = text;
             this.marks = marks;
+        }
+    }
+
+    public static final class Line {
+        public final LineType type;
+        /** "Row 3", or empty. */
+        public final String label;
+        public final List<Step> steps;
+        /** "24 stitches", or empty. */
+        public final String count;
+        /** How many rows this covers: 1 for "Row 3", 4 for "Rows 5 to 8", 0 for anything that is not a row. */
+        public int rows;
+        /** The part of the pattern a row belongs to, such as "HEAD". Rows with the same number can appear in several. */
+        public String part = "";
+
+        Line(LineType type, String label, List<Step> steps, String count) {
+            this.type = type;
+            this.label = label;
+            this.steps = Collections.unmodifiableList(steps);
+            this.count = count;
+        }
+
+        public boolean hasMarks() {
+            for (Step step : steps) {
+                if (!step.marks.isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** The line as plain text, for copying and sharing. */
+        public String plainText() {
+            if (type != LineType.ROW) {
+                return (type == LineType.ITEM ? "- " : "") + steps.get(0).text;
+            }
+            StringBuilder out = new StringBuilder(label).append(':');
+            for (Step step : steps) {
+                out.append('\n');
+                for (int i = 0; i < step.depth; i++) {
+                    out.append("    ");
+                }
+                out.append(step.remark ? "" : step.number > 0 ? step.number + ". " : "- ").append(step.text)
+                        .append(step.soFar > 0 ? " [" + step.soFar + " so far]" : "");
+            }
+            String text = count.isEmpty() ? out.toString() : out.append("\n(").append(count).append(')').toString();
+            // Numbers are tied to their stitch on screen. Copied text uses ordinary spaces.
+            return text.replace('\u00A0', ' ');
         }
     }
 
@@ -32,11 +99,14 @@ public final class Translation {
 
     public String plainText() {
         StringBuilder out = new StringBuilder();
+        Line before = null;
         for (Line line : lines) {
-            if (out.length() > 0) {
-                out.append("\n\n");
+            if (before != null) {
+                boolean list = line.type == LineType.ITEM && before.type == LineType.ITEM;
+                out.append(list ? "\n" : "\n\n");
             }
-            out.append(line.text);
+            out.append(line.plainText());
+            before = line;
         }
         return out.toString();
     }

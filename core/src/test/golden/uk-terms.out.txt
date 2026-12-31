@@ -19,5 +19,13 @@ dc2tog = double crochet 2 stitches together [BUILT_IN]
 tr3tog = treble crochet 3 stitches together [BUILT_IN]
 == Output ==
 Written in UK terms.
-Row 1: Double crochet in each stitch, skip the next 2 stitches, work 3 half treble crochet in the next stitch, treble crochet in the next stitch, then slip stitch in the last stitch.
-Row 2: {inc}, double crochet the next 2 stitches together, then treble crochet the next 3 stitches together.
+Row 1
+  - Double crochet in each stitch
+  - Skip the next 2 stitches
+  - Work 3 half treble crochet in the next stitch
+  - Treble crochet in the next stitch
+  - Slip stitch in the last stitch
+Row 2
+  - {inc}
+  - Double crochet the next 2 stitches together
+  - Treble crochet the next 3 stitches together

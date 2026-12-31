@@ -17,8 +17,35 @@ sk = skip [BUILT_IN]
 sl st = slip stitch [BUILT_IN]
 sts = stitches [BUILT_IN]
 == Output ==
-Round 1: Work the following 6 times: Single crochet in the next stitch, work [chain 2, then double crochet in the next stitch] 2 times, then single crochet in the next stitch. (36 stitches)
-Round 2: Work 2 double crochet in the next stitch, then work [chain 1, skip the next stitch, then double crochet in the next stitch] twice. Repeat this sequence 5 more times. Join with a slip stitch to the first double crochet.
-Round 3: Work the following 6 times: Single crochet in the next stitch, then {inc}.
-Round 4: Chain 3. Then work this sequence: Double crochet in each of the next 2 stitches, then chain 1. Repeat this sequence around. Slip stitch to the top of the chain-3 to join.
-Round 5: Single crochet in the next stitch (this point is marked **), chain 3, then skip the next 2 stitches. Repeat this sequence around. Ending last repeat at **.
+Round 1
+  - Do this 6 times:
+    - Single crochet in the next stitch
+    - Do this 2 times:
+      - Chain 2
+      - Double crochet in the next stitch
+    - Single crochet in the next stitch
+  = 36 stitches
+Round 2
+  - Do this once, then 5 more times:
+    - Work 2 double crochet in the next stitch
+    - Do this twice:
+      - Chain 1
+      - Skip the next stitch
+      - Double crochet in the next stitch
+  - Join with a slip stitch to the first double crochet
+Round 3
+  - Do this 6 times:
+    - Single crochet in the next stitch
+    - {inc}
+Round 4
+  - Chain 3
+  - Repeat around:
+    - Double crochet in each of the next 2 stitches
+    - Chain 1
+  - Slip stitch to the top of the chain-3 to join
+Round 5
+  - Repeat around:
+    - Single crochet in the next stitch (this point is marked **)
+    - Chain 3
+    - Skip the next 2 stitches
+  - Ending last repeat at **

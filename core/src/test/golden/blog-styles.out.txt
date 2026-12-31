@@ -16,24 +16,78 @@ dec = single crochet 2 stitches together [PATTERN_EDIT]
 sl st = slip stitch [BUILT_IN]
 sts = stitches [BUILT_IN]
 == Output ==
-Round 1: Work 6 single crochet into a magic ring. (6 stitches)
-Rounds 2 to 5: Single crochet in each of the next 30 stitches (30 stitches), then 4 rounds.
-Round 6: Work the following 5 times: Single crochet in each of the next 4 stitches, then work 2 single crochet in the next stitch. (30 stitches)
-Row 7: Single crochet in the 2nd chain from your hook, single crochet in each of the next 7 stitches (8 stitches), chain 1, then turn at the end of each row.
-Round 8: Work 2 single crochet in each stitch around (40 stitches), slip stitch in the next stitch, then chain 1.
-Round 9: Work 2 single crochet in each of the next 6 stitches. (12 stitches)
-Round 10: Single crochet in each of the next 10 stitches, working in the back loop only. (10 stitches)
-Round 11: Work the following 4 times: Single crochet in each of the next 3 stitches, then work 2 single crochet in the next stitch. (20 stitches)
-Round 12: Magic ring, then work 6 single crochet into the ring. (6 stitches)
-Round 13: Work 8 single crochet into the magic ring.
-Round 14: Increase 8 times. (16 stitches)
-Round 15: Single crochet in the next stitch, then increase. Repeat this sequence. (24 stitches)
-Round 16: Work the following 5 times: Single crochet in each of the next 4 stitches, then single crochet the next 2 stitches together. (25 stitches)
-Round 17: Single crochet in each of the 25 stitches. (25 stitches)
-Round 18: Work 2 single crochet in each of the 6 stitches. (12 stitches)
-Round 19: Work the following 4 times: Work 3 single crochet in the next stitch, then single crochet in the next stitch.
-Round 20: Start 8 single crochet in a magic ring. (8 stitches)
-Round 21: Work 2 single crochet in the next stitch, single crochet in each of the next 4 stitches, then work 3 single crochet in the final chain.
-Round 22: Slip stitch in each of the next 4 stitches, then break yarn and pull through.
-Round 23: Slip stitch in each of the next 8 stitches. (8 stitches)
-Round 24: Single crochet in each of the next 3 stitches {(12)}, then work 2 single crochet in each stitch around.
+Round 1
+  - Work 6 single crochet into a magic ring
+  = 6 stitches
+Rounds 2 to 5
+  - Single crochet in each of the next 30 stitches (30 stitches)
+  - 4 rounds
+Round 6
+  - Do this 5 times:
+    - Single crochet in each of the next 4 stitches
+    - Work 2 single crochet in the next stitch
+  = 30 stitches
+Row 7
+  - Single crochet in the 2nd chain from your hook
+  - Single crochet in each of the next 7 stitches (8 stitches)
+  - Chain 1, then turn at the end of each row
+Round 8
+  - Work 2 single crochet in each stitch around (40 stitches)
+  - Slip stitch in the next stitch
+  - Chain 1
+Round 9
+  - Work 2 single crochet in each of the next 6 stitches
+  = 12 stitches
+Round 10
+  - Single crochet in each of the next 10 stitches, working in the back loop only
+  = 10 stitches
+Round 11
+  - Do this 4 times:
+    - Single crochet in each of the next 3 stitches
+    - Work 2 single crochet in the next stitch
+  = 20 stitches
+Round 12
+  - Magic ring
+  - Work 6 single crochet into the ring
+  = 6 stitches
+Round 13
+  - Work 8 single crochet into the magic ring
+Round 14
+  - Increase 8 times
+  = 16 stitches
+Round 15
+  - Repeat this sequence:
+    - Single crochet in the next stitch
+    - Increase
+  = 24 stitches
+Round 16
+  - Do this 5 times:
+    - Single crochet in each of the next 4 stitches
+    - Single crochet the next 2 stitches together
+  = 25 stitches
+Round 17
+  - Single crochet in each of the 25 stitches
+  = 25 stitches
+Round 18
+  - Work 2 single crochet in each of the 6 stitches
+  = 12 stitches
+Round 19
+  - Do this 4 times:
+    - Work 3 single crochet in the next stitch
+    - Single crochet in the next stitch
+Round 20
+  - Start 8 single crochet in a magic ring
+  = 8 stitches
+Round 21
+  - Work 2 single crochet in the next stitch
+  - Single crochet in each of the next 4 stitches
+  - Work 3 single crochet in the final chain
+Round 22
+  - Slip stitch in each of the next 4 stitches
+  - Break yarn and pull through
+Round 23
+  - Slip stitch in each of the next 8 stitches
+  = 8 stitches
+Round 24
+  - Single crochet in each of the next 3 stitches {(12)}
+  - Work 2 single crochet in each stitch around

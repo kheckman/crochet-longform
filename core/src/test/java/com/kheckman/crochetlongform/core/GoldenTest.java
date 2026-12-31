@@ -101,12 +101,21 @@ public final class GoldenTest {
         }
         out.append("== Output ==\n");
         for (Translation.Line line : t.lines) {
-            StringBuilder text = new StringBuilder(line.text);
-            for (int i = line.marks.size() - 1; i >= 0; i--) {
-                text.insert(line.marks.get(i)[1], "}").insert(line.marks.get(i)[0], "{");
+            boolean row = line.type == Translation.LineType.ROW;
+            out.append(line.type == Translation.LineType.HEADING ? "## " : row ? line.label + "\n" : line.type == Translation.LineType.ITEM ? "* " : "");
+            for (Translation.Step step : line.steps) {
+                StringBuilder text = new StringBuilder(step.text);
+                for (int i = step.marks.size() - 1; i >= 0; i--) {
+                    text.insert(step.marks.get(i)[1], "}").insert(step.marks.get(i)[0], "{");
+                }
+                for (int i = 0; row && i <= step.depth; i++) {
+                    out.append("  ");
+                }
+                out.append(!row || step.remark ? "" : step.number > 0 ? step.number + ". " : "- ").append(text)
+                        .append(step.soFar > 0 ? " [" + step.soFar + "]" : "").append('\n');
             }
-            out.append(line.type == Translation.LineType.HEADING ? "## " : "").append(text).append('\n');
+            out.append(line.count.isEmpty() ? "" : "  = " + line.count + "\n");
         }
-        return out.toString();
+        return out.toString().replace('\u00A0', ' ');
     }
 }

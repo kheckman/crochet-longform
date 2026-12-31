@@ -16,11 +16,36 @@ bpdc = back post double crochet [BUILT_IN]
 beg = beginning [BUILT_IN]
 == Output ==
 Chain 25.
-Row 1: Single crochet in the 2nd chain from the hook and in each chain across, then turn. (24 single crochet)
-Row 2 (right side): Chain 1, then single crochet in the first stitch. Then work this sequence: Chain 1, skip the next stitch, then single crochet in the next stitch. Repeat this sequence to the last stitch. Single crochet in the last stitch. Turn. (24 stitches)
-Row 3: Chain 3 (counts as first double crochet), double crochet in each of the next 3 stitches, work 2 double crochet in the next stitch, double crochet in each stitch to the end, then turn.
-Row 4: Chain 1, turn, then single crochet in each stitch across.
-Rows 5 to 8: Repeat Row 4.
-Row 9: With B, slip stitch in each of the first 3 stitches, single crochet in the same stitch, then half double crochet the next 2 stitches together.
-Row 10: Work even.
-Next row: Front post double crochet around the next double crochet, then back post double crochet around the next stitch. Join with a slip stitch to the top of the beginning chain-3.
+Row 1
+  - Single crochet in the 2nd chain from the hook and in each chain across, then turn
+  = 24 single crochet
+Row 2 (right side)
+  - Chain 1
+  - Single crochet in the first stitch
+  - Repeat to the last stitch:
+    - Chain 1
+    - Skip the next stitch
+    - Single crochet in the next stitch
+  - Single crochet in the last stitch, then Turn
+  = 24 stitches
+Row 3
+  - Chain 3 (counts as first double crochet)
+  - Double crochet in each of the next 3 stitches
+  - Work 2 double crochet in the next stitch
+  - Double crochet in each stitch to the end, then turn
+Row 4
+  - Chain 1, then turn
+  - Single crochet in each stitch across
+Rows 5 to 8
+  - Repeat Row 4
+Row 9
+  - With B
+  - Slip stitch in each of the first 3 stitches
+  - Single crochet in the same stitch
+  - Half double crochet the next 2 stitches together
+Row 10
+  - Work even
+Next row
+  - Front post double crochet around the next double crochet
+  - Back post double crochet around the next stitch
+  - Join with a slip stitch to the top of the beginning chain-3

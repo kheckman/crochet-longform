@@ -8,12 +8,12 @@ public final class TranslatorTest {
     }
 
     public void testExampleFromTheBrief() {
-        Check.equal("Round 3: Single crochet in each of the next 2 stitches, then work 2 single crochet in the next stitch. "
-                + "Repeat this sequence around. (24 stitches)", row("R3: *sc in next 2 sts, inc; rep from * around (24)"));
+        Check.equal("Round 3:\n- Repeat around:\n    - Single crochet in each of the next 2 stitches\n"
+                + "    - Work 2 single crochet in the next stitch\n(24 stitches)", row("R3: *sc in next 2 sts, inc; rep from * around (24)"));
     }
 
     public void testRangeEndingInAStitch() {
-        Check.equal("Row 1: Single crochet in each stitch across to the last 3 single crochet, then turn.",
+        Check.equal("Row 1:\n- Single crochet in each stitch across to the last 3 single crochet, then turn",
                 row("Row 1: sc across to last 3 sc, turn"));
     }
 
@@ -28,7 +28,7 @@ public final class TranslatorTest {
     }
 
     public void testPartNameRightAfterTheGuide() {
-        Check.equal("HEAD\n\nRound 1: Work 6 single crochet in the magic ring.", row("Abbreviations\nsc = single crochet\nHEAD\nRnd 1: 6 sc in MR"));
+        Check.equal("HEAD\n\nRound 1:\n- Work 6 single crochet in the magic ring", row("Abbreviations\nsc = single crochet\nHEAD\nRnd 1: 6 sc in MR"));
     }
 
     public void testEmptyText() {

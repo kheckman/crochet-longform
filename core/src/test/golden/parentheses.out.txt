@@ -22,10 +22,29 @@ sc = single crochet [BUILT_IN]
 hdc = half double crochet [BUILT_IN]
 st = stitch [BUILT_IN]
 == Output ==
-Round 1: Chain 3 (counts as first double crochet), then work 11 double crochet in the ring. (12 stitches)
-Round 2: Work (2 double crochet, chain 2, 2 double crochet) in the corner space, then double crochet in each of the next 3 stitches. (28 stitches)
-Round 3: Work the following 6 times: Single crochet in the next stitch, then {inc}.
-Round 4: Work (1 single crochet, 1 half double crochet, 1 double crochet, 1 half double crochet, 1 single crochet) in the next chain-2 space. (30 stitches)
-Round 5: {(sc, ch 1)}, then single crochet in the next stitch.
-Round 6: Single crochet in each of the next 3 stitches {(12)}, then {inc} around.
-Round 7: Work the following, repeating around: Single crochet in the next stitch, then {inc}. (24 stitches)
+Round 1
+  - Chain 3 (counts as first double crochet)
+  - Work 11 double crochet in the ring
+  = 12 stitches
+Round 2
+  - Work (2 double crochet, chain 2, 2 double crochet) in the corner space
+  - Double crochet in each of the next 3 stitches
+  = 28 stitches
+Round 3
+  - Do this 6 times:
+    - Single crochet in the next stitch
+    - {inc}
+Round 4
+  - Work (1 single crochet, 1 half double crochet, 1 double crochet, 1 half double crochet, 1 single crochet) in the next chain-2 space
+  = 30 stitches
+Round 5
+  - {(sc, ch 1)}
+  - Single crochet in the next stitch
+Round 6
+  - Single crochet in each of the next 3 stitches {(12)}
+  - {inc} around
+Round 7
+  - Repeat around:
+    - Single crochet in the next stitch
+    - {inc}
+  = 24 stitches

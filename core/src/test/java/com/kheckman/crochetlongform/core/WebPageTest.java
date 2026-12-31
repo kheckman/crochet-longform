@@ -77,7 +77,7 @@ public final class WebPageTest {
     }
 
     public void testRowNameOnItsOwnLine() {
-        Check.equal("Row 1: Single crochet in each stitch across.\n\nRow 2: Double crochet in the next stitch.",
+        Check.equal("Row 1:\n- Single crochet in each stitch across\n\nRow 2:\n- Double crochet in the next stitch",
                 Translator.translate("Row 1\n\nSc in each st across.\nRow 2:\nDc in next st.", new Options()).plainText());
     }
 }

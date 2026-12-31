@@ -41,13 +41,18 @@ function describe(input) {
   for (const entry of t.glossary) out += `${entry.key} = ${entry.text} [${entry.source}]\n`;
   out += '== Output ==\n';
   for (const line of t.lines) {
-    let text = line.text;
-    for (const [start, end] of [...line.marks].reverse()) {
-      text = `${text.slice(0, start)}{${text.slice(start, end)}}${text.slice(end)}`;
+    const row = line.type === 'ROW';
+    out += { HEADING: '## ', ROW: `${line.label}\n`, ITEM: '* ', TEXT: '' }[line.type];
+    for (const step of line.steps) {
+      let text = step.text;
+      for (const [start, end] of [...step.marks].reverse()) {
+        text = `${text.slice(0, start)}{${text.slice(start, end)}}${text.slice(end)}`;
+      }
+      out += `${row ? '  '.repeat(step.depth + 1) + (step.remark ? '' : step.number ? `${step.number}. ` : '- ') : ''}${text}${step.soFar ? ` [${step.soFar}]` : ''}\n`;
     }
-    out += `${line.type === 'HEADING' ? '## ' : ''}${text}\n`;
+    if (line.count) out += `  = ${line.count}\n`;
   }
-  return out;
+  return out.replaceAll('\u00A0', ' ');
 }
 
 const names = readdirSync(dir).filter(name => name.endsWith('.in.txt')).sort();
@@ -68,6 +73,11 @@ const pdf = JSON.parse(engine.pdf('My Hat\n1\fRnd 1: 6 sc in MR (6)\nRnd 2: inc 
 if (!pdf.hasPattern || pdf.text !== 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)' || !pdf.note.startsWith('Page 1 ')) {
   failed++;
   console.log('FAIL pdf', pdf);
+}
+engine.translate('Row 1: sc across\nRow 2: sc across', 'US', '-1', '', '', '');
+if (JSON.parse(engine.progress('0')).byRow !== 'Row 2 of 2') {
+  failed++;
+  console.log('FAIL progress');
 }
 if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
   failed++;

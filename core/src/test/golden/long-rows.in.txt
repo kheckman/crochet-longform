@@ -1,0 +1,8 @@
+Abbreviations
+sc = single crochet
+BOB = bobble stitch
+
+Row 1: (sc) x 3, (BOB) x 1, (sc) x 5, (BOB) x 1, (sc) x 2, Ch 1, turn. (12 sts)
+Row 2: Reading from the left of the graph, (sc) x 1, (BOB) x 1, (sc) x 3, (BOB) x 1, (sc) x 3, (BOB) x 1, (sc) x 3, (BOB) x 1, (sc) x 2, Ch 1, turn. (2 BOB, 14 sc)
+Row 3: (sc) x 3, (BOB) x 1, (sc) x 5, (BOB) x 1, (sc) x 2, Ch 1, turn. (13 sts)
+Row 4: sc in each st across. (12 sts)

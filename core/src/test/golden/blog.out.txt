@@ -8,15 +8,25 @@ sc = single crochet [BUILT_IN]
 rep = repeat [BUILT_IN]
 == Output ==
 ## Materials
-Worsted weight yarn, 100 yds
-5 mm hook
+* Worsted weight yarn, 100 yds
+* 5 mm hook
 ## Notes
 Chain 1 at the start does not count as a stitch.
 ## BODY
-Round 1: Work 6 single crochet in the magic ring. (6 stitches)
-Round 2: Work 2 single crochet in each stitch around. (12 stitches)
-Round 3: Single crochet in the next stitch, then work 2 single crochet in the next stitch. Repeat this sequence around. (18 stitches)
+Round 1
+  - Work 6 single crochet in the magic ring
+  = 6 stitches
+Round 2
+  - Work 2 single crochet in each stitch around
+  = 12 stitches
+Round 3
+  - Repeat around:
+    - Single crochet in the next stitch
+    - Work 2 single crochet in the next stitch
+  = 18 stitches
 ## EARS (make 2)
-Round 1: Work 5 single crochet in the magic ring. (5 stitches)
+Round 1
+  - Work 5 single crochet in the magic ring
+  = 5 stitches
 Fasten off, leaving a long tail for sewing.
 Sew ears to body.
