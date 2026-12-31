@@ -55,6 +55,10 @@
             android:exported="false"
             android:label="@string/page_title" />
         <activity
+            android:name="com.kheckman.crochetlongform.PatternsActivity"
+            android:exported="false"
+            android:label="@string/patterns_title" />
+        <activity
             android:name="com.kheckman.crochetlongform.PhotoActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:exported="false"

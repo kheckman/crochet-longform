@@ -1,10 +1,12 @@
 package com.kheckman.crochetlongform;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.AtomicFile;
 import android.util.Log;
 
 import com.kheckman.crochetlongform.core.Options;
+import com.kheckman.crochetlongform.core.PatternName;
 import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.Terms;
@@ -19,7 +21,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -32,6 +36,19 @@ final class Session {
     static final int STEP_CHECK = 2;
     static final int STEP_GLOSSARY = 3;
 
+    /** The folder with one file for each pattern. Android's own backup includes it. */
+    private static final String FOLDER = "patterns";
+    private static final String CURRENT = "current";
+
+    /** The name of this pattern's file. */
+    private String id = "";
+    /** Chosen by the user or suggested from the pattern. Empty if there was nothing to go on. */
+    String name = "";
+    long updated;
+    /** "3 of 16 rounds done", or empty before the pattern is written out. */
+    String summary = "";
+    int doneRows;
+    int totalRows;
     String original = "";
     /** The part of the original worth searching. For a PDF, this leaves out covers and ads. */
     private String picked = "";
@@ -51,6 +68,8 @@ final class Session {
     /** Finished steps in reading mode, and the text they belong to. */
     final Set<Integer> done = new TreeSet<>();
     int doneFor;
+    /** The rows that the ticks belong to. See Translation.outline. */
+    int doneRowsFor;
     /** Counts of the repeats in each row, by line number. See Repeat. */
     final Map<String, String> repeats = new TreeMap<>();
     /** The step reached in each unfinished row, by line number. See Place. */
@@ -58,16 +77,18 @@ final class Session {
     /** The row the user chose to work on, or -1 for the next open one. */
     int working = -1;
 
-    static Session start(String text) {
+    static Session start(String text, String file) {
         Session session = new Session();
+        session.name = PatternName.suggest(text, file);
         session.original = text;
         session.picked = text;
         session.isolate();
         return session;
     }
 
-    static Session start(PdfText pdf) {
+    static Session start(PdfText pdf, String file) {
         Session session = new Session();
+        session.name = PatternName.suggest(pdf.text, file);
         session.original = pdf.full;
         session.picked = pdf.text;
         session.note = pdf.note();
@@ -79,6 +100,37 @@ final class Session {
         PatternText.Isolated isolated = PatternText.isolate(picked);
         source = isolated.text;
         removed = isolated.removed;
+    }
+
+    /** Forgets all progress, to make the pattern again. */
+    void restart() {
+        done.clear();
+        repeats.clear();
+        places.clear();
+        working = -1;
+        doneRows = 0;
+        summary = "";
+    }
+
+    /** Drops progress that no longer fits the written-out pattern. */
+    void fit(Translation result) {
+        int text = result.plainText().hashCode();
+        int rows = result.outline().hashCode();
+        if (doneFor != text) {
+            // The same rows in new words, after an update or an edit: only the place inside a row is lost.
+            repeats.clear();
+            places.clear();
+            if (doneRowsFor != rows) {
+                done.clear();
+                working = -1;
+            }
+        }
+        doneFor = text;
+        doneRowsFor = rows;
+    }
+
+    String title(Context context) {
+        return name.isEmpty() ? context.getString(R.string.pattern_unnamed) : name;
     }
 
     Translation translate(Context context) {
@@ -93,15 +145,93 @@ final class Session {
 
     // ---- Storage ---------------------------------------------------------------
 
-    private static AtomicFile file(Context context) {
-        return new AtomicFile(new File(context.getNoBackupFilesDir(), "session.json"));
+    private static File folder(Context context) {
+        File folder = new File(context.getFilesDir(), FOLDER);
+        // The only pattern of versions before 0.7.
+        File old = new File(context.getNoBackupFilesDir(), "session.json");
+        if (!folder.isDirectory() && folder.mkdirs() && old.exists()) {
+            Session session = read(old);
+            if (session != null) {
+                session.name = PatternName.suggest(session.picked, "");
+                session.save(context);
+                session.makeCurrent(context);
+                if (new File(folder, session.id + ".json").exists()) {
+                    old.delete();
+                }
+            }
+        }
+        return folder;
     }
 
-    /** The saved session, or null. */
+    private static AtomicFile file(Context context, String id) {
+        return new AtomicFile(new File(folder(context), id + ".json"));
+    }
+
+    private static SharedPreferences store(Context context) {
+        return context.getSharedPreferences(FOLDER, Context.MODE_PRIVATE);
+    }
+
+    /** The pattern being worked on, or null. */
     static Session load(Context context) {
+        File folder = folder(context);
+        String id = store(context).getString(CURRENT, "");
+        return id.isEmpty() ? null : read(new File(folder, id + ".json"));
+    }
+
+    static boolean any(Context context) {
+        String[] files = folder(context).list();
+        return files != null && files.length > 0;
+    }
+
+    /** Every saved pattern, latest first. */
+    static List<Session> all(Context context) {
+        List<Session> sessions = new ArrayList<>();
+        File[] files = folder(context).listFiles((dir, name) -> name.endsWith(".json"));
+        for (File file : files == null ? new File[0] : files) {
+            Session session = read(file);
+            if (session != null) {
+                sessions.add(session);
+            }
+        }
+        sessions.sort((a, b) -> Long.compare(b.updated, a.updated));
+        return sessions;
+    }
+
+    /** Saves a new pattern and makes it the current one. If the same text was added before, that one is used again. */
+    static Session open(Context context, Session fresh) {
+        for (Session session : all(context)) {
+            if (session.original.equals(fresh.original)) {
+                session.makeCurrent(context);
+                return session;
+            }
+        }
+        fresh.save(context);
+        fresh.makeCurrent(context);
+        return fresh;
+    }
+
+    void makeCurrent(Context context) {
+        store(context).edit().putString(CURRENT, id).apply();
+    }
+
+    void delete(Context context) {
+        file(context, id).delete();
+        if (store(context).getString(CURRENT, "").equals(id)) {
+            store(context).edit().remove(CURRENT).apply();
+        }
+    }
+
+    private static Session read(File file) {
         try {
-            JSONObject json = new JSONObject(new String(file(context).readFully(), StandardCharsets.UTF_8));
+            JSONObject json = new JSONObject(new String(new AtomicFile(file).readFully(), StandardCharsets.UTF_8));
             Session s = new Session();
+            s.id = json.optString("id");
+            s.name = json.optString("name");
+            s.updated = json.optLong("updated");
+            s.summary = json.optString("summary");
+            s.doneRows = json.optInt("doneRows");
+            s.totalRows = json.optInt("totalRows");
+            s.doneRowsFor = json.optInt("doneRowsFor");
             s.original = json.getString("original");
             s.picked = json.optString("picked", s.original);
             s.note = json.optString("note");
@@ -139,10 +269,15 @@ final class Session {
     }
 
     void save(Context context) {
-        AtomicFile file = file(context);
+        updated = System.currentTimeMillis();
+        if (id.isEmpty()) {
+            id = Long.toString(updated, 36);
+        }
+        AtomicFile file = file(context, id);
         FileOutputStream out = null;
         try {
-            JSONObject json = new JSONObject()
+            JSONObject json = new JSONObject().put("id", id).put("name", name).put("updated", updated)
+                    .put("summary", summary).put("doneRows", doneRows).put("totalRows", totalRows).put("doneRowsFor", doneRowsFor)
                     .put("original", original).put("picked", picked).put("note", note).put("source", source).put("removed", removed)
                     .put("size", size).put("step", step).put("generated", generated)
                     .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))

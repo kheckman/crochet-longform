@@ -3,6 +3,7 @@ package com.kheckman.crochetlongform.web;
 import com.kheckman.crochetlongform.core.Entry;
 import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Options;
+import com.kheckman.crochetlongform.core.PatternName;
 import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.PhotoCheck;
@@ -33,6 +34,12 @@ public final class WebApi {
     public static String isolate(String text) {
         PatternText.Isolated isolated = PatternText.isolate(text);
         return "{\"text\":" + quote(isolated.text) + ",\"removed\":" + isolated.removed + "}";
+    }
+
+    /** A name for a saved pattern, from its text or its file. Empty if neither helps. */
+    @JSExport
+    public static String title(String text, String file) {
+        return PatternName.suggest(text, file);
     }
 
     /** The web address if the text is just a link, or an empty string. */

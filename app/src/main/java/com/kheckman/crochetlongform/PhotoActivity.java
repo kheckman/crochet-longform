@@ -129,8 +129,8 @@ public final class PhotoActivity extends Activity {
                 if (isFinishing()) {
                     return;
                 }
-                Session.start(text).save(PhotoActivity.this);
-                startActivity(new Intent(PhotoActivity.this, ReviewActivity.class));
+                Session session = Session.open(PhotoActivity.this, Session.start(text, ""));
+                startActivity(new Intent(PhotoActivity.this, session.generated ? OutputActivity.class : ReviewActivity.class));
                 finish();
             });
         }

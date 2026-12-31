@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -15,22 +15,61 @@ function load(name) {
   try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
 }
 function store(name, value) {
-  try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* Private browsing: this visit still works. */ }
+  try {
+    localStorage.setItem(name, JSON.stringify(value));
+    return true;
+  } catch { return false; /* Full, or private browsing: this visit still works. */ }
 }
-let session = load('session');
+let patterns = load('patterns') ?? []; // One short entry for each pattern. The rest is under 'pattern-ID'.
+let session = load(`pattern-${load('current')}`);
+let warned = false;
 let saved = load('saved') ?? { US: {}, UK: {} };
 let awake = null;
 
-const save = () => store('session', session);
+/** Keeps the current pattern, and its entry in the list. */
+function save() {
+  const { id, name, generated, summary = '', done = 0, total = 0 } = { ...session, ...session.count };
+  const kept = store(`pattern-${id}`, session);
+  patterns = [{ id, name, generated, summary, done, total, updated: Date.now() }, ...patterns.filter(entry => entry.id !== id)];
+  store('patterns', patterns);
+  store('current', id);
+  if (!kept && !warned) {
+    warned = true;
+    popup('This pattern can\'t be saved', el('p', {}, 'This browser has no room left, or is in private mode. You can keep going, but your place is lost when you close the page. Deleting old patterns makes room.'),
+      button('OK', () => dialog.close()));
+  }
+}
 
-/** Starts a pattern. For a PDF, `full` is every page and `note` says what was left out. */
-function begin(text, full = text, note = '') {
+function adopt() {
+  const old = load('session'); // The only pattern before the list existed.
+  if (!old || patterns.length) return;
+  session = { ...old, id: newId(), name: title(old.picked ?? old.original, '') };
+  save();
+  if (load(`pattern-${session.id}`)) localStorage.removeItem('session');
+}
+const newId = () => Date.now().toString(36);
+const named = entry => entry.name || 'Unnamed pattern';
+const pageFor = entry => entry.generated ? 'result' : 'text';
+
+/**
+ * Starts a pattern, or goes back to it if the same text was added before. For a PDF, `full` is every page and
+ * `note` says what was left out. Returns the page to show.
+ */
+function begin(text, { full = text, note = '', file = '' } = {}) {
+  const before = patterns.map(entry => load(`pattern-${entry.id}`)).find(old => old?.original === full);
+  if (before) {
+    session = before;
+    save();
+    return pageFor(session);
+  }
   const found = JSON.parse(isolate(text));
   session = {
+    id: newId(), name: title(text, file),
     original: full, picked: text, note, source: found.text, removed: found.removed, terms: null, size: -1,
     edits: {}, decisions: {}, done: [], doneFor: '', generated: false,
   };
   save();
+  return 'text';
 }
 
 function run() {
@@ -76,9 +115,9 @@ function go(name) {
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
-  const pages = { start, photos, text, terms, check, words, result, reading, extension };
+  const pages = { start, photos, saved: patternList, text, terms, check, words, result, reading, extension };
   // Without a pattern, every other page would be empty.
-  const page = name === 'extension' || name === 'photos' || session && pages[name] ? name : 'start';
+  const page = name === 'extension' || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
   keepAwake(page === 'reading');
   view.replaceChildren();
@@ -117,8 +156,7 @@ function start() {
       openLink(address, submit);
       return;
     }
-    begin(text);
-    go('text');
+    go(begin(text));
   };
   const submit = button('Use this', use, 'main');
   const images = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
@@ -132,13 +170,78 @@ function start() {
     if (file.files.length) openPdf(file.files[0], submit);
     file.value = '';
   });
-  view.append(
+  view.append(...[
     el('h1', {}, 'Crochet shorthand, written out'),
     el('p', {}, 'Paste a pattern, paste a link to one, or choose a PDF or photos to get each row in full sentences. You check anything unclear before it is written out.'),
     el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
     file, images, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
       button('Choose photos', () => images.click()),
-      session ? button('Continue last pattern', () => go(session.generated ? 'result' : 'text')) : null));
+      patterns.length ? button(`My patterns (${patterns.length})`, () => go('saved')) : null),
+    session ? el('div', { className: 'buttons' }, button(`Continue: ${named(session)}`, () => go(pageFor(session)))) : null].filter(Boolean));
+}
+
+// ---- My patterns ----------------------------------------------------------------
+
+function patternList() {
+  const open = entry => {
+    session = load(`pattern-${entry.id}`) ?? session;
+    store('current', session.id);
+    go(pageFor(session));
+  };
+  /** Changes a pattern without making it the current one. */
+  const change = (entry, alter) => {
+    const found = session?.id === entry.id ? session : load(`pattern-${entry.id}`);
+    if (!found) return;
+    alter(found);
+    store(`pattern-${entry.id}`, found);
+    store('patterns', patterns);
+    render();
+  };
+  const ask = (entry, question, label, then) => popup(named(entry), el('p', {}, question),
+    el('div', { className: 'buttons' }, button('Cancel', () => dialog.close()), button(label, () => { dialog.close(); then(); }, 'main')));
+  const rename = entry => {
+    const box = el('input', { type: 'text', id: 'pattern-name', value: named(entry), autocomplete: 'off' });
+    const form = el('form', { method: 'dialog' }, el('label', { htmlFor: 'pattern-name' }, 'Name'), box,
+      el('div', { className: 'buttons' }, button('Cancel', () => dialog.close()), el('button', { type: 'submit', className: 'main' }, 'Save')));
+    form.addEventListener('submit', () => {
+      const name = box.value.replace(/\s+/g, ' ').trim();
+      if (name) change(entry, found => { found.name = entry.name = name; });
+    });
+    popup('Rename', form);
+    box.select();
+  };
+  const restart = entry => change(entry, found => {
+    Object.assign(found, { done: [], repeats: {}, places: {}, working: -1, count: undefined });
+    Object.assign(entry, { summary: '', done: 0 });
+  });
+  const remove = entry => {
+    localStorage.removeItem(`pattern-${entry.id}`);
+    patterns = patterns.filter(other => other !== entry);
+    store('patterns', patterns);
+    if (session?.id === entry.id) {
+      session = null;
+      store('current', '');
+    }
+    render();
+  };
+  const more = entry => popup(named(entry), el('div', { className: 'choices' },
+    button('Rename', () => rename(entry)),
+    button('Start over', () => ask(entry, 'Clear all finished rows and counts, and start this pattern from the beginning?', 'Start over', () => restart(entry))),
+    button('Delete', () => ask(entry, "Delete this pattern and your progress? This can't be undone.", 'Delete', () => remove(entry)))),
+  button('Cancel', () => dialog.close()));
+
+  view.append(el('h1', {}, 'My patterns'),
+    patterns.length ? soft('Saved in this browser only.') : el('p', {}, 'No patterns yet. Add one and it is saved here.'),
+    ...patterns.map(entry => {
+      const state = entry.summary || (entry.generated ? 'Written out' : 'Not written out yet');
+      const last = button('Open', () => open(entry), 'main'), menu = button('More', () => more(entry));
+      last.setAttribute('aria-label', `Open ${named(entry)}`);
+      menu.setAttribute('aria-label', `More for ${named(entry)}`);
+      return el('section', { className: 'saved' }, el('h2', {}, named(entry)),
+        soft(`${state} · ${new Date(entry.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`),
+        entry.total ? el('progress', { max: entry.total, value: entry.done, 'aria-label': 'Progress' }) : null,
+        el('div', { className: 'buttons' }, last, menu));
+    }), el('div', { className: 'buttons' }, button('Add a pattern', () => go('start'))));
 }
 
 // ---- Links ----------------------------------------------------------------------
@@ -156,8 +259,7 @@ const LINK_PROBLEMS = {
 function usePage(html) {
   const found = JSON.parse(readPage(html));
   if (!found.hasPattern) return false;
-  begin(found.text);
-  go('text');
+  go(begin(found.text));
   return true;
 }
 
@@ -204,7 +306,7 @@ async function photos() {
   await readPhotos({
     root, photos: list, scanned,
     api: { read: words => JSON.parse(photo(words)), check: text => JSON.parse(doubts(text)) },
-    done: text => { begin(text); go('text'); },
+    done: text => go(begin(text)),
     cancel: () => go('start'),
   });
 }
@@ -267,8 +369,7 @@ async function openPdf(file, submit) {
     if (!submit.isConnected) return;
     const found = JSON.parse(readPdf(pages.map(page => `${page.replaceAll('\f', ' ')}\f`).join('')));
     if (found.hasPattern) {
-      begin(found.text, found.full, found.note);
-      go('text');
+      go(begin(found.text, { full: found.full, note: found.note, file: file.name }));
       return;
     }
     // Scanned pages hold no text, or only a stray line or two.
@@ -292,8 +393,7 @@ window.addEventListener('message', event => {
   if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'crochet-longform-page') return;
   const { text, html } = event.data;
   if (typeof text === 'string' && text.trim()) {
-    begin(text);
-    go('text');
+    go(begin(text));
   } else if (typeof html === 'string' && !usePage(html)) {
     go('start');
     // Moving to the start page can redraw it, which would remove the message.
@@ -537,7 +637,7 @@ function result() {
     }
     setTimeout(() => { copy.textContent = 'Copy all'; }, 2000);
   });
-  view.append(el('h1', {}, 'Written out'),
+  view.append(el('h1', {}, named(session)),
     el('div', { className: 'buttons' }, button('Reading mode', () => go('reading'), 'main'), copy,
       navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
       button('Print', () => window.print()), button('Review pattern', () => go('text')),
@@ -547,16 +647,22 @@ function result() {
     ...(translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
 }
 
+/** Drops progress that no longer fits. If only the wording changed, finished rows are kept. */
+function fit(translation) {
+  const all = translation.plain, rows = translation.lines.map(line => line.rows ? line.label : '').join('\n');
+  if (session.doneFor !== all) {
+    Object.assign(session, { repeats: {}, places: {} });
+    if (session.rowsFor !== rows) Object.assign(session, { done: [], working: -1 });
+  }
+  if (session.doneFor === all && session.rowsFor === rows) return;
+  Object.assign(session, { doneFor: all, rowsFor: rows });
+  save();
+}
+
 function reading() {
   const translation = finished();
   if (!translation) return;
-  const all = translation.plain;
-  if (session.doneFor !== all) {
-    session.done = [];
-    Object.assign(session, { repeats: {}, places: {}, working: -1 });
-    session.doneFor = all;
-    save();
-  }
+  fit(translation);
   session.repeats ??= {};
   session.places ??= {};
   session.working ??= -1;
@@ -653,6 +759,7 @@ function reading() {
   const update = (...only) => {
     const last = now?.next;
     now = JSON.parse(progress(session.done.join(','), session.working));
+    session.count = { summary: now.total ? now.byCount : '', done: now.done, total: now.total };
     label();
     fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
     cards.forEach((card, i) => { if (!only.length || [...only, last, now.next].includes(i)) draw(i); });
@@ -661,9 +768,9 @@ function reading() {
     undo.disabled = !history.length;
   };
   const changed = line => {
-    save();
     navigator.vibrate?.(15);
     update(line);
+    save();
     follow();
   };
   /** Scrolls only if the current step is out of view. */
@@ -690,6 +797,7 @@ function reading() {
       return cards[i];
     })), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
   update();
+  save();
 }
 
 function returnToPlace() {
@@ -722,4 +830,5 @@ fetch('https://api.github.com/repos/kheckman/crochet-longform/releases/latest')
   .catch(() => { /* The links already lead to the release page. */ });
 
 window.addEventListener('hashchange', render);
+adopt();
 render();

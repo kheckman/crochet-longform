@@ -82,9 +82,14 @@
 
         <Button
             android:id="@+id/resume"
-            style="@style/Button.Secondary"
+            style="@style/Button.Primary"
             android:layout_marginTop="20dp"
-            android:text="@string/resume"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/patterns"
+            style="@style/Button.Secondary"
+            android:text="@string/patterns_title"
             android:visibility="gone" />
 
         <TextView

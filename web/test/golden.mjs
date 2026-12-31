@@ -88,6 +88,10 @@ if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || 
   failed++;
   console.log('FAIL link');
 }
+if (engine.title('Row 1: sc', 'My_Hat.pdf') !== 'My Hat') {
+  failed++;
+  console.log('FAIL title');
+}
 const doubts = JSON.parse(engine.doubts('R1. MR 6 (6)\nR2. INC IN EACH AROUND (12)\nR3. *SC, INC* REP \u00A7 TIMES (18)'));
 if (doubts.length !== 1 || doubts[0].suggestion !== '6' || JSON.parse(engine.photo('1\t0\t0\t9\t9\t90\tFinishing')).text !== 'Finishing') {
   failed++;

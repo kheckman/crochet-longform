@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     private View progress;
     private View clear;
     private Button review;
-    private View resume;
+    private Button resume;
     private TextView heading;
     private TextView detail;
     private TextView note;
@@ -95,6 +95,7 @@ public final class MainActivity extends Activity {
         findViewById(R.id.pick_pdf).setOnClickListener(view -> pick("application/pdf", false));
         findViewById(R.id.pick_images).setOnClickListener(view -> pick("image/*", true));
         resume.setOnClickListener(view -> openSession());
+        findViewById(R.id.patterns).setOnClickListener(view -> startActivity(new Intent(this, PatternsActivity.class)));
         version = findViewById(R.id.version);
         version.setText(getString(R.string.version_check, readVersion()));
         version.setOnClickListener(view -> checkForUpdate());
@@ -112,7 +113,12 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        resume.setVisibility(Session.load(this) == null ? View.GONE : View.VISIBLE);
+        Session session = Session.load(this);
+        resume.setVisibility(session == null ? View.GONE : View.VISIBLE);
+        if (session != null) {
+            resume.setText(getString(R.string.resume, session.title(this)));
+        }
+        findViewById(R.id.patterns).setVisibility(!Session.any(this) ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -222,7 +228,7 @@ public final class MainActivity extends Activity {
                     } else if (item.type == Received.Type.LINK) {
                         readPage(item.text);
                     } else if (item.type == Received.Type.PDF) {
-                        readPdf(item.files.get(0));
+                        readPdf(item.files.get(0), item.name);
                     }
                 });
             } catch (Inbox.UnusableException e) {
@@ -249,20 +255,15 @@ public final class MainActivity extends Activity {
 
     /** Opens the review. The same text picks up where it was left. */
     private void review(String text) {
-        review(Session.start(text));
+        review(Session.start(text, ""));
     }
 
     private void review(Session fresh) {
-        Session session = Session.load(this);
-        if (session == null || !session.original.equals(fresh.original)) {
-            fresh.save(this);
-            startActivity(new Intent(this, ReviewActivity.class));
-        } else {
-            openSession();
-        }
+        Session.open(this, fresh);
+        openSession();
     }
 
-    private void readPdf(File file) {
+    private void readPdf(File file, String name) {
         if (!PdfReader.isSupported()) {
             // Without a text reader, the pages can still be read as pictures.
             startActivity(PhotoActivity.open(this, Collections.singletonList(file), true));
@@ -278,7 +279,7 @@ public final class MainActivity extends Activity {
                 post(id, () -> {
                     if (pdf.hasPattern) {
                         pageDone("");
-                        review(Session.start(pdf));
+                        review(Session.start(pdf, name));
                     } else if (pdf.full.trim().length() < 200) {
                         // Scanned pages hold no text, or only a stray line or two.
                         pageDone("");
@@ -492,7 +493,7 @@ public final class MainActivity extends Activity {
                 if (pictures.pages > 0) {
                     review.setVisibility(View.VISIBLE);
                     review.setText(R.string.pdf_open);
-                    review.setOnClickListener(view -> readPdf(item.files.get(0)));
+                    review.setOnClickListener(view -> readPdf(item.files.get(0), item.name));
                 }
                 break;
             default:

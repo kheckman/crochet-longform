@@ -9,7 +9,15 @@
 - Milestone 6 (photos and scanned PDFs): released as 0.6.12, and on the website. Tested in a browser with Kyle's two photos (a book page and a decorative graphic with two patterns side by side): every row is right after the suggested changes. Kyle read the book page on his phone on 2026-12-30. 0.6.13 adds repeat counters, and 0.6.14 follows each step.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
-- Next: Milestone 7 (history, glossary export and import), once Kyle says to go on. A camera button could come first.
+- Milestone 7, part 1 ("My patterns"): released as 0.7.15, and on the website. Waiting for Kyle's try on the phone.
+- Next: camera button, then a backup file and an offer to keep it in Google Drive (Android's file picker, no Google sign-in), then the store version. Website sync is on hold.
+
+## Google Play plan (decided by Kyle 2026-12-30)
+- Everything is free: no ads, no accounts, no tracking, no limits. Privacy comes first. Paying is optional, through a "Support this app" page that unlocks nothing and asks once, after a finished pattern. Check Google's rules on tips before building it.
+- Costs must stay near zero. The website's link helper is on Vercel's free plan, which is for non-commercial use, so drop it or move it before taking money.
+- Store version: no `Updater` or `REQUEST_INSTALL_PACKAGES` (Play forbids self-updating), target API 36, app bundle, privacy policy link in the listing and the app, licence notices for Tesseract and pdf.js. Keep a separate test build for Kyle.
+- A new personal developer account needs a closed test with 12 people for 14 days. An app that was free cannot become a paid download later.
+- Never include or publicly share anyone's patterns.
 
 ## How updates reach the phone
 1. Claude (or you) pushes to `main` with a higher `versionCode` in `version.properties`.
@@ -88,6 +96,12 @@ Other branches are built and tested only; that job cannot read the signing key.
 - "[sc, inc] * 6" means 6 times, and so does "*sc, inc* 6". "Magic ring 6" becomes "Make a magic ring and work 6 stitches into it". Rows in capitals are read as lower case.
 - "(sc) x 3" is 3 stitches, not a repeat. `Piece.compress` turns runs that repeat into "Do this N times:".
 
+### Saved patterns
+- App: `Session` is one pattern, in `files/patterns/ID.json`, which Android's own backup includes. The current ID is in the `patterns` preferences. `Session.open` goes back to a saved pattern if the same text is added again. `PatternsActivity` lists, renames, restarts and deletes.
+- Website: `patterns` (short list), `pattern-ID` (each pattern) and `current` in `localStorage`.
+- Both move the single pattern of earlier versions over on first use.
+- `PatternName` (core, tested) suggests a name from the first title-like line, then the file name.
+
 ### Row layout and counter
 - A row is a `Translation.Line`: label, `Step`s (one instruction each, repeats one level deeper) and stitch count. The app and site draw the steps; `plainText()` is for copying.
 - If any row has 5 or more counted stitches, all rows use the short form "1 bobble stitch, then 15 single crochet" with numbered steps.
@@ -96,7 +110,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `Progress` (core, tested) makes the counter: "3 of 245 rows done", or "Row 4 of 245". Tapping the counter switches and is remembered. Ticking a row scrolls to the next one. The name of a long row stays pinned.
 - `Repeat` (core, tested) finds the repeats in a row and counts them: "2 of 6 done", or "2 done" if the pattern gives no number. The +1 button sits after the repeat. A new round of an outer repeat restarts its inner ones. A line such as "Rounds 7 to 8" counts as a repeat of its rounds.
 - `Place` (core, tested) is the step being worked. "Next step" moves on, counts a repeat at its end and goes back until it is done. Finishing the last step ticks off the row. Tapping a step moves there, tapping another row works on it, and "Back" takes back any tap. Only the row being worked is split into steps on screen.
-- Ticks, places and repeat counts are cleared when the written-out text changes, which includes updates that change the wording.
+- When only the wording changes, finished rows are kept and the place inside a row is lost. If the rows themselves change (`Translation.outline`), all progress is cleared.
 - Never commit Kyle's PDFs or other real patterns. Test files are self-written.
 
 ## Files
@@ -104,9 +118,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `setup-cloud.ps1`: one-time permanent key and secrets setup, run by Kyle on the PC
 - `.github/workflows/release.yml`: cloud build and release
 - `version.properties`: version numbers
-- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`, `PhotoActivity`
+- `app/src/main`: manifest, resources, `MainActivity` (screen), `IncomingShare` (reads intents), `Inbox` (stores the item), `Received`, `Previews`, `ReviewActivity` (4 steps), `OutputActivity` (result and reading mode), `Session` (work in progress), `PatternsActivity`, `SavedGlossary`, `StepMargin` (step numbers and indents), `Screen`, `PageFetcher`, `PageActivity`, `PdfReader`, `PhotoActivity`
 - `app/src/debug/res`: debug app name
-- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `Repeat`, `Place`, `WebPage` with `Html` and `Json`, `PdfText`, `PhotoText`, `PhotoCheck` and `RowMath`
+- `core`: `SharedText`, `FileKind`, `VersionLabel`, `Terms`, `BuiltIn` (glossary and English words), the translator, `Progress`, `Repeat`, `Place`, `PatternName`, `WebPage` with `Html` and `Json`, `PdfText`, `PhotoText`, `PhotoCheck` and `RowMath`
 - `core/src/test/golden`: `NAME.in.txt` with `#` option lines, and `NAME.out.txt`. Rewrite with `-Dgolden.update=true`, then review the diff.
 - `core/src/main`, `core/src/test`: pure-JVM code, tests, and the small test runner
 

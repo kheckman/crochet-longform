@@ -79,16 +79,10 @@ public final class OutputActivity extends Activity {
             finish();
             return;
         }
-        int text = result.plainText().hashCode();
-        if (session.doneFor != text) {
-            session.done.clear();
-            session.repeats.clear();
-            session.places.clear();
-            session.working = -1;
-            session.doneFor = text;
-        }
+        session.fit(result);
 
         setContentView(R.layout.activity_output);
+        ((TextView) findViewById(R.id.title)).setText(session.title(this));
         root = findViewById(R.id.root);
         scroll = findViewById(R.id.scroll);
         lines = findViewById(R.id.lines);
@@ -122,6 +116,14 @@ public final class OutputActivity extends Activity {
         findViewById(R.id.read).setOnClickListener(view -> setReading(true));
         findViewById(R.id.leave).setOnClickListener(view -> setReading(false));
         setReading(savedInstanceState != null && savedInstanceState.getBoolean(READING));
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (progress != null && session.generated) {
+            session.save(this);
+        }
     }
 
     @Override
@@ -578,6 +580,9 @@ public final class OutputActivity extends Activity {
     /** Updates the counter and redraws the rows that changed, or every row if none is given. */
     private void showProgress(int changed, int last) {
         progress = new Progress(result.lines, session.done, session.working);
+        session.summary = progress.total == 0 ? "" : progress.byCount;
+        session.doneRows = progress.done;
+        session.totalRows = progress.total;
         counter.setText(byRow ? progress.byRow : progress.byCount);
         bar.setMax(Math.max(1, progress.total));
         bar.setProgress(progress.done);

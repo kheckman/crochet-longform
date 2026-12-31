@@ -97,6 +97,15 @@ public final class Translation {
     /** Names of the sizes in a multi-size pattern. Empty for one size. */
     public final List<String> sizes = new ArrayList<>();
 
+    /** The rows in order. While this stays the same, ticked rows still fit, even if their wording changes. */
+    public String outline() {
+        StringBuilder out = new StringBuilder();
+        for (Line line : lines) {
+            out.append(line.rows > 0 ? line.label : "").append('\n');
+        }
+        return out.toString();
+    }
+
     public String plainText() {
         StringBuilder out = new StringBuilder();
         Line before = null;

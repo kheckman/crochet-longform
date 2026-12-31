@@ -139,8 +139,8 @@ public final class PageActivity extends Activity {
         }
         if (page.hasPattern) {
             finished = true;
-            Session.start(page.text).save(this);
-            startActivity(new Intent(this, ReviewActivity.class));
+            Session session = Session.open(this, Session.start(page.text, ""));
+            startActivity(new Intent(this, session.generated ? OutputActivity.class : ReviewActivity.class));
             finish();
             return;
         }

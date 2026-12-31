@@ -36,7 +36,23 @@
     <string name="no_picker">This phone has no file picker. Share the file to this app instead.</string>
 
     <string name="review">Review pattern</string>
-    <string name="resume">Continue last pattern</string>
+    <string name="resume">Continue: %1$s</string>
+    <string name="patterns_title">My patterns</string>
+    <string name="patterns_empty">No patterns yet. Add one and it is saved here.</string>
+    <string name="pattern_add">Add a pattern</string>
+    <string name="pattern_unnamed">Unnamed pattern</string>
+    <string name="pattern_state">%1$s \u00B7 %2$s</string>
+    <string name="pattern_ready">Written out</string>
+    <string name="pattern_started">Not written out yet</string>
+    <string name="pattern_open">Open</string>
+    <string name="pattern_open_label">Open %1$s</string>
+    <string name="pattern_more">More</string>
+    <string name="pattern_more_label">More for %1$s</string>
+    <string name="pattern_rename">Rename</string>
+    <string name="pattern_restart">Start over</string>
+    <string name="pattern_restart_ask">Clear all finished rows and counts, and start this pattern from the beginning?</string>
+    <string name="pattern_delete">Delete</string>
+    <string name="pattern_delete_ask">Delete this pattern and your progress? This can\'t be undone.</string>
 
     <string name="back">Back</string>
     <string name="next">Next</string>
