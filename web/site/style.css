@@ -51,6 +51,7 @@ button.row {
 }
 button.row strong, button.row small { display: block; }
 button.row small { color: var(--soft); font-size: 1rem; }
+.lines p, .step { white-space: pre-line; }
 .lines p { margin: 1rem 0; overflow-wrap: anywhere; }
 .lines h2 { color: var(--accent); }
 mark { background: var(--highlight); color: inherit; border-radius: 4px; padding: 0 .15em; }

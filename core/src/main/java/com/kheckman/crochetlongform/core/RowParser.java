@@ -33,9 +33,9 @@ final class RowParser {
         String count = takeCount();
         String text = Piece.sentences(sequence(tokens.size()));
         if (count == null) {
-            return text;
+            return text.trim();
         }
-        return text.isEmpty() ? count : text + " " + count;
+        return text.isEmpty() ? count : text.endsWith("\n") ? text + count : text + " " + count;
     }
 
     // ---- Stitch count at the end of a row ----------------------------------------
@@ -185,7 +185,7 @@ final class RowParser {
                 throw new IllegalStateException("No progress at " + t.text + " in " + line);
             }
         }
-        return out;
+        return Piece.compress(out);
     }
 
     private List<Piece> sequence(int from, int end) {
@@ -339,6 +339,10 @@ final class RowParser {
         String original = line.substring(tokens.get(open).start, tokens.get(close).end);
         at = close + 1;
 
+        // "(sc) x 3" is just 3 single crochet.
+        if (place == null && close == open + 2 && type(open + 1) == Type.WORD && single(out, open + 1, end)) {
+            return;
+        }
         boolean note = isNote(open + 1, close);
         if (stitches && !note) {
             if (place == null && at < end && tokens.get(at).isAny("in", "into", "all")) {
@@ -391,6 +395,39 @@ final class RowParser {
         if (!text.isEmpty()) {
             out.add(Piece.note("(" + Wording.polish(text) + ")"));
         }
+    }
+
+    /** Reads "(sc) x 3" and "(MB) 3" after the bracket. Returns false, without moving, if that is not what follows. */
+    private boolean single(List<Piece> out, int word, int end) {
+        Entry e = entryAt(word);
+        if (e == null || e.kind == Kind.CHAIN || e.kind == Kind.SKIP || e.kind == Kind.LOOP
+                || e.kind == Kind.PLAIN && e.source == Entry.Source.BUILT_IN) {
+            return false;
+        }
+        int back = at;
+        while (at < end && tokens.get(at).text.equals(",")) {
+            at++;
+        }
+        String count = null;
+        if (at + 1 < end && type(at) == Type.TIMES && type(at + 1) == Type.NUMBER) {
+            count = sized(at + 1);
+            at += 2;
+        } else if (at < end && type(at) == Type.NUMBER && at == back && !startsAction(at, end)) {
+            boolean times = isTimes(at, end) && !tokens.get(at + 1).is("more");
+            if (times || at + 1 >= end || type(at + 1) == Type.SEPARATOR || type(at + 1) == Type.OPEN) {
+                count = sized(at);
+                at += times ? 2 : 1;
+            }
+        }
+        if (count == null || at < end && tokens.get(at).isAny("in", "into")) {
+            at = back;
+            return false;
+        }
+        useAt(word);
+        // A meaning the app does not recognize as a stitch must be one, since it is counted like one.
+        Entry stitch = e.kind == Kind.PLAIN ? new Entry(e.key, e.text, Kind.NOUN, e.source) : e;
+        out.add(Piece.phrase(stitch(stitch, "", null, -1, count, null, "")));
+        return true;
     }
 
     /** True if only finishing steps follow, as in "sc 8 (9), ch 1 and turn". */

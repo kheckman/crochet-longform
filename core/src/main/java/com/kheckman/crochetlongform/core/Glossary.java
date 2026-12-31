@@ -1,6 +1,7 @@
 package com.kheckman.crochetlongform.core;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -10,10 +11,13 @@ final class Glossary {
 
     private final Options options;
     private final Map<String, String> guide;
+    /** Abbreviations the guide describes step by step, so they must be stitches. */
+    private final Set<String> stitches;
     /** The stitch that "inc" and "dec" are made of, or null if unclear. */
     private final String base;
 
-    Glossary(Options options, Map<String, String> guide, String base) {
+    Glossary(Options options, Map<String, String> guide, Set<String> stitches, String base) {
+        this.stitches = stitches;
         this.options = options;
         this.guide = guide;
         this.base = base;
@@ -50,7 +54,9 @@ final class Glossary {
             return same == null ? null : new Entry(key, same.text, same.kind, source);
         }
         String text = source == Entry.Source.PATTERN_GUIDE ? expand(meaning) : meaning;
-        return Entry.custom(key, text, builtIn, source);
+        Entry entry = Entry.custom(key, text, builtIn, source);
+        boolean stitch = source == Entry.Source.PATTERN_GUIDE && stitches.contains(key) && entry.kind == Entry.Kind.PLAIN;
+        return stitch ? new Entry(key, text, Entry.Kind.NOUN, source) : entry;
     }
 
     /** Spells out abbreviations inside a definition, as in "inc: 2 sc in same st". */
@@ -60,7 +66,8 @@ final class Glossary {
         int from = 0;
         for (Token token : Token.read(text)) {
             Entry entry = token.type == Token.Type.WORD ? builtIn(token.text.toLowerCase()) : null;
-            if (entry != null) {
+            // "bobble stitch" already says what "bobble" stands for.
+            if (entry != null && !(entry.kind == Entry.Kind.NOUN && entry.text.startsWith(entry.key))) {
                 out.append(text, from, token.start).append(entry.text);
                 from = token.end;
             }

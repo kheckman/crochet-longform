@@ -5,7 +5,7 @@
 - Milestone 2 (share targets and in-app inputs): done, confirmed on the phone 2026-12-30.
 - Milestone 3 (translator and Paste > Review > Output): released, and on the website. Kyle said to go on from here on 2026-12-30.
 - Milestone 4 (web links): released, on the phone and the website. Kyle said to go on from here on 2026-12-30.
-- Milestone 5 (PDF text): released as 0.5.9, and on the website. Waiting for Kyle to try real PDFs.
+- Milestone 5 (PDF text): released as 0.5.9, and on the website. 0.5.10 reads two-column abbreviation lists and shortens repeated stitch runs, after Kyle's first real PDF. Waiting for his next try.
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
 - Next: Milestone 6 (OCR for photos and scanned PDFs), only after Milestone 5 works on the phone.
@@ -69,6 +69,8 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Stitch names written in full ("single crochet") are read as their abbreviations.
 - Unknown words: short words not in `BuiltIn.ENGLISH`, or words without a vowel, are flagged.
 - UK patterns keep UK stitch names in the output, with a note.
+- `Guide` reads "MB = x", "MB - x", two columns ("MB   x", or keys first and meanings after) and "Name (MB) - long steps". Definitions outside the guide count if the rows use the short form. Extra words after a dash ("main colour") go to the stitch notes, or into the meaning if two abbreviations would read the same.
+- "(sc) x 3" is 3 stitches, not a repeat. `Piece.compress` turns runs that repeat into "Work the following N times". More than 6 steps in one sentence become a numbered list.
 - Repeat bodies are always one sentence, so it is clear where a repeat ends.
 
 ## Files

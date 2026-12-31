@@ -1,0 +1,21 @@
+Abbreviations
+
+Ch chain
+
+Sc single crochet – main colour
+
+MB bobble stitch – main colour
+
+* * repeat rows
+
+() number of stitches per row
+
+Bobble Stitch (MB)– Yarn over and insert hook into the stitch. Yarn over and draw up
+a loop through the stitch. *Yarn over and insert the hook into the same stitch*
+repeat 4 more times. This makes a full bobble
+
+Row 1: Ch 20, turn
+Row 2: Sc in each st across (19)
+Row 3: Reading from far left on graph. (Sc) x 1 (MB) x 1 (Sc) x 3 (MB) x 1 (Sc) x 3 (MB) x 1 (Sc) x 3 (MB) x 1 (Sc) x 2 (19)
+Row 4: (Sc) x 2, (MB) x 1, (Sc) x 5, (MB) x 2, (Sc) x 1, (MB) x 1, (Sc) x 4, (MB) x 1, (Sc) x 2 (19)
+Row 5: *(Sc) x 3, (MB) x 1* x 4, sc 3, MB (19)

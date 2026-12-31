@@ -1,0 +1,18 @@
+== Removed 0 lines ==
+== Terms: US ==
+== Issues ==
+== Glossary ==
+sc = single crochet (main colour) [PATTERN_GUIDE]
+mr = magic ring [BUILT_IN]
+csc = single crochet (contrast colour) [PATTERN_GUIDE]
+st = stitch [BUILT_IN]
+zz = zigzag stitch [PATTERN_GUIDE]
+sts = stitches [BUILT_IN]
+pb = puff bean [PATTERN_GUIDE]
+== Output ==
+## Stitch notes from the pattern
+Puff Bean: Yarn over, insert hook, pull up a loop, repeat 3 times, then pull through all loops on the hook.
+Round 1: Work 6 single crochet (main colour) in the magic ring. (6 stitches)
+Round 2: Single crochet (contrast colour) in the next stitch, work 2 single crochet (contrast colour) in the next stitch, then work a zigzag stitch in each of the next 3 stitches. (6 stitches)
+Round 3: Work a puff bean in the next stitch, then single crochet (main colour) in each of the next 5 stitches. (6 stitches)
+Fasten off.

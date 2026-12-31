@@ -1,5 +1,5 @@
 == Terms: ask ==
-! This pattern mentions a stitch chart or diagram. Charts can’t be read yet, so check it for steps the text leaves out.
+! This pattern mentions a chart, graph or diagram. Charts can’t be read yet, so check it for steps the text leaves out.
 == Issues ==
 zst | This abbreviation is not in the pattern’s guide or the glossary.
     Keep as written

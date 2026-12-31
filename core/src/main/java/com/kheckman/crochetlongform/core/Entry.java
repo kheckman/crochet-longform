@@ -40,7 +40,10 @@ public final class Entry {
 
     /** An entry the user or the pattern defined. {@code builtIn} is null for new abbreviations. */
     static Entry custom(String key, String text, Entry builtIn, Source source) {
-        return new Entry(key, text, kindOf(text, builtIn), source);
+        Kind kind = kindOf(text, builtIn);
+        // "make bobble" would otherwise read "work a make bobble".
+        String name = kind == Kind.NOUN ? text.replaceFirst("(?i)^(make|work) (an? )?", "") : text;
+        return new Entry(key, name, kind, source);
     }
 
     private static Kind kindOf(String text, Entry builtIn) {
@@ -53,14 +56,14 @@ public final class Entry {
         if (builtIn != null) {
             return builtIn.kind == Kind.INCREASE || builtIn.kind == Kind.DECREASE ? Kind.PHRASE : builtIn.kind;
         }
-        String t = text.toLowerCase();
+        String t = text.toLowerCase().replaceFirst(" \\([^)]*\\)$", "");
         if (t.matches("(front|back) post .+")) {
             return Kind.POST;
         }
         if (t.matches("(.* )?(crochet|treble|slip stitch)")) {
             return Kind.STITCH;
         }
-        if (t.matches("(.*[ -])?(stitch|shell|cluster|popcorn|bobble|picot|puff|fan)")) {
+        if (t.matches("(.*[ -])?(stitch|stich|shell|cluster|popcorn|bobble|picot|puff|fan)")) {
             return Kind.NOUN;
         }
         return t.matches(".*\\b(decrease|increase)\\b.*") ? Kind.PHRASE : Kind.PLAIN;

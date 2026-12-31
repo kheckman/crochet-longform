@@ -1,10 +1,14 @@
 package com.kheckman.crochetlongform.core;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Part of a row's wording, before it is joined into sentences. */
 final class Piece {
     enum Type { PHRASE, SENTENCES, NOTE, BREAK }
+
+    /** The most steps that still read well as one sentence. */
+    private static final int LONGEST = 6;
 
     final Type type;
     final String text;
@@ -33,6 +37,52 @@ final class Piece {
         return new Piece(Type.BREAK, "", "");
     }
 
+    /**
+     * Shortens runs that repeat, such as "3 sc, 1 bobble, 3 sc, 1 bobble, 3 sc, 1 bobble".
+     * The stitches and their order stay exactly the same.
+     */
+    static List<Piece> compress(List<Piece> pieces) {
+        List<Piece> out = new ArrayList<>();
+        int at = 0;
+        while (at < pieces.size()) {
+            int best = 0;
+            int times = 0;
+            for (int size = 1; size <= 8 && at + size * 2 <= pieces.size(); size++) {
+                int count = 1;
+                while (matches(pieces, at, at + count * size, size)) {
+                    count++;
+                }
+                boolean worth = count >= 3 || count == 2 && size >= 4;
+                if (worth && count * size > best * times) {
+                    best = size;
+                    times = count;
+                }
+            }
+            if (best == 0) {
+                out.add(pieces.get(at++));
+                continue;
+            }
+            String body = inline(pieces.subList(at, at + best));
+            out.add(sentences("Work the following " + times + " times: " + capital(body) + ".", "work [" + body + "] " + times + " times"));
+            at += best * times;
+        }
+        return out;
+    }
+
+    private static boolean matches(List<Piece> pieces, int first, int second, int size) {
+        if (second + size > pieces.size()) {
+            return false;
+        }
+        for (int i = 0; i < size; i++) {
+            Piece a = pieces.get(first + i);
+            Piece b = pieces.get(second + i);
+            if (a.type != Type.PHRASE || b.type != Type.PHRASE || !a.text.equals(b.text)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** "a, b, then c" on one line. */
     static String inline(List<Piece> pieces) {
         StringBuilder out = new StringBuilder();
@@ -56,12 +106,33 @@ final class Piece {
                 if (piece.type == Type.SENTENCES) {
                     space(all).append(piece.text);
                 }
+            } else if (sentence.length() == 0 && phrases(pieces, i) > LONGEST) {
+                // A long run is easier to follow as a list.
+                space(all).append("Work these steps in order:");
+                int step = 0;
+                for (; i < pieces.size() && pieces.get(i).type != Type.BREAK && pieces.get(i).type != Type.SENTENCES; i++) {
+                    if (pieces.get(i).type == Type.NOTE) {
+                        all.append(' ').append(pieces.get(i).text);
+                    } else {
+                        all.append("\n").append(++step).append(". ").append(capital(pieces.get(i).text));
+                    }
+                }
+                i--;
+                all.append('\n');
             } else {
                 append(sentence, piece, isLast(pieces, i, true));
             }
         }
         finish(all, sentence);
         return all.toString();
+    }
+
+    private static int phrases(List<Piece> pieces, int from) {
+        int count = 0;
+        for (int i = from; i < pieces.size() && pieces.get(i).type != Type.BREAK && pieces.get(i).type != Type.SENTENCES; i++) {
+            count += pieces.get(i).type == Type.PHRASE ? 1 : 0;
+        }
+        return count;
     }
 
     private static void append(StringBuilder out, Piece piece, boolean last) {
@@ -101,7 +172,7 @@ final class Piece {
     }
 
     private static StringBuilder space(StringBuilder out) {
-        return out.length() == 0 ? out : out.append(' ');
+        return out.length() == 0 || out.charAt(out.length() - 1) == '\n' ? out : out.append(' ');
     }
 
     static String capital(String text) {

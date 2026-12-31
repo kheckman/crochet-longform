@@ -4,6 +4,7 @@ import com.kheckman.crochetlongform.core.PatternText.Section;
 import com.kheckman.crochetlongform.core.Translation.LineType;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.regex.Pattern;
 /** Translates a whole pattern. The same text and options always give the same result. */
 public final class Translator {
     private static final Pattern CHART = Pattern.compile(
-            "\\b(stitch |symbol |crochet )?(charts?|diagrams?)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b(stitch |symbol |crochet )?(charts?|diagrams?|graphs?)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern R_ROUND = Pattern.compile(
             "\\b(rounds?|rnds?|rds?|around|magic|mr)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern R_ROW = Pattern.compile("\\b(rows?|turn|across)\\b", Pattern.CASE_INSENSITIVE);
@@ -58,11 +59,13 @@ public final class Translator {
 
     private Translation run(String source) {
         List<SourceLine> lines = read(source);
+        readLooseDefinitions(lines);
+        guide.finish();
         String rows = rowText(lines);
-        glossary = new Glossary(options, guide.meanings, baseStitch(rows));
+        glossary = new Glossary(options, guide.meanings, guide.stitches, baseStitch(rows));
         findSizes(source, lines);
         if (CHART.matcher(source).find()) {
-            result.notices.add("This pattern mentions a stitch chart or diagram. "
+            result.notices.add("This pattern mentions a chart, graph or diagram. "
                     + "Charts can\u2019t be read yet, so check it for steps the text leaves out.");
         }
 
@@ -72,10 +75,10 @@ public final class Translator {
         }
         List<Translation.Line> special = new ArrayList<>();
         for (Map.Entry<String, String> stitch : guide.descriptions.entrySet()) {
-            special.add(Marks.line(LineType.TEXT, Piece.capital(stitch.getKey()) + ": " + sentences(stitch.getValue())));
+            special.add(Marks.line(LineType.TEXT, Piece.capital(stitch.getKey()) + ": " + ended(prose(stitch.getValue()))));
         }
         if (!special.isEmpty()) {
-            special.add(0, Marks.line(LineType.HEADING, "Special stitches"));
+            special.add(0, Marks.line(LineType.HEADING, "Stitch notes from the pattern"));
             result.lines.addAll(0, special);
         }
         result.issues.addAll(issues.values());
@@ -100,7 +103,7 @@ public final class Translator {
                 section = named;
                 String inline = text.contains(":") ? text.substring(text.indexOf(':') + 1).trim() : "";
                 if (section == Section.GUIDE && !inline.isEmpty()) {
-                    guide.read(inline);
+                    guide.read(inline, true);
                 }
                 if (section != Section.GUIDE) {
                     lines.add(new SourceLine(section, text));
@@ -115,13 +118,11 @@ public final class Translator {
             if (section == Section.GUIDE) {
                 // A line without "=" or ":" after a blank line or above a row is the next part of the pattern.
                 boolean aboveRow = i + 1 < raw.length && PatternText.isRow(Token.normalize(raw[i + 1]));
-                if ((gap || aboveRow) && !text.matches(".*[=:(-].*")) {
-                    section = Section.PATTERN;
-                } else {
-                    guide.read(text);
+                if (!(aboveRow && !text.matches(".*[=:(-].*")) && guide.read(text, gap)) {
                     gap = false;
                     continue;
                 }
+                section = Section.PATTERN;
             }
             SourceLine last = lines.isEmpty() ? null : lines.get(lines.size() - 1);
             // Some pages put "Row 1" on a line of its own, above the instructions.
@@ -158,6 +159,20 @@ public final class Translator {
         boolean ended = before.matches(".*([.!]|\\(\\d[^)]*\\)|\\[\\d[^\\]]*\\])");
         return open > 0 || !ended && text.matches("[a-z(*\\[].*")
                 || text.matches("\\((\\d+[^)]{0,20})\\)\\.?") && !ended;
+    }
+
+    /** Finds definitions anywhere else on the page, for abbreviations that the rows use. */
+    private void readLooseDefinitions(List<SourceLine> lines) {
+        Set<String> used = new HashSet<>();
+        for (SourceLine line : lines) {
+            if (PatternText.isRow(line.text)) {
+                for (Token token : Token.read(line.text)) {
+                    used.add(token.text.toLowerCase());
+                }
+            }
+        }
+        lines.removeIf(line -> line.section != Section.MATERIALS && !PatternText.isRow(line.text)
+                && guide.readLoose(line.text, used));
     }
 
     /** Only instruction lines, so prose does not affect decisions about stitches. */
@@ -250,6 +265,10 @@ public final class Translator {
         }
         boolean instruction = line.section == Section.PATTERN && isInstruction(line.text);
         result.lines.add(Marks.line(LineType.TEXT, instruction ? sentences(line.text) : prose(line.text)));
+    }
+
+    private static String ended(String text) {
+        return text.matches("(?s).*[.!?)]") ? text : text + ".";
     }
 
     private String sentences(String text) {

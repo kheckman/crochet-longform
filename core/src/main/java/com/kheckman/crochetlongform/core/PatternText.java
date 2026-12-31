@@ -18,7 +18,7 @@ public final class PatternText {
             + "\\s*(?<side>\\((?:rs|ws|right side|wrong side)\\))?\\s*(?:[.):-]+\\s*|(?=[\\s(\\[*])|$)",
             Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern GUIDE = heading("abbreviations?( used| key)?|stitch (guide|key|abbreviations)|special stitch(es)?( used)?|stitches( used)?|key|glossary");
+    private static final Pattern GUIDE = heading("abbreviations?( used| key| list)?|(crochet )?(terms|stitches) (and|&) abbreviations|abbreviations (and|&) .{1,25}|(terms|stitches) used|legend|definitions|stitch (guide|key|abbreviations)|special stitch(es)?( used)?|stitches( used)?|key|glossary");
     private static final Pattern MATERIALS = heading("materials?( needed| list)?|supplies|you will need|what you.ll need|yarn|hook|gauge|tension|sizes?|finished (size|measurements)|measurements|skill level");
     private static final Pattern NOTES = heading("(pattern |general )?notes?|tips|terminology");
     private static final Pattern START = heading("(free )?(crochet )?pattern|(pattern )?instructions|directions|(the )?pattern");
@@ -154,6 +154,13 @@ public final class PatternText {
                 end = i + 1;
             } else if (i - end > 6) {
                 break;
+            }
+        }
+
+        // Some patterns list their abbreviations at the back.
+        for (int i = lastRow + 1; i < stop && end < stop; i++) {
+            if (sectionOf(Token.normalize(raw[i])) == Section.GUIDE) {
+                end = stop;
             }
         }
 
