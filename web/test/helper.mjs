@@ -9,6 +9,7 @@ for (const bad of ['ftp://a.com', 'https://127.0.0.1/', 'https://2130706433/', '
   'https://a.com:8443/', 'https://u:p@a.com/', 'file:///etc/passwd', 'x', '']) assert.throws(() => check(bad), undefined, bad);
 assert.equal(check('http://example.com/a?b=1').href, 'https://example.com/a?b=1');
 assert.equal(slim('a<script>x("</div>")</script>b<!-- c -->d<STYLE a=1>e</STYLE >f<svg><path/></svg>g'), 'abdfg');
+assert.equal(slim('a<svg class=i />b<svg><path/></svg>c'), 'abc');
 assert.equal(slim('<script type="application/ld+json">{"a":1}</script><script>no'), '<script type="application/ld+json">{"a":1}</script>');
 
 async function call(method, origin, body) {

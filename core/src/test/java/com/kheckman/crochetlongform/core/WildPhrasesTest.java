@@ -68,6 +68,14 @@ public final class WildPhrasesTest {
         Check.equal(true, PatternText.isolate("Gauge: 9 sts\n\nAbbreviations\nsc = single crochet\n\nRow 1: sc").text.startsWith("Gauge"));
     }
 
+    public void testUntidyPages() {
+        String rows = "<p>Rnd 1: 6 sc in MR (6)</p><p>Rnd 2: inc around (12)</p><p>Rnd 3: sc around (12)</p>";
+        Check.equal(true, WebPage.read("<html><head><title>x</title><meta name=a><body><div>" + rows + "</div></body></html>").hasPattern);
+        Check.equal(true, WebPage.read("<body><svg class=i /><p>Hi</p>" + rows + "</body>").hasPattern);
+        Check.equal(true, WebPage.read("<p>Round One:</p><p>Ch4 and ss into the first ch.</p><p>Round Two:</p><p>Ch2, 2tr into the next space.</p>").hasPattern);
+        Check.equal(false, WebPage.read("<p>Round 1:</p><p>Ann beat Bob.</p><p>Round 2:</p><p>Bob beat Ann.</p>").hasPattern);
+    }
+
     public void testPatternInsideClutter() {
         String rows = "<p>Rnd 1: 6 sc in MR (6)</p><p>Rnd 2: inc around (12)</p><p>Rnd 3: sc around (12)</p>";
         Check.equal(true, WebPage.read("<body><div class='comments-open'>" + rows + "</div></body>").hasPattern);

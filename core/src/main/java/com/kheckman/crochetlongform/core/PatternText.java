@@ -35,6 +35,7 @@ public final class PatternText {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern FINISH = Pattern.compile(
             "\\b(fasten off|weave in|finish off|sew|stuff|fo)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ALONE = Pattern.compile("(?i)(rows?|rounds?|rnds?) \\d{1,3}\\s*[:.-]?");
     private static final Pattern MATERIALS_ALONE = Pattern.compile("(?i)(materials|supplies|you will need|what you need|materials needed):?");
     private static final Pattern STITCHES = Pattern.compile(
             "\\b\\d*(sc|hdc|dc|htr|tr|ch|sl st|inc|dec|sts?|rep|mr|ch\\d+|sc\\d+tog|(?:single|double|treble) crochet|stitch(?:es)?|chain)\\b", Pattern.CASE_INSENSITIVE);
@@ -96,13 +97,20 @@ public final class PatternText {
     /** How much a text looks like a pattern: three points for each row, one for each other line of stitches. */
     static int score(String text) {
         int score = 0;
+        // "Round 1:" can be on a line of its own, above its instructions.
+        boolean named = false;
         for (String raw : text.split("\n")) {
+            if (raw.length() < 24 && !raw.trim().isEmpty() && !STITCHES.matcher(raw).find()) {
+                named = ALONE.matcher(Token.normalize(raw)).matches();
+                continue;
+            }
             // Most lines of a page have no stitches, so check that before anything slower.
             Matcher stitch = STITCHES.matcher(raw);
             if (stitch.find()) {
                 String line = Token.normalize(raw);
-                score += isRow(line) ? 3 : line.length() < 300 && stitch.find() ? 1 : 0;
+                score += named || isRow(line) ? 3 : line.length() < 300 && stitch.find() ? 1 : 0;
             }
+            named &= raw.trim().isEmpty();
         }
         return score;
     }

@@ -106,6 +106,14 @@ export function slim(html) {
   for (let found; (found = opening.exec(lower));) {
     const tag = found[1];
     const close = tag ? `</${tag}` : '-->';
+    const own = lower.indexOf('>', found.index);
+    if (tag === 'svg' && lower[own - 1] === '/') {
+      // <svg ... /> has no closing tag, so nothing after it belongs to it.
+      out += html.slice(from, found.index);
+      from = own + 1;
+      opening.lastIndex = from;
+      continue;
+    }
     let end = lower.indexOf(close, found.index + 4);
     if (end < 0) end = lower.length;
     else end = tag ? (lower.indexOf('>', end) + 1 || lower.length) : end + 3;

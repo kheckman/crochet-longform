@@ -21,7 +21,7 @@
 - 0.15.25: repeated rows written out, and fixes from Kyle's blanket PDF ("second ch", "hdc sl st", "1 hdc and 1 dc in first st", "Repeat [ ]", text beside photos). All 153 rows checked against the rows they repeat.
 - 0.16.26: pictures from PDFs. All 21 in Kyle's blanket PDF land on the right rows in a browser. The app's side has not been tried on a phone.
 - 0.17.27: pictures from web pages. Tested in a browser with a made-up blog page. The app's download has not been tried on a phone.
-- 0.18.29: fixes from trying seven real websites through the live site. `WildPhrasesTest` holds the phrasings found, in made-up patterns. Never copy the real ones into the repo.
+- 0.18.30: fixes from trying seven real websites through the live site. `WildPhrasesTest` holds the phrasings found, in made-up patterns. Never copy the real ones into the repo.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 

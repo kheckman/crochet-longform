@@ -15,6 +15,8 @@ final class Html {
     private static final Set<String> VOID = set("area base br col embed hr img input link meta param source track wbr");
     /** Their content is not markup. */
     private static final Set<String> RAW = set("script style textarea title noscript iframe template");
+    /** What a page's head can hold. Anything else starts the body, even if the head was never closed. */
+    private static final Set<String> IN_HEAD = set("title meta link script style base noscript template");
     private static final Set<String> HIDDEN = set("script style textarea title noscript iframe template svg head select button nav video audio canvas object");
     private static final Set<String> BLOCK = set("address article aside blockquote body center dd details div dl dt fieldset figcaption figure "
             + "footer form h1 h2 h3 h4 h5 h6 header hr li main ol p pre section summary table tbody tfoot thead tr ul");
@@ -185,11 +187,16 @@ final class Html {
                 node.attributes.put(key, decode(text));
             }
         }
+        boolean closed = at > 0 && at < length && html.charAt(at - 1) == '/';
         at = Math.min(length, at + 1);
 
+        if (!IN_HEAD.contains(node.tag)) {
+            close(open, "head");
+        }
         impliedClose(open, node.tag);
         top(open).children.add(node);
-        if (VOID.contains(node.tag)) {
+        // Only drawings can be closed with "/>".
+        if (VOID.contains(node.tag) || closed && node.tag.equals("svg")) {
             return at;
         }
         if (RAW.contains(node.tag)) {
