@@ -19,6 +19,10 @@ final class RowParser {
     private final List<Token> tokens;
     /** Position of the next token to read. */
     private int at;
+    /** The name of a picture that waits for the step after it, and where that step will be. */
+    private String label;
+    private List<Piece> labelled;
+    private int labelAt;
 
     RowParser(String line, List<Token> tokens, Glossary glossary, Options options, Translation result,
             Map<String, Issue> issues) {
@@ -235,6 +239,7 @@ final class RowParser {
         List<Piece> out = new ArrayList<>();
         while (at < end) {
             int before = at;
+            named(out);
             Token t = tokens.get(at);
             switch (t.type) {
                 case SEPARATOR:
@@ -272,6 +277,7 @@ final class RowParser {
                 throw new IllegalStateException("No progress at " + t.text + " in " + line);
             }
         }
+        named(out);
         return Piece.compress(out);
     }
 
@@ -413,6 +419,20 @@ final class RowParser {
             structure(out, tokens.get(open).text, "This bracket is never closed.");
             return;
         }
+        if (place == null && isPicture(open, close)) {
+            at = close + 1;
+            String name = "(" + line.substring(tokens.get(open).start + 1, tokens.get(close).end - 1).trim() + ")";
+            boolean first = open == 0 || isSeparator(open - 1);
+            if (first && startsAction(at, end)) {
+                // "(A) Sc in next st, (B) ch 2" names what comes after it.
+                label = name;
+                labelled = out;
+                labelAt = out.size();
+            } else {
+                out.add(Piece.note(name));
+            }
+            return;
+        }
         boolean stitches = false;
         boolean numbers = true;
         for (int i = open + 1; i < close; i++) {
@@ -481,6 +501,33 @@ final class RowParser {
         String text = inlineText(open + 1, close);
         if (!text.isEmpty()) {
             out.add(Piece.note("(" + Wording.polish(text) + ")"));
+        }
+    }
+
+    /** "(b)" is the name of a picture, unless the pattern says what "b" means. */
+    private boolean isPicture(int open, int close) {
+        if (!Labels.isBare(line.substring(tokens.get(open).start, tokens.get(close).end))) {
+            return false;
+        }
+        for (int i = open + 1; i < close; i++) {
+            Entry e = type(i) == Type.WORD && tokens.get(i).text.length() == 1 ? glossary.find(tokens.get(i).text) : null;
+            if (e != null && e.source != Entry.Source.BUILT_IN) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Puts the name of a picture in front of the step it stood before. */
+    private void named(List<Piece> out) {
+        if (label != null && labelled == out && out.size() > labelAt) {
+            Piece step = out.get(labelAt);
+            if (step.type == Piece.Type.PHRASE) {
+                out.set(labelAt, Piece.phrase(label + " " + Piece.capital(step.text)));
+            } else {
+                out.add(labelAt, Piece.note(label));
+            }
+            label = null;
         }
     }
 
@@ -1326,6 +1373,9 @@ final class RowParser {
         }
         if (Issue.VERBATIM.equals(decision)) {
             return Marks.mark(t.text);
+        }
+        if (Labels.isReference(t.text)) {
+            return t.text;
         }
         if (t.text.matches("\\d+(st|nd|rd|th)|\\d+-\\d+") || isLabel(index)) {
             return t.text;

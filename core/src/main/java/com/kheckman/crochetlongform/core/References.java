@@ -280,6 +280,7 @@ final class References {
             row.mark = mark + " " + numbers.get(i);
             row.written = source.written;
             row.behind = source.behind;
+            row.from = source.from == null ? source : source.from;
             row.lead = 1;
             row.part = line.part.substring(0, line.part.indexOf('\n') + 1) + current;
             row.unclear.addAll(source.unclear);

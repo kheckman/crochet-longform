@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pictures</title>
+</head>
+<body>
+<script type="module">
+// Runs out of sight. PicturesActivity answers every request from the phone itself.
+import { pdfPictures } from './pictures.js';
+const phone = window.Phone;
+const text = blob => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+try {
+  const reply = await fetch('pdf');
+  if (!reply.ok) throw new Error(`pdf: ${reply.status}`);
+  const found = await pdfPictures(await reply.arrayBuffer(), layout => JSON.parse(phone.describe(layout)), (now, all) => phone.progress(now, all));
+  for (const { blob, label, caption, near } of found) phone.keep(await text(blob), label, caption, near);
+  phone.done();
+} catch (error) {
+  phone.failed(String(error));
+}
+</script>
+</body>
+</html>

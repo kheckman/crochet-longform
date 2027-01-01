@@ -34,6 +34,7 @@ Follow along
 - Your place is kept when you close the app
 - Keep notes on any row, with your hook and yarn
 - Have steps read aloud, with your phone's own voice
+- See the pattern's photos beside the rows that mention them (PDF patterns)
 - Print it, in large print if you like, with boxes to tick
 - Step with the volume button when your hands are full
 

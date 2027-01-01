@@ -230,10 +230,11 @@ function New-Package($T, [string]$Variant, $Version) {
     $assets = New-Dir (Join-Path $work 'assets')
     Copy-Item -LiteralPath (Join-Parts $app 'main' 'assets' 'photo') -Destination $assets -Recurse
     $photo = Join-Path $assets 'photo'
-    foreach ($name in 'photo.js', 'style.css', 'licences.txt') {
+    foreach ($name in 'photo.js', 'pictures.js', 'style.css', 'licences.txt') {
         Copy-Item -LiteralPath (Join-Parts $Root 'web' 'site' $name) -Destination $photo
     }
     Add-Reader $photo $work
+    Add-Pdf $photo $work
     $apk = Join-Path $work 'unaligned.apk'
     # Debug and store have their own app ids, so all three can be installed side by side.
     $link = @('link', '-o', $apk, '-I', $T.AndroidJar, '--manifest', $manifest,
@@ -397,6 +398,20 @@ function Add-Reader([string]$Target, [string]$Work) {
     }
 }
 
+# The PDF reader that finds pictures. Used by the app and the website.
+function Add-Pdf([string]$Target, [string]$Work) {
+    $pdfjs = Get-Library 'pdfjs-dist-6.4.299.tgz' 'https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.4.299.tgz' `
+        '86269B40170EB41740EA05AD2102D71D33DE4F122B34EB2F478BE0EA7779C415'
+    $unpacked = Reset-Dir (Join-Path $Work 'pdfjs')
+    Invoke-Tool 'tar' @('-xzf', $pdfjs, '-C', $unpacked)
+    $target = New-Dir (Join-Path $Target 'pdfjs')
+    foreach ($name in 'pdf.min.mjs', 'pdf.worker.min.mjs') {
+        Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'legacy' 'build' $name) -Destination $target
+    }
+    Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'LICENSE') -Destination $target
+    Remove-Item -LiteralPath $unpacked -Recurse -Force
+}
+
 function Build-Web($T) {
     Assert-Jdk $T
     $central = 'https://repo1.maven.org/maven2'
@@ -418,16 +433,7 @@ function Build-Web($T) {
         '-O', '2', '-m', '-d', $site, '-f', 'engine.js', "$AppId.web.WebApi")
     if (-not (Test-Path -LiteralPath (Join-Path $site 'engine.js'))) { throw 'TeaVM produced no engine.js' }
 
-    $pdfjs = Get-Library 'pdfjs-dist-6.4.299.tgz' 'https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.4.299.tgz' `
-        '86269B40170EB41740EA05AD2102D71D33DE4F122B34EB2F478BE0EA7779C415'
-    $unpacked = New-Dir (Join-Path $work 'pdfjs')
-    Invoke-Tool 'tar' @('-xzf', $pdfjs, '-C', $unpacked)
-    $target = New-Dir (Join-Path $site 'pdfjs')
-    foreach ($name in 'pdf.min.mjs', 'pdf.worker.min.mjs') {
-        Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'legacy' 'build' $name) -Destination $target
-    }
-    Copy-Item -LiteralPath (Join-Parts $unpacked 'package' 'LICENSE') -Destination $target
-
+    Add-Pdf $site $work
     Add-Reader $site $work
 
     Say 'Checking it against the same expected results as the app'

@@ -6,7 +6,7 @@ Under the Apache License 2.0, printed in full below:
 - Tesseract.js 7.0.0, by the Tesseract.js authors (github.com/naptha/tesseract.js)
 - Tesseract.js-core 7.0.0 (github.com/naptha/tesseract.js-core)
 - Tesseract OCR and its English language data, by Google Inc. and the Tesseract authors (github.com/tesseract-ocr)
-- pdf.js 6.4.299, by Mozilla and contributors (github.com/mozilla/pdf.js), on the website only
+- pdf.js 6.4.299, by Mozilla and contributors (github.com/mozilla/pdf.js)
 - TeaVM 0.14.1, by Alexey Andreev and contributors (teavm.org), on the website only
 No changes were made to these files.
 

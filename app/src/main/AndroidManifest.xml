@@ -78,6 +78,11 @@
             android:label="@string/photo_title"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name="com.kheckman.crochetlongform.PicturesActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/pictures_title" />
+        <activity
             android:name="com.kheckman.crochetlongform.ReviewActivity"
             android:exported="false"
             android:label="@string/review"

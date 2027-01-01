@@ -175,14 +175,14 @@ public final class PhotoActivity extends Activity {
         }
     }
 
-    private static WebResourceResponse answer(int status, String type, InputStream body) {
+    static WebResourceResponse answer(int status, String type, InputStream body) {
         WebResourceResponse response = new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, body);
         response.setStatusCodeAndReasonPhrase(status, status == 200 ? "OK" : "Not Found");
         return response;
     }
 
-    private static String type(String path) {
-        return path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript"
+    static String type(String path) {
+        return path.endsWith(".html") ? "text/html" : path.endsWith(".js") || path.endsWith(".mjs") ? "text/javascript"
                 : path.endsWith(".css") ? "text/css" : "application/octet-stream";
     }
 

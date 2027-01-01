@@ -17,9 +17,32 @@ public final class Carry {
 
     /**
      * Finds the same place from what was shown to the user, such as "Lace: rows 30 to 41 of 153" with 29 rows done, for
-     * progress whose lines no longer match. Ticks the rows and returns true only if everything agrees.
+     * progress whose lines no longer match. {@code done} has the lines that were ticked before. Changes it to the lines
+     * they are now and returns true if everything agrees. Otherwise empties it.
      */
     public static boolean resume(Translation result, Set<Integer> done, int doneRows, int totalRows, String here) {
+        // Most updates only add or drop lines above the first row. If two places fit, neither is certain.
+        List<Set<Integer>> fits = new ArrayList<>();
+        for (int i = 0; i <= 80; i++) {
+            int shift = i % 2 == 0 ? -i / 2 : i / 2 + 1;
+            Set<Integer> moved = new TreeSet<>();
+            int rows = 0;
+            for (int line : done) {
+                int at = line + shift;
+                if (at >= 0 && at < result.lines.size() && result.lines.get(at).rows > 0) {
+                    moved.add(at);
+                    rows += result.lines.get(at).rows;
+                }
+            }
+            if (doneRows > 0 && rows == doneRows && moved.size() == done.size() && agrees(result, moved, totalRows, here)) {
+                fits.add(moved);
+            }
+        }
+        done.clear();
+        if (fits.size() == 1) {
+            done.addAll(fits.get(0));
+            return true;
+        }
         Set<Integer> ticked = new TreeSet<>();
         int count = 0;
         for (int i = 0; i < result.lines.size() && count < doneRows; i++) {
@@ -28,13 +51,16 @@ public final class Carry {
                 count += result.lines.get(i).rows;
             }
         }
-        Progress now = new Progress(result.lines, ticked);
-        if (doneRows <= 0 || count != doneRows || now.total != totalRows || !place(now.here).equals(place(here))) {
+        if (doneRows <= 0 || count != doneRows || !agrees(result, ticked, totalRows, here)) {
             return false;
         }
-        done.clear();
         done.addAll(ticked);
         return true;
+    }
+
+    private static boolean agrees(Translation result, Set<Integer> done, int totalRows, String here) {
+        Progress now = new Progress(result.lines, done);
+        return now.total == totalRows && place(now.here).equals(place(here));
     }
 
     /** "lace 30 153" from "Lace: rows 30 to 41 of 153" and from "Lace: row 30 of 153". */

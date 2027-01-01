@@ -188,6 +188,16 @@
     <string name="page_is_other">This link isn\'t a web page the app can read.</string>
 
     <string name="photo_title">Photo</string>
+    <string name="pictures_title">Pictures</string>
+    <string name="pictures_working">Getting the pictures from your PDF\u2026</string>
+    <string name="pictures_skip">Skip the pictures</string>
+    <string name="pictures_added">Pictures added: %1$d</string>
+    <string name="pictures_none">No pictures were found in this PDF.</string>
+    <string name="pictures_failed">The pictures couldn\'t be read from this PDF.</string>
+    <string name="pictures_add">Add pictures from a PDF</string>
+    <string name="pictures_replace">Replace the pictures from a PDF</string>
+    <string name="picture_open">Picture: %1$s. Opens larger.</string>
+    <string name="picture_plain">from the pattern</string>
     <string name="photo_open">Read the pattern</string>
     <string name="pdf_open">Read this PDF</string>
     <string name="pdf_reading">Reading the PDF\u2026</string>

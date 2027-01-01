@@ -71,6 +71,8 @@ public final class Translation {
         public String behind = "";
         /** For the designer's line above rows that were written out one by one: how many there are. Otherwise 0. */
         public int covers;
+        /** For a row that was written out: the row its steps come from. */
+        Line from;
         /** How many steps at the start only say where the row comes from. */
         int lead;
         /** True if the user said what this line is. */

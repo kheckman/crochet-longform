@@ -1,4 +1,4 @@
-import { carry, doubts, isolate, hint, known, link, notes as fitNotes, paper, page as readPage, pdf as readPdf, photo, place, progress, resume, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
+import { arrange, carry, describe, doubts, isolate, hint, known, link, notes as fitNotes, paper, page as readPage, pdf as readPdf, photo, place, progress, resume, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -85,6 +85,91 @@ function run() {
   const terms = likelyTerms();
   return JSON.parse(translate(session.source, terms, String(session.size),
     flat(session.edits), flat(saved[terms]), flat(session.decisions)));
+}
+
+// ---- Pictures: kept in this browser, apart from the patterns because of their size ------
+
+/** Runs one request on the store of pictures, which holds a list for each pattern. */
+function shelf(action, ...values) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('pictures', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('pictures');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const work = open.result.transaction('pictures', action === 'get' ? 'readonly' : 'readwrite');
+      const request = work.objectStore('pictures')[action](...values);
+      work.oncomplete = () => { open.result.close(); resolve(request.result); };
+      work.onerror = work.onabort = () => { open.result.close(); reject(work.error); };
+    };
+  });
+}
+
+/** The pictures of the pattern on screen. */
+let gallery = { id: '', list: [] };
+
+/** Loads the pictures once, then draws the page again if there are any. */
+async function loadGallery() {
+  const { id } = session;
+  let list = [];
+  try { list = await shelf('get', id) ?? []; } catch { /* No storage for them: the pattern still works. */ }
+  if (session?.id !== id || gallery.id === id) return;
+  gallery.list.forEach(picture => URL.revokeObjectURL(picture.url));
+  gallery = { id, list: list.map(picture => ({ ...picture, url: URL.createObjectURL(picture.blob) })) };
+  if (gallery.list.length) render();
+}
+
+/** Where the pictures go in the pattern just translated. */
+function shownPictures() {
+  if (gallery.id !== session.id) loadGallery();
+  if (gallery.id !== session.id || !gallery.list.length) return { lines: [], hidden: [], rest: [] };
+  return JSON.parse(arrange(gallery.list.map(({ label, caption, near }) => `${label}\0${caption}\0${near}\0`).join('')));
+}
+
+/** Small pictures side by side, or null. Selecting one opens it larger. */
+function strip(numbers = []) {
+  if (!numbers.length) return null;
+  return el('div', { className: 'pictures' }, ...numbers.map(number => {
+    const { url, label, caption } = gallery.list[number];
+    const name = `${label} ${caption}`.trim();
+    return el('button', { type: 'button', 'aria-label': `Picture: ${name || 'from the pattern'}. Opens larger`, on: event => {
+      event.stopPropagation();
+      popup(name || 'Picture', el('img', { src: url, alt: name, className: 'large' }), button('Close', () => dialog.close()));
+    } }, el('img', { src: url, alt: '' }), name ? el('span', {}, name) : null);
+  }));
+}
+
+/** Takes the pictures out of a PDF for the current pattern. Returns how many there are. */
+async function takePictures(file) {
+  const { id } = session;
+  const { pdfPictures } = await import('./pictures.js?v=__BUILD__');
+  const list = await pdfPictures(await file.arrayBuffer(), layout => JSON.parse(describe(layout)));
+  await shelf('put', list, id);
+  if (gallery.id === id) {
+    gallery.list.forEach(picture => URL.revokeObjectURL(picture.url));
+    gallery = { id: '', list: [] };
+  }
+  return list.length;
+}
+
+function addPictures() {
+  const file = el('input', { type: 'file', accept: 'application/pdf,.pdf' });
+  file.addEventListener('change', async () => {
+    const [pdf] = file.files;
+    if (!pdf) return;
+    popup('Getting the pictures\u2026', el('p', {}, 'This takes a few seconds.'));
+    let message;
+    try {
+      const count = await takePictures(pdf);
+      message = count ? `Pictures added: ${count}` : 'No pictures were found in this PDF.';
+    } catch {
+      message = "The pictures couldn't be read from this PDF.";
+    }
+    // Loading them draws the page again, which closes any message.
+    await loadGallery();
+    render();
+    popup('Pictures', el('p', {}, message), button('OK', () => dialog.close()));
+  });
+  file.click();
 }
 
 // ---- Building the page ----------------------------------------------------------
@@ -311,6 +396,7 @@ function patternList() {
   });
   const remove = entry => {
     localStorage.removeItem(`pattern-${entry.id}`);
+    shelf('delete', entry.id).catch(() => {});
     patterns = patterns.filter(other => other !== entry);
     store('patterns', patterns);
     if (session?.id === entry.id) {
@@ -529,7 +615,14 @@ async function openPdf(file, submit, label = 'Use this') {
     if (!submit.isConnected) return;
     const found = JSON.parse(readPdf(pages.map(page => `${page.replaceAll('\f', ' ')}\f`).join('')));
     if (found.hasPattern) {
-      go(begin(found.text, { full: found.full, note: found.note, file: file.name }));
+      const next = begin(found.text, { full: found.full, note: found.note, file: file.name });
+      try {
+        if (!await shelf('get', session.id)) {
+          submit.textContent = 'Getting the pictures…';
+          await takePictures(file);
+        }
+      } catch { /* The pattern works without its pictures. */ }
+      go(next);
       return;
     }
     // Scanned pages hold no text, or only a stray line or two.
@@ -875,6 +968,15 @@ function patternLines(lines, row) {
   });
 }
 
+/** Adds the pictures of lines that are not rows, and hides lines that only hold their captions. */
+function withPictures(body, translation, shown) {
+  translation.lines.forEach((line, i) => {
+    if (shown.hidden.includes(i)) body[i].hidden = true;
+    if (line.type !== 'ROW' && shown.lines[i]?.length) body[i].append(strip(shown.lines[i]));
+  });
+  return body;
+}
+
 function result() {
   const translation = finished();
   if (!translation) return;
@@ -882,8 +984,10 @@ function result() {
   const uk = session.terms === 'UK' && !session.written;
   const full = session.written ? session.source : (uk ? `${UK_NOTE}\n\n` : '') + translation.plain;
   const parts = session.written ? writtenParts : rowParts;
+  const shown = shownPictures();
   // The name is already at the top.
-  const body = patternLines(translation.lines, (line, i) => el('section', { className: 'row-lines' }, ...parts(line), noteView(i, () => editNote(i, line, render))));
+  const body = patternLines(translation.lines, (line, i) => el('section', { className: 'row-lines' }, ...parts(line), strip(shown.lines[i]), noteView(i, () => editNote(i, line, render))));
+  withPictures(body, translation, shown);
   if (['H2', 'P'].includes(body[0]?.tagName) && body[0].textContent.trim().toLowerCase() === named(session).toLowerCase()) body.shift();
   const over = finishedAll({ total: session.count?.total ?? 0, done: session.count?.done ?? 0 });
   const copy = button('Copy all', async () => {
@@ -907,12 +1011,14 @@ function result() {
         button('Change the pattern', () => { dialog.close(); go('text'); }), copy,
         navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
         button('Print or save as PDF', askPrint),
+        button(gallery.list.length ? 'Replace the pictures from a PDF' : 'Add pictures from a PDF', () => { dialog.close(); addPictures(); }),
         canSpeak ? button(isAloud() ? 'Stop reading steps aloud' : 'Read steps aloud', () => {
           store('aloud', !isAloud());
           popup(named(session), el('p', {}, isAloud() ? 'In reading mode, each step is now read aloud as you get to it. Select Listen to hear it again.' : 'Steps are only read when you select Listen.'), button('OK', () => dialog.close()));
         }) : null), button('Close', () => dialog.close())))),
     details(),
     ...(uk ? [soft(UK_NOTE)] : []),
+    strip(shown.rest) ?? '',
     el('div', { className: 'lines' }, ...body),
     ...(!session.written && translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
 }
@@ -939,7 +1045,7 @@ function fit(translation) {
     Object.assign(session, { repeats: {}, places: {} });
     if (session.doneRowsFor !== rows) {
       const { done = 0, total = 0, here = '' } = session.count ?? {};
-      Object.assign(session, { done: resume(done, total, here).split(',').filter(Boolean).map(Number), working: -1 });
+      Object.assign(session, { done: resume((session.done ?? []).join(','), done, total, here).split(',').filter(Boolean).map(Number), working: -1 });
     }
   }
   Object.assign(session, { doneFor: all, doneRowsFor: rows });
@@ -1017,6 +1123,7 @@ function reading() {
 
   /** Only the row being worked is split into steps to follow. */
   const parts = session.written ? writtenParts : rowParts;
+  const shown = shownPictures();
   const draw = i => {
     const line = translation.lines[i], card = cards[i];
     const active = i === now.next, done = session.done.includes(i);
@@ -1042,7 +1149,9 @@ function reading() {
     // The row's note, and a quiet way to skip the rest of it. Left out when the big button does the same.
     const button_ = session.written ? here.written : here.next;
     const noting = () => editNote(i, line, () => draw(i));
-    const skip = [noteView(i, noting) ?? button('Add a note', noting, 'skip'),
+    // The pictures for the step being worked are beside it. The others wait at the end of the row.
+    const beside = session.written ? [] : shown.steps?.[i]?.[here.step] ?? [];
+    const skip = [strip(shown.lines[i]?.filter(number => !beside.includes(number))) ?? '', noteView(i, noting) ?? button('Add a note', noting, 'skip'),
       ...(button_.startsWith('Finish') ? [] : [button(`Mark ${here.name} done`, () => finishRow(i), 'skip')])];
     if (session.written) {
       const [name, body] = writtenParts(line);
@@ -1053,7 +1162,7 @@ function reading() {
         ...counters.flatMap(({ caption, bar }) => [caption ? soft(caption) : null, bar]).filter(Boolean), ...skip);
       return;
     }
-    const [name, ...rest] = rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar));
+    const [name, ...rest] = rowParts(line, n => [n === here.step ? strip(beside) : null, ...counters.filter(c => c.last === n).map(c => c.bar)].filter(Boolean));
     const listen = canSpeak ? button('Listen', sayAgain, 'finish') : null;
     listen?.setAttribute('aria-label', `Listen to ${line.label}`);
     card.replaceChildren(el('div', { className: 'name-row' }, ...[name, listen].filter(Boolean)), ...rest.filter(Boolean), ...skip);
@@ -1094,9 +1203,11 @@ function reading() {
     const card = cards[now.next], step = card?.querySelector('.current');
     if (!step) return;
     const box = step.getBoundingClientRect(), bottom = window.innerHeight - 110;
-    if (box.top > 135 && box.bottom < bottom) return;
+    // With its pictures, if there are any.
+    const end = (step.nextElementSibling?.matches('.pictures') ? step.nextElementSibling.getBoundingClientRect() : box).bottom;
+    if (box.top > 135 && end < bottom) return;
     const top = card.getBoundingClientRect().top;
-    if (box.bottom - top + 90 < bottom) topOf(card).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (end - top + 90 < bottom) topOf(card).scrollIntoView({ block: 'start', behavior: 'smooth' });
     else window.scrollBy({ top: box.top - 170, behavior: 'smooth' });
   };
   const jump = button('My row', () => topOf(cards[now.next])?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -1116,12 +1227,12 @@ function reading() {
     ...(started(session) ? [] : [soft(`The button at the bottom always says what it will do. ${session.written ? 'Select any row to work on it, or Explain to see it in plain words.' : 'Select any step to move there, or any row to work on it.'}`)]),
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
-    el('div', { className: 'lines' }, ...patternLines(translation.lines, (line, i) => {
+    el('div', { className: 'lines' }, ...withPictures(patternLines(translation.lines, (line, i) => {
       // Stitch descriptions are not rows, so there is nothing to follow.
-      if (!line.rows) return el('section', { className: 'row-lines' }, ...parts(line));
+      if (!line.rows) return el('section', { className: 'row-lines' }, ...parts(line), strip(shown.lines[i]));
       cards[i] = el('div', { className: 'step' });
       return cards[i];
-    })), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
+    }), translation, shown)), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
   update();
   save();
   if (isAloud()) sayAgain();

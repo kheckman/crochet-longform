@@ -16,7 +16,7 @@ final class Guide {
     private static final int LONGEST_SHORT_MEANING = 60;
     private static final Pattern NEW_ITEM = Pattern.compile("[,;]\\s*(?=[A-Za-z][\\w -]{0,12}(?:\\(s\\))?\\s*(?:=|:|\\s-\\s|-(?=[a-z]{4})))");
     private static final Pattern ITEM = Pattern.compile(
-            "^(?<key>[A-Za-z][\\w /-]{0,24}?)\\s*(?:\\((?<alias>[^)]{1,12})\\))?\\s*(?:=|:|\\s-\\s|-(?=[a-z]{4})|(?<=\\))-)\\s*(?<text>\\S.*)$");
+            "^(?<key>[A-Za-z][\\w /-]{0,24}?|[A-Za-z][\\w /-]{25,39}(?=\\s*\\())\\s*(?:\\((?<alias>[^)]{1,12})\\))?\\s*(?:=|:|\\s-\\s|-(?=[a-z]{4})|(?<=\\))-)\\s*(?<text>\\S.*)$");
     /** "chain (ch)" and nothing else. */
     private static final Pattern NAMED = Pattern.compile("^(?<text>[A-Za-z][A-Za-z -]{2,40}) \\((?<key>[A-Za-z][A-Za-z ]{0,7})\\)$");
     private static final Pattern BRACKETS = Pattern.compile("^(?<key>[A-Za-z][\\w-]{0,8})\\s*\\((?<text>[a-z][a-z -]{3,})\\)$");
@@ -171,7 +171,7 @@ final class Guide {
             return;
         }
         // "Cluster (cl)" names the short form second. "sc (US)" does not.
-        boolean hasAlias = alias != null && alias.matches("[A-Za-z0-9 -]{1,8}") && !alias.matches("(?i)us|uk");
+        boolean hasAlias = alias != null && alias.matches("[A-Za-z0-9 -]{1,12}") && !alias.matches("(?i)us|uk");
         if (text.length() > LONGEST_SHORT_MEANING || text.contains(". ")) {
             descriptions.put(key, text);
             lastDescription = key;

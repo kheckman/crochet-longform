@@ -21,6 +21,8 @@ public final class Translator {
     private static final Pattern R_ROUND = Pattern.compile(
             "\\b(rounds?|rnds?|rds?|around|magic|mr)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern GLUED = Pattern.compile("(.*[.!)]) ([^.,;:*()\\[\\]]{2,40} (?:section|part|border|panel|stripe):)", Pattern.CASE_INSENSITIVE);
+    /** "...on hook. front post double crochet (fpdc): Yarn over" is where the next stitch begins. */
+    private static final Pattern NEXT_STITCH = Pattern.compile("(?<=[.)]) (?=[a-z][a-z ]{2,40} \\([a-z ]{1,30}\\): ?[A-Z])");
     /** A line that can only go on with the row above it. */
     private static final Pattern GOES_ON = Pattern.compile("(last|final) (st|sts|stitch|stitches|sc|hdc|dc|tr)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern R_ROW = Pattern.compile("\\b(rows?|turn|across)\\b", Pattern.CASE_INSENSITIVE);
@@ -224,7 +226,8 @@ public final class Translator {
             Matcher title = GLUED.matcher(text);
             boolean glued = title.matches() && PatternText.isRow(text)
                     && !options.decisions.containsKey(Translation.ROW_CHOICE + text.toLowerCase());
-            out.append(out.length() == 0 ? "" : "\n").append(glued ? title.group(1) + "\n" + title.group(2) : line);
+            out.append(out.length() == 0 ? "" : "\n").append(glued ? title.group(1) + "\n" + title.group(2)
+                    : PatternText.isRow(text) ? line : NEXT_STITCH.matcher(line).replaceAll("\n"));
         }
         return out.toString();
     }

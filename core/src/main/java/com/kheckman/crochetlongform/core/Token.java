@@ -14,6 +14,7 @@ final class Token {
             "(?<dstar>\\*\\*)|(?<star>\\*)|(?<open>[\\[({])|(?<close>[\\])}])"
             // Likely scanning mistakes stay whole, so they can be flagged.
             + "|(?<scan>\\b(?:5c|5t|5ts|5p|h?d0|hclc|5l)\\b)"
+            + "|(?<picture>" + Labels.NAMED + ")"
             + "|(?<hdcslst>\\bhdc[ -]sl\\.?[ -]?sts?\\b)"
             + "|(?<slst>\\bsl\\.?[ -]?sts?\\b\\.?)"
             + "|(?<full>\\b(?:half double|half treble|double treble|single|double|treble) crochets?\\b(?! (?:st|stitch)))"

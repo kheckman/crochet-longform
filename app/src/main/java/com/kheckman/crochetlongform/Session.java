@@ -152,9 +152,7 @@ final class Session {
             repeats.clear();
             places.clear();
             if (doneRowsFor != rows) {
-                int before = doneRows;
-                done.clear();
-                Carry.resume(result, done, before, totalRows, here);
+                Carry.resume(result, done, doneRows, totalRows, here);
                 working = -1;
             }
         }
@@ -173,6 +171,10 @@ final class Session {
     /** Changes whenever this pattern is saved or another becomes the current one. */
     String stamp() {
         return id + "-" + updated;
+    }
+
+    String id() {
+        return id;
     }
 
     /** The built-in sample, ready to follow. */
@@ -298,6 +300,7 @@ final class Session {
 
     void delete(Context context) {
         file(context, id).delete();
+        Album.delete(context, id);
         if (store(context).getString(CURRENT, "").equals(id)) {
             store(context).edit().remove(CURRENT).apply();
         }

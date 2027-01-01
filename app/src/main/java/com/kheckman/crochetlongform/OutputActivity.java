@@ -2,15 +2,18 @@ package com.kheckman.crochetlongform;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.print.PrintAttributes;
@@ -23,6 +26,7 @@ import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -34,6 +38,8 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -41,6 +47,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.kheckman.crochetlongform.core.Issue;
+import com.kheckman.crochetlongform.core.Pictures;
 import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.PrintPage;
 import com.kheckman.crochetlongform.core.Progress;
@@ -50,7 +57,13 @@ import com.kheckman.crochetlongform.core.Speech;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -67,6 +80,8 @@ public final class OutputActivity extends Activity {
     private static final String VOLUME = "volume_steps";
     private static final String ALOUD = "read_aloud";
     private static final int ANSWER = 1;
+    private static final int PICK_PDF = 2;
+    private static final int PICTURES = 3;
 
     /** The colors of reading mode. Light is cream with dark brown, which is gentler than black on white. */
     private enum Look {
@@ -93,6 +108,9 @@ public final class OutputActivity extends Activity {
     }
 
     private Look look = Look.DARK;
+    /** The pattern's pictures, and the lines they belong to. */
+    private Album album;
+    private Pictures.Shown shown;
     private Session session;
     private Translation result;
     private boolean reading;
@@ -134,6 +152,8 @@ public final class OutputActivity extends Activity {
             return;
         }
         session.fit(result);
+        album = Album.load(this, session.id());
+        shown = Pictures.arrange(album.pictures, result);
 
         setContentView(R.layout.activity_output);
         ((TextView) findViewById(R.id.title)).setText(session.title(this));
@@ -157,6 +177,7 @@ public final class OutputActivity extends Activity {
                     LinearLayout box = (LinearLayout) viewOf(i);
                     box.removeAllViews();
                     fillText(box, result.lines.get(i));
+                    addPictures(box, shown.lines.get(i));
                 }
             }
             scroll.post(() -> scroll.scrollTo(0, place));
@@ -270,6 +291,10 @@ public final class OutputActivity extends Activity {
                 explaining = -1;
             }
             recreate();
+        } else if (requestCode == PICK_PDF && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            getPictures(data.getData());
+        } else if (requestCode == PICTURES && resultCode == RESULT_OK) {
+            recreate();
         }
     }
 
@@ -326,13 +351,14 @@ public final class OutputActivity extends Activity {
 
     private void more() {
         int[] labels = {R.string.review, R.string.print, R.string.copy_all, R.string.share,
+                album.pictures.isEmpty() ? R.string.pictures_add : R.string.pictures_replace,
                 isAloud() ? R.string.aloud_stop : R.string.aloud_use, usesVolume() ? R.string.volume_stop : R.string.volume_use};
         Runnable[] actions = {
                 () -> {
                     openReview(Session.STEP_SOURCE);
                     finish();
                 },
-                this::askPrint, this::copy, this::share,
+                this::askPrint, this::copy, this::share, this::pickPdf,
                 () -> choose(ALOUD, !isAloud(), R.string.aloud_on, R.string.aloud_off),
                 () -> choose(VOLUME, !usesVolume(), R.string.volume_on, R.string.volume_off)};
         String[] names = new String[labels.length];
@@ -617,6 +643,12 @@ public final class OutputActivity extends Activity {
         if (hasUkNote()) {
             Screen.addText(lines, getString(R.string.uk_note), 16, R.color.text_secondary, 12);
         }
+        if (!on && !shown.rest.isEmpty()) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            lines.addView(box);
+            addPictures(box, shown.rest);
+        }
         boolean marked = false;
         for (int i = 0; i < result.lines.size(); i++) {
             Translation.Line line = result.lines.get(i);
@@ -625,6 +657,10 @@ public final class OutputActivity extends Activity {
                     && line.steps.get(0).text.trim().equalsIgnoreCase(session.title(this))) {
                 // The name is already at the top.
                 viewOf(0).setVisibility(View.GONE);
+            }
+            if (shown.hidden.contains(i)) {
+                // These captions are under their pictures.
+                viewOf(i).setVisibility(View.GONE);
             }
             marked |= line.hasMarks();
         }
@@ -666,6 +702,7 @@ public final class OutputActivity extends Activity {
             return;
         }
         fillText(box, line);
+        addPictures(box, shown.lines.get(index));
         if (line.rows > 0) {
             addNote(box, index);
         }
@@ -738,10 +775,13 @@ public final class OutputActivity extends Activity {
                 }
                 addCounter(box, index, repeats, i);
             }
+            addPictures(box, shown.lines.get(index));
             addFinish(box, index);
             return;
         }
         Place place = place(index);
+        // The pictures for the step being worked are beside it. The others wait at the end of the row.
+        List<Integer> beside = new ArrayList<>();
         for (int i = 0; i < line.steps.size(); i++) {
             Translation.Step step = line.steps.get(i);
             TextView view = addText(box, line, i, i + 1, false, false);
@@ -755,6 +795,8 @@ public final class OutputActivity extends Activity {
                 view.setSelected(true);
                 view.setContentDescription(getString(R.string.step_current, step.text));
                 currentStep = view;
+                beside = shown.steps.get(index).isEmpty() ? beside : shown.steps.get(index).get(i);
+                addPictures(box, beside);
             } else if (place.isPassed(i)) {
                 view.setTextColor(look.dim);
             }
@@ -774,6 +816,9 @@ public final class OutputActivity extends Activity {
         if (!line.count.isEmpty()) {
             addText(box, line, line.steps.size(), line.steps.size(), false, true);
         }
+        List<Integer> others = new ArrayList<>(shown.lines.get(index));
+        others.removeAll(beside);
+        addPictures(box, others);
         addFinish(box, index);
     }
 
@@ -791,6 +836,91 @@ public final class OutputActivity extends Activity {
         if (!after(row).isFinished()) {
             box.addView(quietLink(getString(R.string.mark_done, place(row).rowName()), () -> finishRow(row)));
         }
+    }
+
+    // ---- Pictures ----------------------------------------------------------------
+
+    /** Adds small pictures side by side. Tapping one opens it larger. */
+    private void addPictures(LinearLayout box, List<Integer> numbers) {
+        if (numbers.isEmpty()) {
+            return;
+        }
+        LinearLayout row = new LinearLayout(this);
+        int height = Screen.dp(this, reading ? 150 : 120);
+        for (int number : numbers) {
+            Bitmap bitmap = album.small(number, height);
+            if (bitmap == null) {
+                continue;
+            }
+            Pictures.Picture picture = album.pictures.get(number);
+            String name = (picture.label + " " + picture.caption).trim();
+            int width = Math.min(Screen.dp(this, 260), Math.max(Screen.dp(this, 72), bitmap.getWidth() * height / Math.max(1, bitmap.getHeight())));
+            LinearLayout one = new LinearLayout(this);
+            one.setOrientation(LinearLayout.VERTICAL);
+            one.setContentDescription(getString(R.string.picture_open, name.isEmpty() ? getString(R.string.picture_plain) : name));
+            one.setOnClickListener(view -> showPicture(number, name));
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(bitmap);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            one.addView(image, new LinearLayout.LayoutParams(width, height));
+            if (!name.isEmpty()) {
+                TextView caption = Screen.addText(one, name, 16, R.color.text, 4);
+                caption.setLayoutParams(new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT));
+                if (reading) {
+                    caption.setTextColor(look.soft);
+                }
+            }
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(Screen.dp(this, 12));
+            row.addView(one, params);
+        }
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.addView(row);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Screen.dp(this, 12);
+        box.addView(strip, params);
+    }
+
+    private void showPicture(int number, String name) {
+        ImageView image = new ImageView(this);
+        image.setImageBitmap(album.large(number));
+        image.setAdjustViewBounds(true);
+        image.setContentDescription(name);
+        int pad = Screen.dp(this, 12);
+        image.setPadding(pad, pad, pad, 0);
+        new AlertDialog.Builder(this).setTitle(name.isEmpty() ? null : name).setView(image).setPositiveButton(R.string.close, null).show();
+    }
+
+    private void pickPdf() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), PICK_PDF);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.no_picker, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Copies the PDF first, because access to it ends with this screen. */
+    private void getPictures(Uri source) {
+        File copy = new File(getCacheDir(), "pictures.pdf");
+        new Thread(() -> {
+            boolean copied = false;
+            try (InputStream in = getContentResolver().openInputStream(source)) {
+                copied = in != null && Files.copy(in, copy.toPath(), StandardCopyOption.REPLACE_EXISTING) > 0;
+            } catch (IOException | RuntimeException e) {
+                Log.w("Crochet", "Could not copy the PDF", e);
+            }
+            boolean ready = copied;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (ready) {
+                    startActivityForResult(PicturesActivity.open(this, copy, session.id(), true), PICTURES);
+                } else {
+                    Toast.makeText(this, R.string.pictures_failed, Toast.LENGTH_LONG).show();
+                }
+            });
+        }).start();
     }
 
     private TextView addText(LinearLayout box, Translation.Line line, int from, int to, boolean named, boolean counted) {
@@ -1095,10 +1225,13 @@ public final class OutputActivity extends Activity {
         View box = viewOf(progress.next);
         int step = lines.getTop() + box.getTop() + currentStep.getTop();
         int top = scroll.getScrollY();
-        boolean seen = step > top + Screen.dp(this, 56) && step + currentStep.getHeight() < top + scroll.getHeight() - Screen.dp(this, 24);
+        // With its pictures, if there are any.
+        View after = ((LinearLayout) box).getChildAt(((LinearLayout) box).indexOfChild(currentStep) + 1);
+        int height = after instanceof HorizontalScrollView ? after.getBottom() - currentStep.getTop() : currentStep.getHeight();
+        boolean seen = step > top + Screen.dp(this, 56) && step + height < top + scroll.getHeight() - Screen.dp(this, 24);
         if (!seen) {
             int start = lines.getTop() + topOf(progress.next) - Screen.dp(this, 8);
-            boolean fits = step + currentStep.getHeight() - start < scroll.getHeight() - Screen.dp(this, 24);
+            boolean fits = step + height - start < scroll.getHeight() - Screen.dp(this, 24);
             scroll.smoothScrollTo(0, Math.max(0, fits ? start : step - Screen.dp(this, 90)));
         }
     }

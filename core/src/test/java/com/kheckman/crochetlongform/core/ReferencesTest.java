@@ -116,6 +116,18 @@ public final class ReferencesTest {
         Check.equal(false, Carry.resume(result, done, 2, 9, "Rows 4 to 9 of 9"));
         Check.equal(false, Carry.resume(result, done, 3, 12, "Rows 4 to 9 of 12"));
         Check.equal(0, done.size());
+        // Rows done out of order are found when lines were added above them.
+        done.addAll(Arrays.asList(4, 5, 8));
+        Check.equal(true, Carry.resume(result, done, 3, 9, "Row 5 of 9"));
+        Check.equal("[1, 2, 5]", done.toString());
+    }
+
+    public void testLongStitchNamesInTheGuide() {
+        String text = Translator.translate("Abbreviations\nslip stitch (sl st): Insert hook, yarn over and pull the loop through everything that is there on the hook.\n"
+                + "half double crochet slip stitch (hdc sl st): Yarn over and insert hook, yarn over and pull the loop through everything on the hook. "
+                + "front post double crochet (fpdc): Yarn over and insert hook around the post, then finish it like any other double crochet.\n\nRow 1: Hdc sl st, fpdc, sl st.", new Options()).plainText();
+        Check.equal(true, text.contains("Half double crochet slip stitch:\n"));
+        Check.equal(true, text.contains("Front post double crochet:\n"));
     }
 
     public void testWordsFromARealBlanket() {

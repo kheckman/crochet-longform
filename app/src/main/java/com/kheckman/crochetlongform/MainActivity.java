@@ -43,6 +43,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final int PICK_FILES = 1;
     private static final int IMPORT = 4;
+    private static final int PICTURES = 5;
     private static final int TAKE_PHOTO = 3;
     private static final int PREVIEW_TEXT = 1500;
     private static final String HANDLED = "handled";
@@ -183,6 +184,9 @@ public final class MainActivity extends Activity {
             receive(data);
         } else if (requestCode == IMPORT && resultCode == RESULT_OK) {
             pick("application/pdf", false);
+        } else if (requestCode == PICTURES) {
+            // With or without pictures, go on to the pattern.
+            openSession();
         }
     }
 
@@ -531,7 +535,12 @@ public final class MainActivity extends Activity {
                 post(id, () -> {
                     if (pdf.hasPattern) {
                         pageDone("");
-                        review(Session.start(pdf, name));
+                        Session session = Session.open(this, Session.start(pdf, name));
+                        if (Album.exists(this, session.id())) {
+                            openSession();
+                        } else {
+                            startActivityForResult(PicturesActivity.open(this, file, session.id(), false), PICTURES);
+                        }
                     } else if (pdf.full.trim().length() < 200) {
                         // Scanned pages hold no text, or only a stray line or two.
                         pageDone("");

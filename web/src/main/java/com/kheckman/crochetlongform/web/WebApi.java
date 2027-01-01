@@ -11,6 +11,7 @@ import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.PhotoCheck;
 import com.kheckman.crochetlongform.core.PhotoText;
 import com.kheckman.crochetlongform.core.Place;
+import com.kheckman.crochetlongform.core.Pictures;
 import com.kheckman.crochetlongform.core.PrintPage;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
@@ -142,15 +143,28 @@ public final class WebApi {
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
     }
 
+    /** Names the pictures of a PDF. See Pictures. */
+    @JSExport
+    public static String describe(String layout) {
+        StringBuilder out = new StringBuilder("[");
+        for (Pictures.Picture picture : Pictures.describe(layout)) {
+            comma(out).append("{\"label\":").append(quote(picture.label)).append(",\"caption\":").append(quote(picture.caption))
+                    .append(",\"near\":").append(quote(picture.near)).append('}');
+        }
+        return out.append(']').toString();
+    }
+
+    /** Where the pictures go in the last pattern translated. */
+    @JSExport
+    public static String arrange(String pictures) {
+        Pictures.Shown shown = Pictures.arrange(Pictures.read(pictures), last);
+        return "{\"lines\":" + shown.lines + ",\"hidden\":" + shown.hidden + ",\"rest\":" + shown.rest + ",\"steps\":" + shown.steps + "}";
+    }
+
     /** Moves progress kept before repeated rows were written out one by one. See Carry. */
     @JSExport
     public static String carry(String ticked, String repeats, String notes, int working) {
-        Set<Integer> done = new TreeSet<>();
-        for (String number : ticked.split(",")) {
-            if (!number.isEmpty()) {
-                done.add(Integer.parseInt(number));
-            }
-        }
+        Set<Integer> done = numbers(ticked);
         Map<String, String> counts = new TreeMap<>();
         read(repeats, counts);
         Map<String, String> kept = new TreeMap<>();
@@ -161,10 +175,20 @@ public final class WebApi {
 
     /** The lines that are done, as "1,2", if the place shown to the user can be found again. See Carry. */
     @JSExport
-    public static String resume(int done, int total, String here) {
-        Set<Integer> ticked = new TreeSet<>();
+    public static String resume(String before, int done, int total, String here) {
+        Set<Integer> ticked = numbers(before);
         Carry.resume(last, ticked, done, total, here);
         return ticked.toString().replaceAll("[\\[\\] ]", "");
+    }
+
+    private static Set<Integer> numbers(String list) {
+        Set<Integer> out = new TreeSet<>();
+        for (String number : list.split(",")) {
+            if (!number.isEmpty()) {
+                out.add(Integer.parseInt(number));
+            }
+        }
+        return out;
     }
 
     private static String map(Map<String, String> values) {
