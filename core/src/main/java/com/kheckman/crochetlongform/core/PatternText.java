@@ -10,9 +10,9 @@ public final class PatternText {
     enum Section { PATTERN, GUIDE, MATERIALS, NOTES }
 
     static final Pattern ROW = Pattern.compile(
-            "^(?:(?<word>rows?|rounds?|rnds?|rds?|r)\\.?\\s*#?(?<nums>\\d+(?:\\s*(?:-|,|&|to|and|through|thru)\\s*(?:rows?|rounds?|rnds?|rds?|r)?\\s*\\d+\\b"
+            "^(?:(?:(?<zone>border|edging|trim|body|brim|band|sleeve|hem|crown|cuff|ribbing) )?(?<word>rows?|rounds?|rnds?|rds?|r)\\.?\\s*#?(?<nums>\\d+(?:\\s*(?:-|,|&|to|and|through|thru)\\s*(?:rows?|rounds?|rnds?|rds?|r)?\\s*\\d+\\b"
             // "Rnd 1 - 6 sc" is round 1 with 6 stitches, not rounds 1 to 6.
-            + "(?!\\s*(?:sc|hdc|dc|tr|htr|dtr|ch|sl|inc|dec|sts?|x)\\b))*)"
+            + "(?!\\s*(?:sc|hdc|dc|tr|htr|dtr|ch|sl|inc|dec|sts?|x)\\b))*)(?:\\s+(?:and on(?:wards?)?|and up|onwards?)\\b)?"
             + "|(?<other>(?:next|foundation|set-?up|first|last|joining|border|edging) (?:rows?|rounds?|rnds?))"
             + "|(?<item>\\d{1,3})(?=[.):]\\s))"
             + "\\s*(?<side>\\((?:rs|ws|right side|wrong side)\\))?\\s*(?:[.):-]+\\s*|(?=[\\s(\\[*])|$)",
@@ -35,8 +35,9 @@ public final class PatternText {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern FINISH = Pattern.compile(
             "\\b(fasten off|weave in|finish off|sew|stuff|fo)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MATERIALS_ALONE = Pattern.compile("(?i)(materials|supplies|you will need|what you need|materials needed):?");
     private static final Pattern STITCHES = Pattern.compile(
-            "\\b\\d*(sc|hdc|dc|htr|tr|ch|sl st|inc|dec|sts?|rep|mr|sc\\d+tog|(?:single|double|treble) crochet|stitch(?:es)?|chain)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b\\d*(sc|hdc|dc|htr|tr|ch|sl st|inc|dec|sts?|rep|mr|ch\\d+|sc\\d+tog|(?:single|double|treble) crochet|stitch(?:es)?|chain)\\b", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern UNFINISHED = Pattern.compile(
             "(?i).*([,;*\\[(]|[^-]-|\\b(in|into|and|then|next|from|to|of|the|x|rep|each|with))");
@@ -143,9 +144,22 @@ public final class PatternText {
 
         int start = firstRow;
         for (int i = 0; i < firstRow; i++) {
-            if (sectionOf(Token.normalize(raw[i])) != null) {
+            // Blogs list yarns with their own "Hook: 5 mm" long before the pattern's "Materials".
+            if (start < firstRow && MATERIALS_ALONE.matcher(Token.normalize(raw[i])).matches()) {
                 start = i;
                 break;
+            }
+            if (start < firstRow) {
+                if (sectionOf(Token.normalize(raw[i])) == Section.GUIDE) {
+                    break;
+                }
+                continue;
+            }
+            if (sectionOf(Token.normalize(raw[i])) != null) {
+                start = i;
+                if (sectionOf(Token.normalize(raw[i])) == Section.GUIDE || MATERIALS_ALONE.matcher(Token.normalize(raw[i])).matches()) {
+                    break;
+                }
             }
         }
         // Without a heading, keep a part name or foundation chain just above the first row.

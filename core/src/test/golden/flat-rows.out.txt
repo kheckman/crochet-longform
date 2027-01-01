@@ -26,7 +26,7 @@ Row 2 (right side)
     - Chain 1
     - Skip the next stitch
     - Single crochet in the next stitch
-  - Single crochet in the last stitch, then Turn
+  - Single crochet in the last stitch, then turn
   = 24 stitches
 Row 3
   - Chain 3 (counts as first double crochet)

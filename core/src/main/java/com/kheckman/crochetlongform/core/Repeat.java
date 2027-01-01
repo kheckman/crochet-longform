@@ -9,6 +9,8 @@ import java.util.regex.Pattern;
 public final class Repeat {
     private static final int MOST = 999;
     private static final Pattern MORE = Pattern.compile("Do this once, then (\\d{1,3}) more times?:");
+    /** "Repeat Rows 2-5 twelve times (13 stripes):" */
+    private static final Pattern ROWS = Pattern.compile("(?i)(?:continue to )?repeat (?:rows?|rounds?) [\\d ,&-]+(?:and \\d+ )?(?:(?:for )?(\\w+) (?:more )?times|twice)\\b.*");
     private static final Pattern TIMES = Pattern.compile("Do this (\\d{1,3}) times?:|.*\\((\\d{1,3}) times\\)");
 
     /** Position of the step that says how often, or -1 for a line that covers several rows. */
@@ -59,6 +61,10 @@ public final class Repeat {
     }
 
     private static int times(Translation.Step step) {
+        Matcher rows = ROWS.matcher(step.text);
+        if (step.header && rows.matches()) {
+            return rows.group(1) == null ? 2 : Token.numberOf(rows.group(1));
+        }
         Matcher more = MORE.matcher(step.text);
         if (step.header && more.matches()) {
             return Integer.parseInt(more.group(1)) + 1;

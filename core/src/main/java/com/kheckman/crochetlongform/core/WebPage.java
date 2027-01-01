@@ -52,21 +52,23 @@ public final class WebPage {
 
     public static WebPage read(String html) {
         Node page = Html.parse(html);
-        WebPage read = read(page);
+        WebPage read = read(page, clean());
+        // Some pages give the pattern itself a name that looks like clutter or comments.
+        read = read.hasPattern ? read : read(page, WebPage::isForm);
         if (read.hasPattern) {
             read.addPictures(page);
         }
         return read;
     }
 
-    private static WebPage read(Node page) {
+    private static WebPage read(Node page, Html.Filter clean) {
         String title = "";
         Node named = find(page, "title");
         if (named != null) {
             title = Html.decode(raw(named)).replaceAll("\\s+", " ").trim();
         }
 
-        String best = article(page);
+        String best = article(page, clean);
         int score = PatternText.score(best);
         String data = structured(page);
         // A card or data block holds only the pattern, so prefer it unless it is missing a good part.
@@ -347,8 +349,7 @@ public final class WebPage {
     // ---- Article text ------------------------------------------------------------
 
     /** Narrows the page to the smallest element that still holds the whole pattern. */
-    private static String article(Node page) {
-        Html.Filter clean = clean();
+    private static String article(Node page, Html.Filter clean) {
         Node node = page;
         String text = Html.text(node, clean);
         int score = PatternText.score(text);
@@ -391,15 +392,19 @@ public final class WebPage {
         };
     }
 
+    private static boolean isForm(Node node) {
+        return node.tag.equals("footer") || node.tag.equals("form") || node.attribute("class").contains("comment-list");
+    }
+
     private static boolean isComments(Node node) {
-        return isPart(node) && (COMMENTS.matcher(node.attribute("class")).find() || COMMENTS.matcher(node.attribute("id")).find());
+        return isPart(node) && !node.attribute("class").matches("(?s).*\\b(no-comments|comments-(open|closed|off)|has-comments)\\b.*") && (COMMENTS.matcher(node.attribute("class")).find() || COMMENTS.matcher(node.attribute("id")).find());
     }
 
     private static boolean isClutter(Node node) {
         if (node.tag.equals("footer") || node.tag.equals("aside") || node.tag.equals("form")) {
             return true;
         }
-        return isPart(node) && (CLUTTER.matcher(node.attribute("class")).find() || CLUTTER.matcher(node.attribute("id")).find()
+        return isPart(node) && !node.attribute("class").matches("(?s).*\\belementor-(widget-(text-editor|heading|image|accordion|toggle|tabs)|element)\\b.*") && (CLUTTER.matcher(node.attribute("class")).find() || CLUTTER.matcher(node.attribute("id")).find()
                 || "none".equals(node.attribute("style").replaceAll("(?s).*display\\s*:\\s*(\\w+).*", "$1")));
     }
 

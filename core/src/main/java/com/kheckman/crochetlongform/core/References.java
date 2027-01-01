@@ -30,6 +30,7 @@ final class References {
     private static final Pattern CHAIN_AT_END = Pattern.compile("(?i)(?:except|but)(?: that you)? chain (\\d+)(?: at (?:the )?end(?: of (?:the )?(?:row|round))?)?"
             + "(?: (?:rather than|instead of) (?:chain )?(\\d+))?(?: and turn|, then turn)?\\.?");
     private static final Pattern CHAIN_TURN = Pattern.compile("(?i)chain (\\d+)(,? (?:then|and) turn.*)?");
+    private static final Pattern COLOR = Pattern.compile("(?i)(with|using|in) (colou?r|yarn|main|contrast)\\b.{0,25}|(with|using) [A-Z]{1,2}");
     private static final Pattern PICTURE = Pattern.compile("(?i)\\(.*\\)\\.?|.*\\b(fig(ure)?s?|photos?|pictures?)\\b.*");
 
     private final List<Line> out = new ArrayList<>();
@@ -61,6 +62,9 @@ final class References {
     }
 
     private void add(Line line) {
+        if (afterColor(line)) {
+            return;
+        }
         String text = line.steps.isEmpty() ? "" : line.steps.get(0).text.replace('\u00A0', ' ');
         Matcher pointer = POINTER.matcher(text);
         boolean loose = line.type == LineType.TEXT && line.rows == 0;
@@ -87,6 +91,34 @@ final class References {
         } else {
             out.add(single(line, sources.get(0), rest));
         }
+    }
+
+    /** "With color C, repeat Rnd 2": the steps of round 2 in another color. */
+    private boolean afterColor(Line line) {
+        if (line.chosen || line.rows == 0 || line.steps.size() != 2 || !COLOR.matcher(line.steps.get(0).text).matches()) {
+            return false;
+        }
+        Matcher pointer = POINTER.matcher(line.steps.get(1).text.replace('\u00A0', ' '));
+        List<Integer> sources = pointer.matches() ? sources(pointer, line.part) : new ArrayList<>();
+        if (sources.size() != 1) {
+            return false;
+        }
+        Line source = out.get(sources.get(0));
+        List<Step> steps = new ArrayList<>();
+        steps.add(remark(line.steps, 0, 2));
+        steps.add(copy(line.steps.get(0), 0, true));
+        for (Step step : source.steps.subList(source.lead, source.steps.size())) {
+            if (step.depth > 0 || !COLOR.matcher(step.text).matches()) {
+                steps.add(copy(step, 0, false));
+            }
+        }
+        number(steps);
+        Line written = line.with(line.label, steps, line.count.isEmpty() ? source.count : line.count);
+        written.lead = 1;
+        written.behind = behind(source);
+        written.unclear.addAll(source.unclear);
+        out.add(written);
+        return true;
     }
 
     // ---- Finding the rows --------------------------------------------------------
@@ -163,7 +195,7 @@ final class References {
 
     private static List<Integer> numbers(String label) {
         List<Integer> out = new ArrayList<>();
-        if (!label.matches("(?i)(rows?|rounds?|.?R.?) ?\\d.*|\\d+.*")) {
+        if (!label.matches("(?i)([a-z]+ )?(rows?|rounds?|.?R.?) ?\\d.*|\\d+.*")) {
             return out;
         }
         Matcher number = NUMBERS.matcher(label);
@@ -242,7 +274,7 @@ final class References {
         rows.add(heading);
         boolean more = !rest.isEmpty() || line.steps.size() > 1;
         String current = heading(line.part);
-        String word = line.label.startsWith("Round") ? "Round" : line.label.startsWith("Row") ? "Row" : line.label.replaceAll("s? .*", "");
+        String word = line.label.replaceAll("s? \\d.*", "");
         String mark = line.mark.replaceAll("(?i)s?\\.?\\s*\\d.*", "");
         for (int i = 0; i < numbers.size(); i++) {
             int at = sources.get(i % sources.size());

@@ -1,6 +1,7 @@
 package com.kheckman.crochetlongform.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,6 +35,9 @@ final class Token {
             + "|(?<symbol>\\S)", WORDS);
 
     private static final Pattern ANGLE_COUNT = Pattern.compile("<(\\d[^<>]{0,30})>");
+    private static final Pattern APPROX = Pattern.compile("(?i)\\b(approx)\\.(?= )");
+    private static final String NUMBERS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty";
+    private static final Pattern SPELLED = Pattern.compile("^\\s*(?:border |edging )?(?:rows?|rounds?|rnds?) (" + NUMBERS.replace(' ', '|') + ")\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern SPACES = Pattern.compile(" {2,}");
 
     final Type type;
@@ -75,10 +79,22 @@ final class Token {
                 .replace('\u00D7', 'x').replace('\u2217', '*').replace('\u2022', ' ')
                 .replace("\u200B", "").replace("\u200C", "").replace("\u200D", "")
                 .replace("\uFEFF", "").replace("\u00AD", "");
+        plain = APPROX.matcher(plain).replaceAll("$1");
+        Matcher spelled = SPELLED.matcher(plain);
+        if (spelled.find()) {
+            // "Round One:" is round 1.
+            plain = plain.substring(0, spelled.start(1)) + numberOf(spelled.group(1)) + plain.substring(spelled.end(1));
+        }
         if (plain.indexOf('<') >= 0) {
             plain = ANGLE_COUNT.matcher(plain).replaceAll("($1)");
         }
         return plain.contains("  ") ? SPACES.matcher(plain).replaceAll(" ").trim() : plain.trim();
+    }
+
+    /** 3 from "three" or "3", or 0. */
+    static int numberOf(String word) {
+        int at = Arrays.asList(NUMBERS.split(" ")).indexOf(word.toLowerCase());
+        return at >= 0 ? at + 1 : word.matches("\\d{1,4}") ? Integer.parseInt(word) : 0;
     }
 
     static List<Token> read(String line) {

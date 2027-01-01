@@ -479,6 +479,11 @@ final class RowParser {
                 repeat(out, sequence(open + 1, close), times);
                 return;
             }
+            if (place == null && tokens.get(open + 1).is("in") && open > 0 && !isSeparator(open - 1) && known(open + 1, close)) {
+                // "chain 30 (in 4th chain from hook dc) dc in every chain"
+                out.addAll(sequence(open + 1, close));
+                return;
+            }
             String key = "group:" + original.toLowerCase();
             if (options.decisions.containsKey(key) || !known(open + 1, close)) {
                 sequence(open + 1, close);
@@ -594,7 +599,7 @@ final class RowParser {
 
     private boolean known(int from, int to) {
         for (int i = from; i < to; i++) {
-            if (type(i) == Type.WORD && glossary.find(tokens.get(i).text) == null && !BuiltIn.isEnglish(tokens.get(i).text)) {
+            if (type(i) == Type.WORD && !tokens.get(i).text.matches("(?i)\\d+(st|nd|rd|th)") && glossary.find(tokens.get(i).text) == null && !BuiltIn.isEnglish(tokens.get(i).text)) {
                 return false;
             }
         }
@@ -605,7 +610,7 @@ final class RowParser {
     private boolean isNote(int from, int to) {
         for (int i = from; i < to; i++) {
             if (tokens.get(i).isAny("counts", "count", "counted", "not", "is", "are", "optional", "made", "if", "see",
-                    "note", "should", "will", "you", "called", "instead", "means", "here", "now", "aka", "reverse")) {
+                    "note", "should", "will", "you", "called", "instead", "means", "here", "now", "aka", "reverse", "created", "formed")) {
                 return true;
             }
         }
@@ -791,6 +796,12 @@ final class RowParser {
             }
             if (startsAction(at, end) && !isKind(at, Kind.CHAIN) && !isKind(at, Kind.SKIP)) {
                 out.add(Piece.phrase(action(end, place, null)));
+                // "In the next ch, make 2 dc in the same ch" names the place twice.
+                int after = at;
+                Place again = at < end && tokens.get(at).isAny("in", "into") ? place(end) : null;
+                if (again == null || !again.adjective.equals("same") || !again.rest.isEmpty()) {
+                    at = after;
+                }
                 return true;
             }
         }
@@ -844,6 +855,10 @@ final class RowParser {
         }
         if (place == null) {
             place = placeAfter(end);
+        }
+        if (place == null && after != null && count == null && e.text.startsWith("foundation ")) {
+            // "fhdc 81" makes its own stitches, so there are none to work into.
+            return "work " + after + " " + e.text;
         }
         if (loop == null) {
             loop = takeLoop(end, false);
@@ -1097,6 +1112,14 @@ final class RowParser {
             }
             return words(Wording.polish(inlineText(from, at)));
         }
+        if (t.is("both") && at + 1 < end && tokens.get(at + 1).is("through") || t.is("through") && at + 1 < end && tokens.get(at + 1).is("both")) {
+            // "4 sc both through leg and body"
+            int from = at;
+            while (at < end && type(at) == Type.WORD) {
+                at++;
+            }
+            return words(inlineText(from, at));
+        }
         if (t.isAny("in", "into", "on", "over", "to", "through")) {
             return place(end);
         }
@@ -1189,6 +1212,12 @@ final class RowParser {
         boolean named = false;
         while (at < end) {
             Token t = tokens.get(at);
+            if (t.text.matches("(?i)\\d+(st|nd|rd|th)") && at > from && tokens.get(at - 1).isAny("of", "the", "to")) {
+                // "into the top of the 1st sc made"
+                named = true;
+                at++;
+                continue;
+            }
             if (t.type == Type.NUMBER) {
                 // "in next st 2 dc in next" starts a new instruction at the number.
                 if (startsAction(at, end) || !named) {
@@ -1205,7 +1234,8 @@ final class RowParser {
                 }
             } else if (isActionAt(at)) {
                 boolean noun = !named || tokens.get(at - 1).isAny("of", "to", "between", "from", "the", "first", "last", "next", "prev",
-                        "same", "beg", "as", "and", "each", "turning", "corner", "into", "top");
+                        "same", "beg", "as", "and", "each", "turning", "corner", "into", "top")
+                        || tokens.get(at - 1).text.matches("(?i)\\d+(st|nd|rd|th)");
                 if (!noun) {
                     break;
                 }

@@ -26,7 +26,7 @@ final class Html {
 
     static {
         String[] names = ("amp & lt < gt > quot \" apos ' nbsp \u00A0 ndash \u2013 mdash \u2014 lsquo \u2018 rsquo \u2019 ldquo \u201C rdquo \u201D "
-                + "times \u00D7 hellip \u2026 bull \u2022 middot \u00B7 deg \u00B0 frac12 \u00BD frac14 \u00BC frac34 \u00BE copy \u00A9 reg \u00AE trade \u2122 "
+                + "rarr \u2192 larr \u2190 uarr \u2191 darr \u2193 hearts \u2665 check \u2713 frac13 \u2153 frac23 \u2154 frac18 \u215B times \u00D7 hellip \u2026 bull \u2022 middot \u00B7 deg \u00B0 frac12 \u00BD frac14 \u00BC frac34 \u00BE copy \u00A9 reg \u00AE trade \u2122 "
                 + "ast * lpar ( rpar ) lsqb [ rsqb ] lbrack [ rbrack ] num # comma , period . colon : semi ; plus + equals = minus \u2212 "
                 + "sbquo \u201A bdquo \u201E prime \u2032 Prime \u2033 eacute \u00E9 egrave \u00E8 uuml \u00FC ouml \u00F6 auml \u00E4 shy \u00AD zwnj \u200C zwj \u200D").split(" ");
         for (int i = 0; i + 1 < names.length; i += 2) {

@@ -18,6 +18,10 @@ import java.util.regex.Pattern;
 public final class Translator {
     private static final Pattern CHART = Pattern.compile(
             "\\b(stitch |symbol |crochet )?(charts?|diagrams?|graphs?)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ITEM = Pattern.compile("^(\\d{1,3})[.):]\\s");
+    private static final Pattern MORE_OF_ROW = Pattern.compile("^(ch|ss|sl st|sc|dc|tr|htr|hdc|\\d+\\s?(sc|dc|tr|htr|hdc|ch)|chain|turn|join|repeat|skip|work|in(to)? (the|next|each)|\\*)(\\b|\\d)", Pattern.CASE_INSENSITIVE);
+    /** "Ch - chain", outside a list with a heading. */
+    private static final Pattern MEANING = Pattern.compile("([A-Za-z]{1,5}|[Ss]l [Ss]t)\\s*(?:-|=|:)\\s*([A-Za-z -]{4,30})\\.?");
     private static final Pattern R_ROUND = Pattern.compile(
             "\\b(rounds?|rnds?|rds?|around|magic|mr)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern GLUED = Pattern.compile("(.*[.!)]) ([^.,;:*()\\[\\]]{2,40} (?:section|part|border|panel|stripe):)", Pattern.CASE_INSENSITIVE);
@@ -64,6 +68,10 @@ public final class Translator {
         final String key;
         /** What the user said this line is, or null. */
         String choice;
+        /** True if the row's name stood on a line of its own, so that its instructions can fill several. */
+        boolean open;
+        /** True for "3. Pull the thread" in a list of advice whose earlier numbers are no rows. */
+        boolean advice;
 
         SourceLine(Section section, String text, boolean item) {
             this.item = item;
@@ -73,7 +81,7 @@ public final class Translator {
         }
 
         boolean isRow() {
-            return choice == null ? PatternText.isRow(text) : choice.equals(Translation.IS_ROW);
+            return choice == null ? !advice && PatternText.isRow(text) : choice.equals(Translation.IS_ROW);
         }
     }
 
@@ -155,6 +163,8 @@ public final class Translator {
         List<SourceLine> lines = new ArrayList<>();
         Section section = Section.PATTERN;
         boolean gap = true;
+        // The last number of a list that is not made of rows, or 0.
+        int listed = 0;
         String[] raw = apart(source).split("\\r?\\n|\\r");
         for (int i = 0; i < raw.length; i++) {
             String text = Token.normalize(raw[i]);
@@ -203,19 +213,50 @@ public final class Translator {
                 }
                 section = Section.PATTERN;
             }
+            if (!row && section == Section.PATTERN && isMeaning(text) && guide.read(text, false)) {
+                gap = false;
+                continue;
+            }
             SourceLine last = lines.isEmpty() ? null : lines.get(lines.size() - 1);
             // Some pages put "Row 1" on a line of its own, above the instructions.
             boolean bare = last != null && last.choice == null && !row && section == Section.PATTERN && last.section == section && isBareHeader(last.text);
+            boolean more = last != null && last.open && last.choice == null && !row && section == Section.PATTERN && last.section == section
+                    && MORE_OF_ROW.matcher(text).find() && !text.endsWith(":") && text.length() < 400;
             if (bare) {
+                last.open = true;
                 last.text = last.text.replaceAll("[.:)\\s-]+$", "") + ": " + text;
+            } else if (more) {
+                last.text += (last.text.matches(".*[.!?]") ? " " : ". ") + text;
             } else if (!gap && !row && last != null && last.section == section && section == Section.PATTERN && continues(last.text, text)) {
                 last.text += " " + text;
             } else {
                 lines.add(new SourceLine(section, text, raw[i].trim().matches("(?s)[\\u2022\\u25CF\\u25AA\\u25E6\\u2023-]\\s.*")));
             }
+            Matcher item = ITEM.matcher(text);
+            if (item.find()) {
+                int number = Integer.parseInt(item.group(1));
+                SourceLine added = lines.get(lines.size() - 1);
+                added.advice = row && number > 1 && number == listed + 1;
+                listed = row && !added.advice ? 0 : number;
+            }
             gap = false;
         }
         return lines;
+    }
+
+    /** True for "Ch - chain" if that is what ch means anyway. */
+    private static boolean isMeaning(String text) {
+        Matcher m = MEANING.matcher(text);
+        if (!m.matches()) {
+            return false;
+        }
+        for (Terms terms : Terms.values()) {
+            Entry entry = BuiltIn.get(terms, m.group(1).toLowerCase());
+            if (entry != null && m.group(2).trim().toLowerCase().startsWith(entry.text.split(" ")[0])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Gives "Lace section:" its own line again where a PDF left it at the end of a row. */
@@ -357,7 +398,7 @@ public final class Translator {
             return;
         }
         Matcher header = PatternText.ROW.matcher(line.text);
-        if (PatternText.isRow(line.text) && header.find()) {
+        if (!line.advice && PatternText.isRow(line.text) && header.find()) {
             String label = label(header, letterR);
             // Laid out once every row has been read, so that they all use the same wording.
             Map<String, Issue> found = new LinkedHashMap<>();
@@ -441,7 +482,10 @@ public final class Translator {
             boolean spelledOut = entry == null || BuiltIn.isEnglish(token.text) || entry.key.equals(entry.text);
             if (!spelledOut) {
                 result.glossary.putIfAbsent(entry.key, entry);
-                out.append(text, from, token.start).append(entry.text);
+                boolean first = token.start == 0 || text.substring(0, token.start).matches("(?s).*[.!?:]\\s+");
+                // "2tr" has no space of its own.
+                String space = token.start > 0 && Character.isDigit(text.charAt(token.start - 1)) ? " " : "";
+                out.append(text, from, token.start).append(space).append(first ? Piece.capital(entry.text) : entry.text);
                 from = token.end;
             }
         }
@@ -459,12 +503,13 @@ public final class Translator {
             return Piece.capital(text) + side;
         }
         String word = header.group("word").toLowerCase();
+        String zone = header.group("zone") == null ? "" : header.group("zone").toLowerCase() + " ";
         String name = word.equals("r") ? letterR : word.startsWith("ro") && word.contains("w") ? "row" : "round";
         String numbers = header.group("nums").toLowerCase().replaceAll("rows?|rounds?|rnds?|rds?|r(?=\\s*\\d)", "")
                 .replaceAll("\\s*(-|\\bto\\b|\\bthrough\\b|\\bthru\\b)\\s*", " to ")
                 .replaceAll("\\s*(&|\\band\\b)\\s*", " and ").replaceAll("\\s+", " ").trim();
         boolean several = !numbers.matches("\\d+");
-        return Piece.capital(name) + (several ? "s " : " ") + numbers + side;
+        return Piece.capital(zone + name) + (several ? "s " : " ") + numbers + side;
     }
 
     private boolean isHeading(String text) {
