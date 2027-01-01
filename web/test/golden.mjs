@@ -80,7 +80,8 @@ if (JSON.parse(engine.progress('0', -1)).byRow !== 'Row 2 of 2') {
   console.log('FAIL progress');
 }
 engine.translate('Rnd 4: [inc, 2 sc] x 6 (24)', 'US', '-1', '', '', '');
-if (JSON.parse(engine.place(0, '2', '1', 'next', 0)).repeats[0]?.text !== '2 of 6 done') {
+const moved = JSON.parse(engine.place(0, '2', '1', 'next', 0));
+if (moved.repeats[0]?.text !== '2 of 6 repeats done' || moved.next !== 'Next step' || moved.written !== 'Count repeat 3 of 6') {
   failed++;
   console.log('FAIL place');
 }
