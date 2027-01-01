@@ -786,6 +786,7 @@ public final class OutputActivity extends Activity {
     private void showProgress(int changed, int last) {
         progress = new Progress(result.lines, session.done, session.working);
         session.summary = progress.total == 0 ? "" : progress.byCount;
+        session.here = progress.total == 0 ? "" : progress.here;
         session.doneRows = progress.done;
         session.totalRows = progress.total;
         counter.setText(byRow ? progress.byRow : progress.byCount);

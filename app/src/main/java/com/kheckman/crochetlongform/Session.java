@@ -9,6 +9,7 @@ import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternName;
 import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
+import com.kheckman.crochetlongform.core.Sample;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 import com.kheckman.crochetlongform.core.Translator;
@@ -50,6 +51,8 @@ final class Session {
     long updated;
     /** "3 of 16 rounds done", or empty before the pattern is written out. */
     String summary = "";
+    /** "Head: round 12 of 34", or empty before the pattern has been followed. */
+    String here = "";
     int doneRows;
     int totalRows;
     String original = "";
@@ -115,6 +118,7 @@ final class Session {
         working = -1;
         doneRows = 0;
         summary = "";
+        here = "";
     }
 
     /** Drops progress that no longer fits the written-out pattern. */
@@ -132,6 +136,27 @@ final class Session {
         }
         doneFor = text;
         doneRowsFor = rows;
+    }
+
+    boolean isFinished() {
+        return totalRows > 0 && doneRows >= totalRows;
+    }
+
+    /** Changes whenever this pattern is saved or another becomes the current one. */
+    String stamp() {
+        return id + "-" + updated;
+    }
+
+    /** The built-in sample, ready to follow. */
+    static Session sample() {
+        Session session = start(Sample.TEXT, "");
+        session.terms = Terms.US;
+        session.generated = true;
+        return session;
+    }
+
+    boolean isSample() {
+        return original.equals(Sample.TEXT);
     }
 
     String title(Context context) {
@@ -233,7 +258,7 @@ final class Session {
                 return session;
             }
         }
-        fresh.written = store(context).getBoolean(WRITTEN, false);
+        fresh.written = !fresh.isSample() && store(context).getBoolean(WRITTEN, false);
         fresh.save(context);
         fresh.makeCurrent(context);
         return fresh;
@@ -273,6 +298,7 @@ final class Session {
             s.name = json.optString("name");
             s.updated = json.optLong("updated");
             s.summary = json.optString("summary");
+            s.here = json.optString("here");
             s.doneRows = json.optInt("doneRows");
             s.totalRows = json.optInt("totalRows");
             s.doneRowsFor = json.optInt("doneRowsFor");
@@ -330,7 +356,7 @@ final class Session {
 
     JSONObject toJson() throws JSONException {
         JSONObject json = new JSONObject().put("id", id).put("name", name).put("updated", updated)
-                .put("summary", summary).put("doneRows", doneRows).put("totalRows", totalRows).put("doneRowsFor", doneRowsFor)
+                .put("summary", summary).put("here", here).put("doneRows", doneRows).put("totalRows", totalRows).put("doneRowsFor", doneRowsFor)
                 .put("original", original).put("picked", picked).put("note", note).put("source", source).put("removed", removed)
                 .put("size", size).put("step", step).put("generated", generated).put("written", written)
                 .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))

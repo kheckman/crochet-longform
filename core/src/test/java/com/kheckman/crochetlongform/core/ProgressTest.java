@@ -31,4 +31,20 @@ public final class ProgressTest {
         Check.equal("Round 1 of 3 \u00B7 EARS", at(text, 1, 2).byRow);
         Check.equal("2 of 5 rounds done", at(text, 1, 2).byCount);
     }
+
+    public void testFriendlyPlace() {
+        String text = "HEAD\nRnd 1: 6 sc in MR\nRnd 2: sc around\n\nEars\nRnd 1: 5 sc in MR";
+        Check.equal("Head: round 2 of 2", at(text, 1).here);
+        Check.equal("Ears: round 1 of 1", at(text, 1, 2).here);
+        Check.equal("Row 2 of 2", at("Row 1: sc across\nRow 2: sc across", 0).here);
+        Check.equal("Finished", at("Row 1: sc across", 0).here);
+    }
+
+    public void testSampleNeedsNoAnswers() {
+        Translation sample = Translator.translate(Sample.TEXT, new Options());
+        Check.equal(0, sample.issues.size());
+        Check.equal(8, new Progress(sample.lines, new HashSet<>()).total);
+        Check.equal(Terms.US, Terms.detect(Sample.TEXT).terms);
+        Check.equal(Sample.TEXT, PatternText.isolate(Sample.TEXT).text);
+    }
 }

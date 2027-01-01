@@ -3,12 +3,11 @@
     <string name="app_name">Crochet Longform</string>
 
     <string name="add_pattern">Add a pattern</string>
-    <string name="add_hint">You can also share a web page, PDF or photo to this app from any other app.</string>
-    <string name="input_hint">Paste a link or pattern text</string>
+    <string name="add_hint">Already looking at it in another app? Tap Share there and choose Crochet Longform.</string>
+    <string name="input_hint">Rnd 1: 6 sc in MR (6)</string>
     <string name="input_empty">Paste a link or some pattern text first</string>
     <string name="use_text">Use this</string>
     <string name="pick_pdf">Choose a PDF</string>
-    <string name="pick_images">Choose images</string>
 
     <string name="reading">Reading\u2026</string>
     <string name="got_link">Link received</string>
@@ -36,8 +35,6 @@
     <string name="no_picker">This phone has no file picker. Share the file to this app instead.</string>
 
     <string name="review">Review pattern</string>
-    <string name="resume">Continue: %1$s</string>
-    <string name="take_photo">Take a photo</string>
     <string name="no_camera">No camera app was found. Take the photo first, then use Choose images.</string>
     <string name="photo_more">Take another if the pattern has more pages.</string>
     <string name="photo_use">Use</string>
@@ -208,7 +205,7 @@
     <string name="import_choose">Come back here, tap \u201CChoose a PDF\u201D and pick the file.</string>
     <string name="import_blog">Blogs and free pattern pages</string>
     <string name="import_blog_1">Open the pattern in your browser.</string>
-    <string name="import_blog_2">Tap Share in the browser menu and choose Crochet Longform. You can also copy the link and paste it on the first screen.</string>
+    <string name="import_blog_2">Tap Share in the browser menu and choose Crochet Longform. You can also copy the link and paste it under \u201COn a website\u201D.</string>
     <string name="import_blog_note">If the site needs a sign-in or shows pop-ups, the page opens here so you can deal with them first.</string>
     <string name="import_ravelry">Ravelry</string>
     <string name="import_ravelry_1">Open ravelry.com in your browser and sign in.</string>
@@ -222,7 +219,7 @@
     <string name="import_etsy_note">If a shop emailed you the PDF, open it from the email and share it to this app.</string>
     <string name="import_ribblr">Ribblr</string>
     <string name="import_ribblr_note">Ribblr patterns can only be used on Ribblr, so this app can\'t bring them in. If you are the designer, export your own PDF there and choose it here. For other patterns, check whether the designer also sells a PDF.</string>
-    <string name="about_title">About and privacy</string>
+    <string name="about_title">Help and about</string>
     <string name="about_privacy">No ads, no accounts and no tracking. Your patterns, photos and progress stay on this phone, and photos are read on it. The app goes online only when you open a pattern link or check for an update. A backup goes only where you choose to save it.</string>
     <string name="about_policy">Read the privacy policy</string>
     <string name="about_licences">Open-source licences</string>
@@ -263,4 +260,47 @@
         <item quantity="one">%d row was found.</item>
         <item quantity="other">%d rows were found.</item>
     </plurals>
+
+    <string name="welcome">Welcome</string>
+    <string name="welcome_back">Welcome back</string>
+    <string name="welcome_text">Follow any crochet pattern row by row without losing your place. Shorthand can be written out in plain words.</string>
+    <string name="add_from">From a book, website, PDF or copied text</string>
+    <string name="try_sample">Try a sample first</string>
+    <string name="promise">No ads and no account.</string>
+    <string name="none_open">Nothing on the hook right now.</string>
+    <string name="add_new">+ Add a pattern</string>
+    <string name="see_all">See all %d patterns</string>
+    <string name="keep_going">Keep going</string>
+    <string name="check_pattern">Check the pattern</string>
+    <string name="backup_row">Back up my patterns</string>
+    <string name="backup_row_none">Not backed up yet</string>
+    <string name="backup_row_last">Last backup: %s</string>
+    <string name="backup_row_failed">The last backup didn\'t work. Tap to try again.</string>
+    <string name="add_where">Where is your pattern?</string>
+    <string name="from_book">In a book or on paper</string>
+    <string name="from_book_help">Take a photo of the page</string>
+    <string name="from_website">On a website</string>
+    <string name="from_website_help">Blogs, Ravelry, Etsy and more</string>
+    <string name="from_pdf">In a PDF</string>
+    <string name="from_pdf_help">Choose the file</string>
+    <string name="from_photos">In my photos</string>
+    <string name="from_photos_help">Pictures and screenshots</string>
+    <string name="from_text">Text I copied</string>
+    <string name="from_text_help">Paste it in</string>
+    <string name="back_arrow">\u2039 Back</string>
+    <string name="website_title">From a website</string>
+    <string name="pattern_link">Pattern link</string>
+    <string name="paste_link">Paste link</string>
+    <string name="open_pattern">Open the pattern</string>
+    <string name="quicker_title">Quicker next time</string>
+    <string name="quicker">In your browser, tap Share and choose Crochet Longform.</string>
+    <string name="site_help">Ravelry, Etsy or Ribblr?</string>
+    <string name="text_title">Paste your pattern</string>
+    <string name="text_label">Pattern text</string>
+    <string name="paste">Paste</string>
+    <string name="nothing_copied">Nothing has been copied yet</string>
+    <string name="not_a_link">That doesn\'t look like a link. Copy it from your browser\'s address bar.</string>
+    <string name="help_title">How it works</string>
+    <string name="help_text">1. Add a pattern from a book, website, PDF or copied text.\n2. Check anything the app isn\'t sure about.\n3. Open reading mode and tap as you finish each step or row. Your place is saved as you go.\n\nTo rename, restart or delete a pattern, open My patterns and tap More.</string>
+    <string name="privacy_title">Privacy</string>
 </resources>

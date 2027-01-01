@@ -17,6 +17,8 @@ public final class Progress {
     public final String byCount;
     /** "Row 4 of 245", with the part's name if the pattern has several. */
     public final String byRow;
+    /** The same as a friendly phrase, "Head: round 12 of 34". "Finished" when all are done. */
+    public final String here;
 
     public Progress(List<Translation.Line> lines, Set<Integer> ticked) {
         this(lines, ticked, -1);
@@ -50,6 +52,7 @@ public final class Progress {
         next = open ? working : next(lines, ticked, last);
         String word = rounds ? all == 1 ? "round" : "rounds" : all == 1 ? "row" : "rows";
         byCount = finished + " of " + all + " " + word + " done";
+        here = next < 0 ? "Finished" : friendly(describe(lines, lines.get(next), parts));
         byRow = next < 0 ? "All " + all + " " + word + " done" : describe(lines, lines.get(next), parts);
     }
 
@@ -63,6 +66,17 @@ public final class Progress {
             }
         }
         return -1;
+    }
+
+    /** "Round 12 of 34 \u00B7 HEAD" as "Head: round 12 of 34". */
+    private static String friendly(String row) {
+        int dot = row.indexOf(" \u00B7 ");
+        if (dot < 0) {
+            return row;
+        }
+        String part = row.substring(dot + 3);
+        part = part.equals(part.toUpperCase()) ? part.substring(0, 1) + part.substring(1).toLowerCase() : part;
+        return part + ": " + row.substring(0, 1).toLowerCase() + row.substring(1, dot);
     }
 
     private static String describe(List<Translation.Line> lines, Translation.Line row, boolean parts) {

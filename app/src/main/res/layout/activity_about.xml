@@ -19,13 +19,33 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/version"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="16dp"
             android:lineSpacingMultiplier="1.2"
-            android:textColor="@color/text_secondary"
-            android:textSize="16sp" />
+            android:text="@string/help_title"
+            android:textColor="@color/text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/help_text"
+            android:textColor="@color/text"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/privacy_title"
+            android:textColor="@color/text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
         <TextView
             android:text="@string/about_privacy"
@@ -56,6 +76,18 @@
             android:lineSpacingMultiplier="1.2"
             android:textColor="@color/text"
             android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/version"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="56dp"
+            android:lineSpacingMultiplier="1.2"
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/back"

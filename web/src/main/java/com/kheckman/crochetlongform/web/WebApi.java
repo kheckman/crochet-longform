@@ -12,6 +12,7 @@ import com.kheckman.crochetlongform.core.PhotoText;
 import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
+import com.kheckman.crochetlongform.core.Sample;
 import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
@@ -29,6 +30,12 @@ import java.util.Set;
 /** The translator as seen from the web page. Every function takes plain strings and returns JSON. */
 public final class WebApi {
     private WebApi() {
+    }
+
+    /** The built-in sample pattern. */
+    @JSExport
+    public static String sample() {
+        return Sample.TEXT;
     }
 
     @JSExport
@@ -125,7 +132,7 @@ public final class WebApi {
             }
         }
         Progress progress = new Progress(last.lines, done, working);
-        return "{\"byCount\":" + quote(progress.byCount) + ",\"byRow\":" + quote(progress.byRow) + ",\"next\":" + progress.next
+        return "{\"byCount\":" + quote(progress.byCount) + ",\"byRow\":" + quote(progress.byRow) + ",\"here\":" + quote(progress.here) + ",\"next\":" + progress.next
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
     }
 

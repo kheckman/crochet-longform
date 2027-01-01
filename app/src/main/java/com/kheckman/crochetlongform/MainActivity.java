@@ -4,15 +4,20 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.format.DateUtils;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -23,10 +28,12 @@ import android.widget.TextView;
 
 import com.kheckman.crochetlongform.core.ImportSite;
 import com.kheckman.crochetlongform.core.PdfText;
+import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.WebPage;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -39,6 +46,14 @@ public final class MainActivity extends Activity {
     private static final int TAKE_PHOTO = 3;
     private static final int PREVIEW_TEXT = 1500;
     private static final String HANDLED = "handled";
+    private static final String PAGE = "page";
+    private static final String CARD = "card";
+    private static final String STAMP = "stamp";
+    /** Patterns shown on the home page. The rest are under My patterns. */
+    private static final int MOST_SHOWN = 5;
+
+    /** What the screen shows. Everything about adding a pattern stays off the home page. */
+    private enum Page { HOME, ADD, WEBSITE, TEXT }
 
     /** One thread for the whole app, so two shares can never write the inbox at once. */
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
@@ -58,13 +73,17 @@ public final class MainActivity extends Activity {
     private View progress;
     private View clear;
     private Button review;
-    private Button resume;
     private TextView heading;
     private TextView detail;
     private TextView note;
     private LinearLayout previews;
     private EditText input;
-    private Updates updates;
+    private EditText address;
+    private LinearLayout home;
+    private LinearLayout choices;
+    private Page page = Page.HOME;
+    /** The current pattern when this screen was last seen, to notice that one has been added. */
+    private String stamp = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,7 +94,6 @@ public final class MainActivity extends Activity {
         progress = findViewById(R.id.progress);
         clear = findViewById(R.id.clear);
         review = findViewById(R.id.review);
-        resume = findViewById(R.id.resume);
         heading = findViewById(R.id.heading);
         detail = findViewById(R.id.detail);
         note = findViewById(R.id.note);
@@ -85,28 +103,40 @@ public final class MainActivity extends Activity {
 
         inbox = new Inbox(this);
         clear.setOnClickListener(view -> clearInbox());
+        home = findViewById(R.id.home);
+        choices = findViewById(R.id.choices);
+        address = findViewById(R.id.address);
+        findViewById(R.id.back).setOnClickListener(view -> back());
         findViewById(R.id.use_text).setOnClickListener(view -> useTypedText());
-        findViewById(R.id.pick_pdf).setOnClickListener(view -> pick("application/pdf", false));
-        findViewById(R.id.take_photo).setOnClickListener(view -> {
-            CameraFiles.clear(this);
-            takePhoto();
-        });
-        findViewById(R.id.backup).setOnClickListener(view -> startActivity(new Intent(this, BackupActivity.class)));
-        findViewById(R.id.backup_warning).setOnClickListener(view -> startActivity(new Intent(this, BackupActivity.class)));
-        findViewById(R.id.pick_images).setOnClickListener(view -> pick("image/*", true));
-        resume.setOnClickListener(view -> openSession());
-        findViewById(R.id.patterns).setOnClickListener(view -> startActivity(new Intent(this, PatternsActivity.class)));
+        findViewById(R.id.paste_text).setOnClickListener(view -> paste(input));
+        findViewById(R.id.paste_link).setOnClickListener(view -> paste(address));
+        findViewById(R.id.open_link).setOnClickListener(view -> useAddress());
         findViewById(R.id.from_site).setOnClickListener(view -> showImport(null));
-        findViewById(R.id.about).setOnClickListener(view -> startActivity(new Intent(this, AboutActivity.class)));
-        updates = new Updates(this, findViewById(R.id.version));
+        addChoices();
 
+        if (savedInstanceState != null) {
+            stamp = savedInstanceState.getString(STAMP, "");
+        }
         intentHandled = savedInstanceState != null && savedInstanceState.getBoolean(HANDLED);
         boolean fromRecents = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         if (!intentHandled && !fromRecents && IncomingShare.isShare(getIntent())) {
             receive(getIntent());
         } else {
             intentHandled = true;
-            showLast();
+            go(savedInstanceState == null ? Page.HOME : Page.valueOf(savedInstanceState.getString(PAGE, Page.HOME.name())));
+            if (savedInstanceState != null && savedInstanceState.getBoolean(CARD)) {
+                showLast();
+            }
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (page == Page.HOME) {
+            super.onBackPressed();
+        } else {
+            back();
         }
     }
 
@@ -114,11 +144,14 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Session session = Session.load(this);
-        resume.setVisibility(session == null ? View.GONE : View.VISIBLE);
-        if (session != null) {
-            resume.setText(getString(R.string.resume, session.title(this)));
+        String now = session == null ? "" : session.stamp();
+        if (!now.equals(stamp) && intentHandled) {
+            // A pattern was added or worked on, so the page for adding one has done its job.
+            page = Page.HOME;
+            card.setVisibility(View.GONE);
         }
-        findViewById(R.id.patterns).setVisibility(!Session.any(this) ? View.GONE : View.VISIBLE);
+        stamp = now;
+        go(page);
         suggestBackup();
     }
 
@@ -136,14 +169,14 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(HANDLED, intentHandled);
+        outState.putString(PAGE, page.name());
+        outState.putString(STAMP, stamp);
+        outState.putBoolean(CARD, card.getVisibility() == View.VISIBLE);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (updates.onResult(requestCode)) {
-            return;
-        }
         if (requestCode == TAKE_PHOTO) {
             photoTaken();
         } else if (requestCode == PICK_FILES && resultCode == RESULT_OK && data != null) {
@@ -151,6 +184,168 @@ public final class MainActivity extends Activity {
         } else if (requestCode == IMPORT && resultCode == RESULT_OK) {
             pick("application/pdf", false);
         }
+    }
+
+    // ---- Pages -----------------------------------------------------------------
+
+    private void go(Page next) {
+        boolean moved = next != page;
+        page = next;
+        findViewById(R.id.app_name).setVisibility(page == Page.HOME ? View.VISIBLE : View.GONE);
+        findViewById(R.id.back).setVisibility(page == Page.HOME ? View.GONE : View.VISIBLE);
+        home.setVisibility(page == Page.HOME ? View.VISIBLE : View.GONE);
+        findViewById(R.id.add_page).setVisibility(page == Page.ADD ? View.VISIBLE : View.GONE);
+        findViewById(R.id.website_page).setVisibility(page == Page.WEBSITE ? View.VISIBLE : View.GONE);
+        findViewById(R.id.text_page).setVisibility(page == Page.TEXT ? View.VISIBLE : View.GONE);
+        if (page == Page.HOME) {
+            showHome();
+        }
+        if (moved) {
+            root.scrollTo(0, 0);
+        }
+    }
+
+    private void back() {
+        if (page == Page.ADD) {
+            // Stops anything still loading from opening later.
+            request++;
+            card.setVisibility(View.GONE);
+        }
+        input.clearFocus();
+        address.clearFocus();
+        go(page == Page.ADD ? Page.HOME : Page.ADD);
+    }
+
+    /** Continue something, pick something saved, or add something new. */
+    private void showHome() {
+        home.removeAllViews();
+        List<Session> all = Session.all(this);
+        TextView title = Screen.addText(home, getString(all.isEmpty() ? R.string.welcome : R.string.welcome_back), 30, R.color.accent, 0);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        if (all.isEmpty()) {
+            Screen.addText(home, getString(R.string.welcome_text), 18, R.color.text, 8);
+            button(R.style.Button_Primary, R.string.add_pattern, 24, () -> go(Page.ADD));
+            Screen.addText(home, getString(R.string.add_from), 16, R.color.text, 8).setGravity(Gravity.CENTER_HORIZONTAL);
+            button(R.style.Button_Secondary, R.string.try_sample, 16, () -> review(Session.sample()));
+            Screen.addText(home, getString(R.string.promise), 16, R.color.text, 28);
+        } else {
+            List<Session> open = new ArrayList<>(all);
+            open.removeIf(Session::isFinished);
+            if (open.isEmpty()) {
+                Screen.addText(home, getString(R.string.none_open), 18, R.color.text, 8);
+            }
+            for (int i = 0; i < Math.min(MOST_SHOWN, open.size()); i++) {
+                addPattern(open.get(i), i == 0);
+            }
+            button(open.isEmpty() ? R.style.Button_Primary : R.style.Button_Secondary, R.string.add_new, 20, () -> go(Page.ADD));
+            addLink(all.size() == 1 ? getString(R.string.patterns_title) : getString(R.string.see_all, all.size()), null, 16,
+                    () -> startActivity(new Intent(this, PatternsActivity.class)));
+            addLink(getString(R.string.backup_row), backupState(), 0, () -> startActivity(new Intent(this, BackupActivity.class)));
+        }
+        addLink(getString(R.string.about_title), null, all.isEmpty() ? 16 : 0, () -> startActivity(new Intent(this, AboutActivity.class)));
+    }
+
+    /** A pattern to go on with. The latest one gets a button. */
+    private void addPattern(Session session, boolean latest) {
+        View card = LayoutInflater.from(this).inflate(latest ? R.layout.item_continue : R.layout.item_open, home, false);
+        String where = !session.generated ? getString(R.string.pattern_started)
+                : !session.here.isEmpty() ? session.here : session.summary.isEmpty() ? getString(R.string.pattern_ready) : session.summary;
+        String state = getString(R.string.pattern_state, where, day(session.updated));
+        ((TextView) card.findViewById(R.id.name)).setText(session.title(this));
+        ((TextView) card.findViewById(R.id.state)).setText(state);
+        Runnable open = () -> {
+            session.makeCurrent(this);
+            openSession();
+        };
+        card.setOnClickListener(view -> open.run());
+        if (latest) {
+            Button button = card.findViewById(R.id.open);
+            button.setText(session.generated ? R.string.keep_going : R.string.check_pattern);
+            button.setContentDescription(button.getText() + ": " + session.title(this));
+            button.setOnClickListener(view -> open.run());
+        } else {
+            card.setContentDescription(session.title(this) + ". " + state);
+        }
+        home.addView(card);
+    }
+
+    private CharSequence day(long time) {
+        return DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS);
+    }
+
+    private String backupState() {
+        long last = Backup.last(this);
+        if (Backup.hasFailed(this)) {
+            String problem = "\u26A0 " + getString(R.string.backup_row_failed);
+            return last == 0 ? problem : problem + "\n" + getString(R.string.backup_row_last, day(last));
+        }
+        return last == 0 ? getString(R.string.backup_row_none) : getString(R.string.backup_row_last, day(last));
+    }
+
+    private void button(int style, int text, int top, Runnable action) {
+        Button button = new Button(this, null, 0, style);
+        button.setText(text);
+        button.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Screen.dp(this, top);
+        home.addView(button, params);
+    }
+
+    /** A quiet full-width line that leads somewhere. */
+    private void addLink(String text, String detail, int top, Runnable action) {
+        View row = LayoutInflater.from(this).inflate(R.layout.item_link, home, false);
+        ((TextView) row.findViewById(R.id.name)).setText(text);
+        setOrHide(row.findViewById(R.id.state), detail == null ? "" : detail);
+        row.setOnClickListener(view -> action.run());
+        ((LinearLayout.LayoutParams) row.getLayoutParams()).topMargin = Screen.dp(this, top);
+        home.addView(row);
+    }
+
+    private void addChoices() {
+        addChoice(R.drawable.ic_camera, R.string.from_book, R.string.from_book_help, () -> {
+            CameraFiles.clear(this);
+            takePhoto();
+        });
+        addChoice(R.drawable.ic_web, R.string.from_website, R.string.from_website_help, () -> go(Page.WEBSITE));
+        addChoice(R.drawable.ic_file, R.string.from_pdf, R.string.from_pdf_help, () -> pick("application/pdf", false));
+        addChoice(R.drawable.ic_picture, R.string.from_photos, R.string.from_photos_help, () -> pick("image/*", true));
+        addChoice(R.drawable.ic_text, R.string.from_text, R.string.from_text_help, () -> go(Page.TEXT));
+    }
+
+    private void addChoice(int icon, int name, int help, Runnable action) {
+        View row = LayoutInflater.from(this).inflate(R.layout.item_choice, choices, false);
+        ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
+        ((TextView) row.findViewById(R.id.name)).setText(name);
+        ((TextView) row.findViewById(R.id.state)).setText(help);
+        row.setOnClickListener(view -> action.run());
+        choices.addView(row);
+    }
+
+    private void paste(EditText box) {
+        ClipData copied = getSystemService(ClipboardManager.class).getPrimaryClip();
+        CharSequence text = copied == null || copied.getItemCount() == 0 ? null : copied.getItemAt(0).coerceToText(this);
+        if (text == null || text.toString().trim().isEmpty()) {
+            box.setError(getString(R.string.nothing_copied));
+            return;
+        }
+        box.setError(null);
+        box.setText(text.toString().trim());
+    }
+
+    private void useAddress() {
+        String text = address.getText().toString().trim();
+        if (text.matches("[\\w-]+(\\.[\\w-]+)+(/\\S*)?")) {
+            text = "https://" + text;
+        }
+        String link = SharedText.asLink(text);
+        if (link == null) {
+            address.setError(getString(R.string.not_a_link));
+            return;
+        }
+        address.setText("");
+        address.clearFocus();
+        start(() -> inbox.receiveText(link));
     }
 
     // ---- Inputs ----------------------------------------------------------------
@@ -222,12 +417,10 @@ public final class MainActivity extends Activity {
 
     // ---- Backup ----------------------------------------------------------------
 
-    /** Offers to keep a copy, once, after the first pattern has been written out. */
+    /** Offers to keep a copy, once, when there is progress to lose. */
     private void suggestBackup() {
-        TextView warning = findViewById(R.id.backup_warning);
-        warning.setVisibility(Backup.hasFailed(this) ? View.VISIBLE : View.GONE);
         Session session = Session.load(this);
-        if (session == null || !session.generated || Backup.isOn(this) || Backup.wasAsked(this) || !intentHandled) {
+        if (session == null || session.doneRows == 0 || session.isSample() || page != Page.HOME || Backup.isOn(this) || Backup.wasAsked(this) || !intentHandled) {
             return;
         }
         Backup.setAsked(this);
@@ -261,6 +454,7 @@ public final class MainActivity extends Activity {
     private void start(Loader loader) {
         int id = ++request;
         int width = previewWidth();
+        go(Page.ADD);
         showCard(R.string.reading);
         progress.setVisibility(View.VISIBLE);
         clear.setVisibility(View.GONE);
@@ -427,6 +621,7 @@ public final class MainActivity extends Activity {
 
     private void showProblem(int message) {
         intentHandled = true;
+        go(Page.ADD);
         showCard(R.string.problem);
         setOrHide(detail, getString(message));
     }

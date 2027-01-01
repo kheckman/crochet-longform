@@ -2,36 +2,67 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:layout_height="match_parent">
 
-    <LinearLayout
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical"
+    android:paddingLeft="24dp"
+    android:paddingTop="16dp"
+    android:paddingRight="24dp"
+    android:paddingBottom="24dp">
+
+    <TextView
+        android:id="@+id/app_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:focusableInTouchMode="true"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="20dp"
+        android:text="@string/app_name"
+        android:textColor="@color/accent"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/back"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingRight="24dp"
+        android:text="@string/back_arrow"
+        android:contentDescription="@string/back"
+        android:textColor="@color/accent"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/home"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:id="@+id/add_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:visibility="gone">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
+            android:layout_marginTop="0dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/add_pattern"
             android:textColor="@color/accent"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/backup_warning"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/row"
-            android:minHeight="52dp"
-            android:padding="16dp"
-            android:text="@string/backup_failed"
-            android:textColor="@color/text"
-            android:textSize="16sp"
-            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/card"
@@ -93,36 +124,125 @@
                 android:text="@string/clear" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/resume"
-            style="@style/Button.Primary"
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/add_where"
+            android:textColor="@color/text"
+            android:textSize="18sp" />
+
+        <LinearLayout
+            android:id="@+id/choices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:visibility="gone" />
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/add_hint"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/website_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="0dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/website_title"
+            android:textColor="@color/accent"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:labelFor="@+id/address"
+            android:text="@string/pattern_link"
+            android:textColor="@color/text"
+            android:textSize="18sp" />
+        <EditText
+            android:id="@+id/address"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical|start"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:singleLine="true"
+            android:minHeight="56dp"
+            android:textColor="@color/text"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="17sp" />
 
         <Button
-            android:id="@+id/patterns"
+            android:id="@+id/paste_link"
             style="@style/Button.Secondary"
-            android:text="@string/patterns_title"
-            android:visibility="gone" />
-
+            android:text="@string/paste_link" />
+        <Button
+            android:id="@+id/open_link"
+            style="@style/Button.Primary"
+            android:text="@string/open_pattern" />
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            android:text="@string/add_pattern"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/quicker_title"
             android:textColor="@color/text"
-            android:textSize="20sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingMultiplier="1.2"
+            android:text="@string/quicker"
+            android:textColor="@color/text"
+            android:textSize="17sp" />
+        <Button
+            android:id="@+id/from_site"
+            style="@style/Button.Secondary"
+            android:text="@string/site_help" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/text_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="0dp"
             android:lineSpacingMultiplier="1.2"
-            android:text="@string/add_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="16sp" />
-
+            android:text="@string/text_title"
+            android:textColor="@color/accent"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:labelFor="@+id/input"
+            android:text="@string/text_label"
+            android:textColor="@color/text"
+            android:textSize="18sp" />
         <EditText
             android:id="@+id/input"
             android:layout_width="match_parent"
@@ -132,58 +252,20 @@
             android:hint="@string/input_hint"
             android:importantForAutofill="no"
             android:inputType="textMultiLine|textNoSuggestions"
-            android:maxLines="8"
-            android:minHeight="56dp"
+            android:maxLines="12"
+            android:minHeight="160dp"
             android:textColor="@color/text"
             android:textColorHint="@color/text_secondary"
             android:textSize="17sp" />
 
         <Button
+            android:id="@+id/paste_text"
+            style="@style/Button.Secondary"
+            android:text="@string/paste" />
+        <Button
             android:id="@+id/use_text"
             style="@style/Button.Primary"
             android:text="@string/use_text" />
-
-        <Button
-            android:id="@+id/take_photo"
-            style="@style/Button.Secondary"
-            android:text="@string/take_photo" />
-
-        <Button
-            android:id="@+id/pick_pdf"
-            style="@style/Button.Secondary"
-            android:text="@string/pick_pdf" />
-
-        <Button
-            android:id="@+id/pick_images"
-            style="@style/Button.Secondary"
-            android:text="@string/pick_images" />
-
-        <Button
-            android:id="@+id/from_site"
-            style="@style/Button.Secondary"
-            android:text="@string/import_title" />
-
-        <Button
-            android:id="@+id/backup"
-            style="@style/Button.Secondary"
-            android:layout_marginTop="28dp"
-            android:text="@string/backup_title" />
-
-        <Button
-            android:id="@+id/about"
-            style="@style/Button.Secondary"
-            android:text="@string/about_title" />
-
-        <TextView
-            android:id="@+id/version"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="?android:attr/selectableItemBackground"
-            android:gravity="center_vertical"
-            android:lineSpacingMultiplier="1.2"
-            android:minHeight="56dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="15sp" />
     </LinearLayout>
+</LinearLayout>
 </ScrollView>

@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, site as importSite, title, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -28,9 +28,9 @@ let awake = null;
 
 /** Keeps the current pattern, and its entry in the list. */
 function save() {
-  const { id, name, generated, summary = '', done = 0, total = 0 } = { ...session, ...session.count };
+  const { id, name, generated, summary = '', here = '', done = 0, total = 0 } = { ...session, ...session.count };
   const kept = store(`pattern-${id}`, session);
-  patterns = [{ id, name, generated, summary, done, total, updated: Date.now() }, ...patterns.filter(entry => entry.id !== id)];
+  patterns = [{ id, name, generated, summary, here, done, total, updated: Date.now() }, ...patterns.filter(entry => entry.id !== id)];
   store('patterns', patterns);
   store('current', id);
   if (!kept && !warned) {
@@ -118,9 +118,9 @@ function go(name) {
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
-  const pages = { start, photos, saved: patternList, text, rows, terms, check, words, result, reading, extension, import: importGuide };
+  const pages = { start, add, website, paste: pasteText, photos, saved: patternList, text, rows, terms, check, words, result, reading, extension, import: importGuide };
   // Without a pattern, every other page would be empty.
-  const page = ['extension', 'import'].includes(name) || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
+  const page = ['add', 'website', 'paste', 'extension', 'import'].includes(name) || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
   document.body.classList.toggle('light', load('light') === true);
   keepAwake(page === 'reading');
@@ -142,68 +142,137 @@ function refresh() {
 
 function navigation(step, next, label = 'Next') {
   return el('div', { className: 'buttons' },
-    button('Back', () => go(step === 0 ? 'start' : STEPS[step - 1])), button(label, next, 'main'));
+    button('Back', () => go(step === 0 ? 'add' : STEPS[step - 1])), button(label, next, 'main'));
 }
 
 // ---- Start ----------------------------------------------------------------------
 
+const MOST_SHOWN = 5;
+const finishedAll = entry => entry.total > 0 && entry.done >= entry.total;
+
+/** "today", "3 days ago", or a date. */
+function day(time) {
+  const midnight = when => new Date(when).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(Date.now()) - midnight(time)) / 86400000);
+  return days < 7 ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-days, 'day')
+    : new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function openPattern(entry) {
+  session = load(`pattern-${entry.id}`) ?? session;
+  store('current', session.id);
+  go(pageFor(session));
+}
+
+/** Continue something, pick something saved, or add something new. */
 function start() {
-  const box = el('textarea', { id: 'paste', placeholder: 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)', spellcheck: false });
-  const use = () => {
-    const text = box.value;
-    if (!text.trim()) {
-      problem('Paste some pattern text first.');
-      return;
-    }
-    const address = link(text);
-    if (address && importSite(address)) {
-      openedSite = importSite(address);
-      go('import');
-      return;
-    }
-    if (address) {
-      openLink(address, submit);
-      return;
-    }
-    go(begin(text));
+  if (!patterns.length) {
+    view.append(el('h1', {}, 'Welcome'),
+      el('p', {}, 'Follow any crochet pattern row by row without losing your place. Shorthand can be written out in plain words.'),
+      el('div', { className: 'stack' }, button('Add a pattern', () => go('add'), 'main'),
+        el('p', { className: 'under' }, 'From a book, website, PDF or copied text'), button('Try a sample first', trySample)),
+      el('p', {}, 'No ads and no account.'));
+    return;
+  }
+  const open = patterns.filter(entry => !finishedAll(entry));
+  view.append(el('h1', {}, 'Welcome back'), ...(open.length ? [] : [el('p', {}, 'Nothing on the hook right now.')]),
+    ...open.slice(0, MOST_SHOWN).map((entry, i) => {
+      const state = `${entry.generated ? entry.here || entry.summary || 'Ready to follow' : 'Not checked yet'} · ${day(entry.updated)}`;
+      if (i) return choice(named(entry), state, () => openPattern(entry));
+      const on = button(entry.generated ? 'Keep going' : 'Check the pattern', () => openPattern(entry), 'main');
+      on.setAttribute('aria-label', `${on.textContent}: ${named(entry)}`);
+      return el('section', { className: 'hero' }, el('h2', {}, named(entry)), el('p', {}, state), on);
+    }),
+    el('div', { className: 'stack' }, button('+ Add a pattern', () => go('add'), open.length ? '' : 'main')),
+    choice(patterns.length === 1 ? 'My patterns' : `See all ${patterns.length} patterns`, 'Rename, delete or back up', () => go('saved'), null, 'quiet'));
+}
+
+function trySample() {
+  begin(sample());
+  Object.assign(session, { terms: 'US', generated: true, written: false });
+  save();
+  go('result');
+}
+
+// ---- Adding a pattern -----------------------------------------------------------
+
+const ICONS = {
+  camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 9.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z',
+  web: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4', picture: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', text: 'M8 4h8v3H8zM6 6H5v15h14V6h-1M8 12h8M8 16h5',
+};
+
+/** One full-width line that leads somewhere. */
+function choice(name, detail, on, icon = null, className = '') {
+  const node = el('button', { type: 'button', className: `choice ${className}`, on }, el('span', {}, el('strong', {}, name), el('small', {}, detail)),
+    el('span', { className: 'arrow', 'aria-hidden': 'true' }, '›'));
+  if (icon) node.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`);
+  return node;
+}
+const backTo = name => button('‹ Back', () => go(name), 'back');
+
+function add() {
+  const picker = (options, then) => {
+    const input = el('input', { type: 'file', hidden: true, ...options });
+    input.addEventListener('change', () => {
+      const chosen = [...input.files];
+      input.value = '';
+      if (chosen.length) then(chosen);
+    });
+    return input;
   };
-  const submit = button('Use this', use, 'main');
-  const camera = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
-  camera.addEventListener('change', () => {
-    const photo = camera.files[0];
-    camera.value = '';
-    if (photo) openPhotos([async () => photo]);
-  });
-  const images = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
-  images.addEventListener('change', () => {
-    const chosen = [...images.files];
-    images.value = '';
-    if (chosen.length) openPhotos(chosen.map(photo => async () => photo));
-  });
-  const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true });
-  file.addEventListener('change', () => {
-    if (file.files.length) openPdf(file.files[0], submit);
-    file.value = '';
-  });
-  view.append(...[
-    el('h1', {}, 'Crochet shorthand, written out'),
-    el('p', {}, 'Paste a pattern, paste a link to one, or choose a PDF or photos to get each row in full sentences. You check anything unclear before it is written out.'),
-    el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
-    file, images, camera, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
-      matchMedia('(pointer: coarse)').matches ? button('Take a photo', () => camera.click()) : null, button('Choose photos', () => images.click()),
-      button('Import from a site', () => { openedSite = ''; go('import'); }),
-      patterns.length ? button(`My patterns (${patterns.length})`, () => go('saved')) : null),
-    session ? el('div', { className: 'buttons' }, button(`Continue: ${named(session)}`, () => go(pageFor(session)))) : null].filter(Boolean));
+  const photos = chosen => openPhotos(chosen.map(photo => async () => photo));
+  const camera = picker({ accept: 'image/*', capture: 'environment' }, photos);
+  const images = picker({ accept: 'image/*', multiple: true }, photos);
+  // Shows that a PDF is being read. Empty, and so out of sight, until then.
+  const status = button('', () => {}, 'main');
+  const file = picker({ accept: 'application/pdf,.pdf' }, ([pdf]) => openPdf(pdf, status, ''));
+  const phone = matchMedia('(pointer: coarse)').matches;
+  view.append(backTo('start'), el('h1', {}, 'Add a pattern'), el('p', {}, 'Where is your pattern?'),
+    el('div', { className: 'buttons status' }, status), camera, images, file,
+    choice('In a book or on paper', phone ? 'Take a photo of the page' : 'Choose a photo of the page', () => (phone ? camera : images).click(), 'camera'),
+    choice('On a website', 'Blogs, Ravelry, Etsy and more', () => go('website'), 'web'),
+    choice('In a PDF', 'Choose the file', () => file.click(), 'file'),
+    choice('In my photos', 'Pictures and screenshots', () => images.click(), 'picture'),
+    choice('Text I copied', 'Paste it in', () => go('paste'), 'text'));
+}
+
+function website() {
+  const box = el('input', { type: 'text', id: 'address', inputMode: 'url', autocomplete: 'off', spellcheck: false });
+  const open = button('Open the pattern', () => {
+    const typed = box.value.trim();
+    const address = link(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(typed) ? `https://${typed}` : typed);
+    if (address) follow(address, open);
+    else problem("That doesn't look like a link. Copy it from your browser's address bar.");
+  }, 'main');
+  box.addEventListener('keydown', event => { if (event.key === 'Enter') open.click(); });
+  view.append(backTo('add'), el('h1', {}, 'From a website'), el('label', { htmlFor: 'address' }, 'Pattern link'), box,
+    el('div', { className: 'buttons' }, open),
+    el('p', {}, 'If the site blocks links or needs a sign-in, the ', el('a', { href: '#extension' }, 'browser extension'), ' can send the page here.'),
+    choice('Ravelry, Etsy or Ribblr?', 'See how to get the pattern', () => { openedSite = ''; go('import'); }, null, 'quiet'));
+}
+
+function follow(address, submit) {
+  openedSite = importSite(address);
+  if (openedSite) go('import');
+  else openLink(address, submit);
+}
+
+function pasteText() {
+  const box = el('textarea', { id: 'paste', placeholder: 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)', spellcheck: false });
+  const use = button('Use this', () => {
+    const text = box.value, address = link(text);
+    if (!text.trim()) problem('Paste some pattern text first.');
+    else if (address) follow(address, use);
+    else go(begin(text));
+  }, 'main');
+  view.append(backTo('add'), el('h1', {}, 'Paste your pattern'), el('label', { htmlFor: 'paste' }, 'Pattern text'), box, el('div', { className: 'buttons' }, use));
 }
 
 // ---- My patterns ----------------------------------------------------------------
 
 function patternList() {
-  const open = entry => {
-    session = load(`pattern-${entry.id}`) ?? session;
-    store('current', session.id);
-    go(pageFor(session));
-  };
+  const open = openPattern;
   /** Changes a pattern without making it the current one. */
   const change = (entry, alter) => {
     const found = session?.id === entry.id ? session : load(`pattern-${entry.id}`);
@@ -228,7 +297,7 @@ function patternList() {
   };
   const restart = entry => change(entry, found => {
     Object.assign(found, { done: [], repeats: {}, places: {}, working: -1, count: undefined });
-    Object.assign(entry, { summary: '', done: 0 });
+    Object.assign(entry, { summary: '', here: '', done: 0 });
   });
   const remove = entry => {
     localStorage.removeItem(`pattern-${entry.id}`);
@@ -267,7 +336,7 @@ function patternList() {
         soft(`${state} · ${new Date(entry.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`),
         entry.total ? el('progress', { max: entry.total, value: entry.done, 'aria-label': 'Progress' }) : null,
         el('div', { className: 'buttons' }, last, menu));
-    }), el('div', { className: 'buttons' }, button('Add a pattern', () => go('start'))),
+    }), el('div', { className: 'buttons' }, button('Add a pattern', () => go('add'))),
     el('h2', {}, 'Backup'),
     soft('Save a file with all your patterns, and restore it here or in the Android app. Anyone who can open the file can read them.'),
     restore, el('div', { className: 'buttons' }, patterns.length ? button('Save a backup', saveBackup) : '', button('Restore from a file', () => restore.click())));
@@ -281,7 +350,7 @@ function saveBackup() {
     return {
       note: '', step: 0, repeats: {}, places: {}, working: -1, doneRowsFor: typeof rowsFor === 'string' ? hash(`${rowsFor}\n`) : 0, ...rest,
       ...(terms ? { terms } : {}), doneFor: typeof doneFor === 'string' ? hash(doneFor) : doneFor, updated: entry.updated,
-      summary: progress?.summary ?? '', doneRows: progress?.done ?? 0, totalRows: progress?.total ?? 0,
+      summary: progress?.summary ?? '', here: progress?.here ?? '', doneRows: progress?.done ?? 0, totalRows: progress?.total ?? 0,
     };
   });
   const file = new Blob([JSON.stringify({ format: 'crochet-longform-backup', version: 1, patterns: list, saved })], { type: 'application/json' });
@@ -302,7 +371,7 @@ function readBackup(text) {
   let added = 0;
   for (const found of backup.patterns) {
     if (typeof found?.original !== 'string' || typeof found.source !== 'string' || !/^[a-z0-9]{1,20}$/.test(found.id)) continue;
-    const { summary, doneRows, totalRows, updated, ...rest } = found;
+    const { summary, here, doneRows, totalRows, updated, ...rest } = found;
     const same = patterns.find(entry => entry.id === found.id || load(`pattern-${entry.id}`)?.original === found.original);
     if (same && same.updated >= updated) continue;
     const pattern = {
@@ -310,7 +379,7 @@ function readBackup(text) {
       terms: ['US', 'UK'].includes(found.terms) ? found.terms : null, size: Number.isInteger(found.size) ? found.size : -1,
       written: found.written === true, edits: texts(found.edits), decisions: texts(found.decisions), repeats: texts(found.repeats), places: texts(found.places),
       done: Array.isArray(found.done) ? found.done.filter(Number.isInteger) : [], working: Number.isInteger(found.working) ? found.working : -1,
-      count: { summary: String(summary ?? ''), done: Number(doneRows) || 0, total: Number(totalRows) || 0 },
+      count: { summary: String(summary ?? ''), here: String(here ?? ''), done: Number(doneRows) || 0, total: Number(totalRows) || 0 },
     };
     if (!store(`pattern-${pattern.id}`, pattern)) return -1;
     patterns = [{ id: pattern.id, name: pattern.name, generated: Boolean(pattern.generated), ...pattern.count, updated: Number(updated) || Date.now() },
@@ -329,7 +398,7 @@ function readBackup(text) {
 const BLOCKED = 'Open the page yourself, then use the browser extension or copy the pattern and paste it here.';
 const LINK_PROBLEMS = {
   refused: `That site doesn't let the helper in. ${BLOCKED}`,
-  pdf: 'That link is a PDF. Download it, then use Choose a PDF.',
+  pdf: 'That link is a PDF. Download it, then go back and choose In a PDF.',
   type: "That link isn't a web page.",
   address: "That link doesn't look right. Check it and try again.",
   size: `That page is too large for the helper. ${BLOCKED}`,
@@ -344,6 +413,7 @@ function usePage(html) {
 }
 
 async function openLink(address, submit) {
+  const label = submit.textContent;
   submit.disabled = true;
   submit.textContent = 'Reading the page…';
   let message = `The page couldn't be reached. ${BLOCKED}`;
@@ -363,7 +433,7 @@ async function openLink(address, submit) {
   } catch { /* Offline, or the helper is down. */ }
   if (!submit.isConnected) return;
   submit.disabled = false;
-  submit.textContent = 'Use this';
+  submit.textContent = label;
   problem(message);
 }
 
@@ -387,7 +457,7 @@ async function photos() {
     root, photos: list, scanned,
     api: { read: words => JSON.parse(photo(words)), check: text => JSON.parse(doubts(text)) },
     done: text => go(begin(text)),
-    cancel: () => go('start'),
+    cancel: () => go('add'),
   });
 }
 
@@ -475,8 +545,8 @@ window.addEventListener('message', event => {
   if (typeof text === 'string' && text.trim()) {
     go(begin(text));
   } else if (typeof html === 'string' && !usePage(html)) {
-    go('start');
-    // Moving to the start page can redraw it, which would remove the message.
+    go('add');
+    // Moving to that page can redraw it, which would remove the message.
     setTimeout(() => problem('No crochet rows were found on that page. Try selecting the pattern text first, then click the extension again.'), 100);
   }
 });
@@ -493,7 +563,7 @@ function extension() {
       el('li', {}, 'Click Load unpacked and choose the unzipped folder.'),
       el('li', {}, 'Click the puzzle-piece icon and pin Crochet Longform.')),
     soft('It reads a page only when you click it, and sends it only to this site in your own browser. Chrome on phones has no extensions. Use the Android app there.'),
-    el('div', { className: 'buttons' }, button('Back', () => go('start'))));
+    el('div', { className: 'buttons' }, button('Back', () => go('website'))));
 }
 
 // ---- Import from a site -----------------------------------------------------------
@@ -504,7 +574,7 @@ let openedSite = '';
 const CHOOSE = 'Come back here, click Choose a PDF and pick the file.';
 const GUIDES = {
   BLOG: { title: 'Blogs and free pattern pages',
-    steps: ['Copy the link to the pattern page.', 'Paste it on the first screen here and click Use this.'],
+    steps: ['Copy the link to the pattern page.', 'Choose Add a pattern, then On a website, and paste it there.'],
     note: 'If the site blocks links or needs a sign-in, use the browser extension on a computer, or the Android app.' },
   RAVELRY: { title: 'Ravelry',
     steps: ['Open ravelry.com and sign in.', 'Open the pattern, or find it in your library.', 'Download the PDF.', CHOOSE],
@@ -534,7 +604,7 @@ function importGuide() {
         steps.length ? el('ol', {}, ...steps.map(step => el('li', {}, step))) : null,
         steps.length ? soft(note) : el('p', {}, note));
     }),
-    file, el('div', { className: 'buttons' }, choose, button('Back', () => go('start'))));
+    file, el('div', { className: 'buttons' }, choose, button('Back', () => go('website'))));
 }
 
 // ---- 1: Pattern text ------------------------------------------------------------
@@ -818,7 +888,7 @@ function result() {
         save();
         render();
       }), button('Print', () => window.print()), button('Review pattern', () => go('text')),
-      button('New pattern', () => go('start'))),
+      button('Home', () => go('start'))),
     ...(uk ? [soft(UK_NOTE)] : []),
     el('div', { className: 'lines' }, ...patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...parts(line)))),
     ...(!session.written && translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
@@ -959,7 +1029,7 @@ function reading() {
   const update = (...only) => {
     const last = now?.next;
     now = JSON.parse(progress(session.done.join(','), session.working));
-    session.count = { summary: now.total ? now.byCount : '', done: now.done, total: now.total };
+    session.count = { summary: now.total ? now.byCount : '', here: now.total ? now.here : '', done: now.done, total: now.total };
     label();
     fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
     cards.forEach((card, i) => { if (!only.length || [...only, last, now.next].includes(i)) draw(i); });

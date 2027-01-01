@@ -19,12 +19,14 @@ import java.nio.charset.StandardCharsets;
 public final class AboutActivity extends Activity {
     private static final String PRIVACY = "https://crochet.heckman.party/privacy.html";
 
+    private Updates updates;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_about);
         Screen.keepClearOfSystemBars(findViewById(R.id.root));
-        ((TextView) findViewById(R.id.version)).setText(AppVersion.label(this));
+        updates = new Updates(this, findViewById(R.id.version));
         findViewById(R.id.privacy).setOnClickListener(view -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY)));
@@ -39,6 +41,12 @@ public final class AboutActivity extends Activity {
             view.setVisibility(View.GONE);
         });
         findViewById(R.id.back).setOnClickListener(view -> finish());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        updates.onResult(requestCode);
     }
 
     private String licences() {

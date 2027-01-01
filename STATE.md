@@ -13,6 +13,8 @@
 - Milestone 7, part 2 (camera button, backup file, automatic copy to a place such as Google Drive): released as 0.7.16. Kyle said the Drive backup seemed to work on 2026-12-31.
 - 0.8.18: import guide, About and privacy, and the Google Play bundle. The new screens and the back gesture have not been tried on a phone.
 - 0.9.19: patterns can be followed as written. Not tried on a phone. Still planned, in this order: tracking for knitting and other crafts, a counter with no pattern, following on the original page (charts). Kyle wants to support people who prefer shorthand, and a name that fits every craft (Patternwise suggested, not chosen or checked).
+- 0.10.20: new home screen and add pages, reviewed by a UX-expert agent and three crocheter personas. Not tried on a phone.
+- Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
 ## Google Play plan (decided by Kyle 2026-12-30)
@@ -116,6 +118,12 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `Backup` writes one JSON file (`format`, `version`, `patterns`, `saved`) through Android's file access. With lasting access to the file, it is rewritten when a screen closes and something has changed. A failure shows on the home screen. The offer appears once, after the first written-out pattern.
 - The website saves and restores the same file by hand. `hash` in `app.js` equals Java's `String.hashCode`, so progress carries over both ways.
 - Restoring keeps the newer copy of a pattern and never replaces saved abbreviations. IDs are checked because they become file names.
+
+### Home and adding a pattern
+- Home only serves three reasons to open the app: continue (up to 5 unfinished patterns, the latest with a button), pick something saved, add something new. Everything about adding is on its own page. Keep new options off the home screen.
+- `MainActivity` has four pages (`Page`): HOME, ADD, WEBSITE, TEXT. Shares open ADD with the loading card. Adding or working on a pattern returns to HOME (`Session.stamp`).
+- `Progress.here` is the friendly place ("Head: round 12 of 34"), saved as `here`. No progress bar on home: testers couldn't tell what it measured. No icon-only menus, secondary text at least 16sp, backup shown with its last date.
+- `Sample` (core) is a self-written pattern that opens without a review. Checking for updates moved to Help and about (`AboutActivity`).
 
 ### Following as written
 - `Session.written` (`written` on the website) chooses between the designer's shorthand and the written-out pattern. The choice is on the first review step, can be changed on the pattern's page, and the last one is used for new patterns. Both views draw the same `Translation`, so finished rows are shared. Answering a question or changing terms clears only the place inside a row.
