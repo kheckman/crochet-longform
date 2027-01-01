@@ -32,6 +32,8 @@ Follow along
 - Every step on its own line, with the stitch count as you go
 - One big button moves you on, counts your repeats and finishes the row
 - Your place is kept when you close the app
+- Keep notes on any row, with your hook and yarn
+- Step with the volume button when your hands are full
 
 Private and free
 - No ads, no accounts, no tracking

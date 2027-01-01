@@ -85,6 +85,11 @@ if (moved.repeats[0]?.text !== '2 of 6 repeats done' || moved.next !== 'Next ste
   failed++;
   console.log('FAIL place');
 }
+const noted = JSON.parse(engine.notes('7\0Round 4\nloose\0'));
+if (noted.notes[0] !== 'Round 4\nloose' || noted.left !== '') {
+  failed++;
+  console.log('FAIL notes', noted);
+}
 if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
   failed++;
   console.log('FAIL link');

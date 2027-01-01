@@ -72,10 +72,17 @@ public final class BackupActivity extends Activity {
 
         links.removeAllViews();
         if (on) {
-            link(R.string.backup_move, 0, () -> create(KEEP));
+            TextView where = link(R.string.backup_move, 0, () -> create(KEEP));
+            new Thread(() -> {
+                String place = Backup.where(getApplicationContext());
+                runOnUiThread(() -> {
+                    where.setText(place);
+                    where.setVisibility(place.isEmpty() ? View.GONE : View.VISIBLE);
+                });
+            }).start();
             link(R.string.backup_stop, 0, () -> ask(R.string.backup_stop, R.string.backup_stop_ask, R.string.turn_off, () -> {
                 Backup.turnOff(this);
-                result.setText(R.string.backup_stopped);
+                say(R.string.backup_stopped);
                 show();
             }));
         }
@@ -84,7 +91,7 @@ public final class BackupActivity extends Activity {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), RESTORE));
     }
 
-    private void link(int text, int detail, Runnable action) {
+    private TextView link(int text, int detail, Runnable action) {
         View row = LayoutInflater.from(this).inflate(R.layout.item_link, links, false);
         ((TextView) row.findViewById(R.id.name)).setText(text);
         TextView small = row.findViewById(R.id.state);
@@ -94,6 +101,7 @@ public final class BackupActivity extends Activity {
         }
         row.setOnClickListener(view -> action.run());
         links.addView(row);
+        return small;
     }
 
     private void ask(int title, int question, int yes, Runnable then) {
@@ -111,7 +119,7 @@ public final class BackupActivity extends Activity {
         try {
             startActivityForResult(intent, request);
         } catch (ActivityNotFoundException e) {
-            result.setText(R.string.no_picker);
+            say(R.string.no_picker);
         }
     }
 
@@ -169,12 +177,18 @@ public final class BackupActivity extends Activity {
         String run();
     }
 
-    private void work(int message, Task task) {
+    private void say(int message) {
         result.setText(message);
+        result.setVisibility(View.VISIBLE);
+    }
+
+    private void work(int message, Task task) {
+        say(message);
         new Thread(() -> {
             String text = task.run();
             runOnUiThread(() -> {
                 result.setText(text);
+                result.setVisibility(View.VISIBLE);
                 show();
             });
         }).start();

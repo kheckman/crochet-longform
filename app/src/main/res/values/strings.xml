@@ -45,8 +45,8 @@
     </plurals>
     <string name="backup_title">Backup</string>
     <string name="backup_off">Your patterns are only on this phone. Keep a copy somewhere else, such as Google Drive, and the app updates it as you work.</string>
-    <string name="backup_on">Your patterns are copied automatically as you work. Anyone who can open the file can read them.</string>
-    <string name="backup_on_since">Your patterns are copied automatically as you work. Last saved %1$s.\n\nAnyone who can open the file can read them.</string>
+    <string name="backup_on">Your patterns are copied automatically as you work. The backup isn\'t locked, so keep it somewhere private.</string>
+    <string name="backup_on_since">Your patterns are copied automatically as you work. Last saved %1$s.\n\nThe backup isn\'t locked, so keep it somewhere private.</string>
     <string name="backup_failed">The backup copy couldn\'t be saved. The file may have been moved or deleted, or the phone may be offline. Try again, or choose where to keep it.</string>
     <string name="backup_done">Saved. If it is in Google Drive, the upload can take a moment.</string>
     <string name="backup_once_only">Saved once. That place doesn\'t allow automatic updates, so choose another to keep the copy up to date.</string>
@@ -56,7 +56,7 @@
     <string name="backup_move">Change where it\'s kept</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_stop">Turn off automatic backup</string>
-    <string name="backup_help">On the next screen, open the menu and pick Google Drive or another place. The app only sees the file you create there. Anyone who can open the file can read your patterns.</string>
+    <string name="backup_help">On the next screen, open the menu and pick Google Drive or another place. The app only sees the file you create there. The backup isn\'t locked, so keep it somewhere private.</string>
     <string name="backup_save">Save a separate copy</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="restore_working">Restoring\u2026</string>
@@ -83,7 +83,7 @@
     <string name="pattern_more_label">More for %1$s</string>
     <string name="pattern_rename">Rename</string>
     <string name="pattern_restart">Start over</string>
-    <string name="pattern_restart_ask">Clear all finished rows and counts, and start this pattern from the beginning?</string>
+    <string name="pattern_restart_ask">Clear all finished rows and counts, and start this pattern from the beginning? Your notes are kept.</string>
     <string name="pattern_delete">Delete</string>
     <string name="pattern_delete_ask">Delete this pattern and your progress? This can\'t be undone.</string>
 
@@ -295,7 +295,7 @@
     <string name="nothing_copied">Nothing has been copied yet</string>
     <string name="not_a_link">That doesn\'t look like a link. Copy it from your browser\'s address bar.</string>
     <string name="help_title">How it works</string>
-    <string name="help_text">1. Add a pattern from a book, website, PDF or copied text.\n2. Check anything the app isn\'t sure about.\n3. Open reading mode and tap as you finish each step or row. Your place is saved as you go.\n\nTo rename, restart or delete a pattern, open My patterns and tap More.</string>
+    <string name="help_text">1. Add a pattern from a book, website, PDF or copied text.\n2. Check anything the app isn\'t sure about.\n3. Open reading mode and tap as you finish each step or row. Your place is saved as you go.\n\nHands full? On the pattern\'s page, tap More to step with the volume buttons. You can also keep notes on any row, and your hook and yarn.\n\nTo rename, restart or delete a pattern, open My patterns and tap More.</string>
     <string name="privacy_title">Privacy</string>
     <string name="close_arrow">\u2039 Close</string>
     <string name="whole_pattern">Whole pattern</string>
@@ -311,4 +311,21 @@
     <string name="backup_stop_ask">Changes you make from now on will only be on this phone. The file you have stays where it is.</string>
     <string name="backup_save_help">To use your patterns on the website or another phone</string>
     <string name="backup_restore_help">Adds the patterns in a backup. Newer ones here are kept.</string>
+
+    <string name="detail_hook">Hook</string>
+    <string name="detail_yarn">Yarn</string>
+    <string name="detail_colors">Colors</string>
+    <string name="detail_notes">Notes</string>
+    <string name="details_add">+ Add your hook, yarn and notes</string>
+    <string name="details_title">Hook, yarn and notes</string>
+    <string name="note_add">Add a note</string>
+    <string name="note_title">Note for %s</string>
+    <string name="note_hint">Such as: changed to a 3.5 mm hook</string>
+    <string name="note_shown">Note: %s</string>
+    <string name="volume_use">Step with the volume buttons</string>
+    <string name="volume_stop">Stop using the volume buttons</string>
+    <string name="volume_on">In reading mode, volume down now does what the big button says, and volume up is Undo. They change the sound as usual everywhere else.</string>
+    <string name="volume_off">The volume buttons change the sound again.</string>
+    <string name="place_drive">Google Drive</string>
+    <string name="place_phone">On this phone</string>
 </resources>

@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, title, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, notes as fitNotes, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -29,8 +29,9 @@ let awake = null;
 /** Keeps the current pattern, and its entry in the list. */
 function save() {
   const { id, name, generated, summary = '', here = '', done = 0, total = 0 } = { ...session, ...session.count };
+  const hook = session.details?.hook ?? '';
   const kept = store(`pattern-${id}`, session);
-  patterns = [{ id, name, generated, summary, here, done, total, updated: Date.now() }, ...patterns.filter(entry => entry.id !== id)];
+  patterns = [{ id, name, generated, summary, here, hook, done, total, updated: Date.now() }, ...patterns.filter(entry => entry.id !== id)];
   store('patterns', patterns);
   store('current', id);
   if (!kept && !warned) {
@@ -78,9 +79,10 @@ function begin(text, { full = text, note = '', file = '' } = {}) {
 /** The chosen terms, or those the pattern shows, or US. */
 const likelyTerms = () => session.terms ?? JSON.parse(hint(session.source)).terms ?? 'US';
 
+const flat = map => Object.entries(map).map(([key, value]) => `${key}\0${value}\0`).join('');
+
 function run() {
   const terms = likelyTerms();
-  const flat = map => Object.entries(map).map(([key, value]) => `${key}\0${value}\0`).join('');
   return JSON.parse(translate(session.source, terms, String(session.size),
     flat(session.edits), flat(saved[terms]), flat(session.decisions)));
 }
@@ -184,7 +186,7 @@ function start() {
   const open = patterns.filter(entry => !finishedAll(entry));
   view.append(el('h1', {}, 'Welcome back'), ...(open.length ? [] : [el('p', {}, 'Nothing on the hook right now.')]),
     ...open.slice(0, MOST_SHOWN).map((entry, i) => {
-      const state = `${entry.generated ? entry.here || entry.summary || 'Ready to follow' : 'Not checked yet'} · ${day(entry.updated)}`;
+      const state = `${entry.generated ? entry.here || entry.summary || 'Ready to follow' : 'Not checked yet'} · ${day(entry.updated)}${entry.hook ? `\nHook: ${entry.hook}` : ''}`;
       if (i) return choice(named(entry), state, () => openPattern(entry));
       const on = button(!entry.generated ? 'Check the pattern' : started(load(`pattern-${entry.id}`) ?? {}) ? 'Keep going' : 'Open the pattern', () => openPattern(entry), 'main');
       on.setAttribute('aria-label', `${on.textContent}: ${named(entry)}`);
@@ -318,7 +320,7 @@ function patternList() {
   };
   const more = entry => popup(named(entry), el('div', { className: 'choices' },
     button('Rename', () => rename(entry)),
-    button('Start over', () => ask(entry, 'Clear all finished rows and counts, and start this pattern from the beginning?', 'Start over', () => restart(entry))),
+    button('Start over', () => ask(entry, 'Clear all finished rows and counts, and start this pattern from the beginning? Your notes are kept.', 'Start over', () => restart(entry))),
     button('Delete', () => ask(entry, "Delete this pattern and your progress? This can't be undone.", 'Delete', () => remove(entry)))),
   button('Cancel', () => dialog.close()));
 
@@ -355,7 +357,7 @@ function saveBackup() {
   const list = patterns.map(entry => ({ entry, pattern: load(`pattern-${entry.id}`) })).filter(({ pattern }) => pattern).map(({ entry, pattern }) => {
     const { count: progress, terms, doneFor, rowsFor, ...rest } = pattern;
     return {
-      note: '', step: 0, repeats: {}, places: {}, working: -1, doneRowsFor: typeof rowsFor === 'string' ? hash(`${rowsFor}\n`) : 0, ...rest,
+      note: '', step: 0, repeats: {}, places: {}, rowNotes: {}, details: {}, working: -1, doneRowsFor: typeof rowsFor === 'string' ? hash(`${rowsFor}\n`) : 0, ...rest,
       ...(terms ? { terms } : {}), doneFor: typeof doneFor === 'string' ? hash(doneFor) : doneFor, updated: entry.updated,
       summary: progress?.summary ?? '', here: progress?.here ?? '', doneRows: progress?.done ?? 0, totalRows: progress?.total ?? 0,
     };
@@ -384,12 +386,12 @@ function readBackup(text) {
     const pattern = {
       ...rest, id: same?.id ?? found.id, name: String(found.name ?? ''), picked: String(found.picked ?? found.original), note: String(found.note ?? ''),
       terms: ['US', 'UK'].includes(found.terms) ? found.terms : null, size: Number.isInteger(found.size) ? found.size : -1,
-      written: found.written === true, edits: texts(found.edits), decisions: texts(found.decisions), repeats: texts(found.repeats), places: texts(found.places),
+      written: found.written === true, edits: texts(found.edits), decisions: texts(found.decisions), repeats: texts(found.repeats), places: texts(found.places), rowNotes: texts(found.rowNotes), details: texts(found.details),
       done: Array.isArray(found.done) ? found.done.filter(Number.isInteger) : [], working: Number.isInteger(found.working) ? found.working : -1,
       count: { summary: String(summary ?? ''), here: String(here ?? ''), done: Number(doneRows) || 0, total: Number(totalRows) || 0 },
     };
     if (!store(`pattern-${pattern.id}`, pattern)) return -1;
-    patterns = [{ id: pattern.id, name: pattern.name, generated: Boolean(pattern.generated), ...pattern.count, updated: Number(updated) || Date.now() },
+    patterns = [{ id: pattern.id, name: pattern.name, generated: Boolean(pattern.generated), ...pattern.count, hook: pattern.details.hook ?? '', updated: Number(updated) || Date.now() },
       ...patterns.filter(entry => entry !== same)].sort((a, b) => b.updated - a.updated);
     store('patterns', patterns);
     if (session?.id === pattern.id) session = pattern;
@@ -874,11 +876,12 @@ function patternLines(lines, row) {
 function result() {
   const translation = finished();
   if (!translation) return;
+  fit(translation);
   const uk = session.terms === 'UK' && !session.written;
   const full = session.written ? session.source : (uk ? `${UK_NOTE}\n\n` : '') + translation.plain;
   const parts = session.written ? writtenParts : rowParts;
   // The name is already at the top.
-  const body = patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...parts(line)));
+  const body = patternLines(translation.lines, (line, i) => el('section', { className: 'row-lines' }, ...parts(line), noteView(i, () => editNote(i, line, render))));
   if (['H2', 'P'].includes(body[0]?.tagName) && body[0].textContent.trim().toLowerCase() === named(session).toLowerCase()) body.shift();
   const over = finishedAll({ total: session.count?.total ?? 0, done: session.count?.done ?? 0 });
   const copy = button('Copy all', async () => {
@@ -902,6 +905,7 @@ function result() {
         button('Change the pattern', () => { dialog.close(); go('text'); }), copy,
         navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
         button('Print', () => { dialog.close(); window.print(); })), button('Close', () => dialog.close())))),
+    details(),
     ...(uk ? [soft(UK_NOTE)] : []),
     el('div', { className: 'lines' }, ...body),
     ...(!session.written && translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
@@ -909,6 +913,10 @@ function result() {
 
 /** Drops progress that no longer fits. If only the wording changed, finished rows are kept. */
 function fit(translation) {
+  const moved = JSON.parse(fitNotes(flat(session.rowNotes ?? {})));
+  session.rowNotes = moved.notes;
+  session.details ??= {};
+  if (moved.left) session.details.notes = [session.details.notes, moved.left].filter(Boolean).join('\n');
   const all = hash(translation.plain), rows = hash(translation.outline);
   if (typeof session.doneFor === 'string') session.doneFor = hash(session.doneFor); // Earlier versions kept the text.
   if (typeof session.rowsFor === 'string') {
@@ -1000,8 +1008,9 @@ function reading() {
       const open = el('button', { type: 'button', className: 'open' }, `${session.written && line.mark || line.label}${done ? ' \u2713' : ''}`);
       open.setAttribute('aria-label', done ? `${line.label}, done. Open it again` : `Work on ${line.label}`);
       const [, ...rest] = parts(line);
-      card.replaceChildren(el('div', { className: 'name' }, open), ...rest.filter(Boolean));
-      card.onclick = () => workOn(i);
+      card.replaceChildren(el('div', { className: 'name' }, open), ...[...rest, noteView(i)].filter(Boolean));
+      // The tap that finished this row also arrives here. Its button is gone by then, and must not open the row again.
+      card.onclick = event => { if (event.target.isConnected) workOn(i); };
       return;
     }
     card.onclick = null;
@@ -1013,9 +1022,11 @@ function reading() {
       less.setAttribute('aria-label', 'Take back one repeat');
       return { last, caption, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, el('strong', {}, text), less, add) };
     });
-    // A quiet way to skip the rest of a row. Left out when the big button does the same.
+    // The row's note, and a quiet way to skip the rest of it. Left out when the big button does the same.
     const button_ = session.written ? here.written : here.next;
-    const skip = button_.startsWith('Finish') ? [] : [button(`Mark ${here.name} done`, () => finishRow(i), 'skip')];
+    const noting = () => editNote(i, line, () => draw(i));
+    const skip = [noteView(i, noting) ?? button('Add a note', noting, 'skip'),
+      ...(button_.startsWith('Finish') ? [] : [button(`Mark ${here.name} done`, () => finishRow(i), 'skip')])];
     if (session.written) {
       const [name, body] = writtenParts(line);
       body.classList.add('current');
@@ -1092,6 +1103,55 @@ function reading() {
     })), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
   update();
   save();
+}
+
+// ---- The user's own notes ---------------------------------------------------------
+
+const DETAILS = { hook: 'Hook', yarn: 'Yarn', colors: 'Colors', notes: 'Notes' };
+const noteOn = i => { const kept = session.rowNotes?.[i] ?? ''; return kept.slice(kept.indexOf('\n') + 1); };
+
+/** A form in the dialog. `then` gets what was typed, by name. */
+function write(heading, boxes, then) {
+  const form = el('form', { method: 'dialog' }, ...boxes, el('div', { className: 'buttons' },
+    el('button', { type: 'submit', className: 'main' }, 'Save'), button('Cancel', () => dialog.close())));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    dialog.close();
+    then(Object.fromEntries(new FormData(form)));
+  });
+  popup(heading, form);
+}
+const noteBox = (name, value, large) => el(large ? 'textarea' : 'input', { name, id: `note-${name}`, value, maxLength: large ? 2000 : 200, className: 'note-box' });
+
+function editNote(i, line, then) {
+  const box = noteBox('text', noteOn(i), true);
+  box.placeholder = 'Such as: changed to a 3.5 mm hook';
+  box.setAttribute('aria-label', 'Note');
+  write(`Note for ${session.written && line.mark || line.label}`, [box], ({ text }) => {
+    session.rowNotes ??= {};
+    if (text.trim()) session.rowNotes[i] = `${line.name}\n${text.trim()}`;
+    else delete session.rowNotes[i];
+    save();
+    then();
+  });
+  box.focus();
+}
+
+/** The note on a row, or null. With `on`, it can be changed. */
+function noteView(i, on) {
+  const text = noteOn(i);
+  return text ? el(on ? 'button' : 'p', { className: 'note', ...(on ? { type: 'button', on } : {}) }, `Note: ${text}`) : null;
+}
+
+function details() {
+  const filled = Object.entries(DETAILS).filter(([name]) => session.details?.[name]);
+  return el('button', { type: 'button', className: 'row details', on: () => write('Hook, yarn and notes',
+    Object.entries(DETAILS).flatMap(([name, label]) => [el('label', { htmlFor: `note-${name}` }, label), noteBox(name, session.details?.[name] ?? '', name === 'notes')]),
+    typed => {
+      session.details = Object.fromEntries(Object.entries(typed).map(([name, value]) => [name, value.trim()]).filter(([, value]) => value));
+      save();
+      render();
+    }) }, filled.length ? filled.map(([name, label]) => `${label}: ${session.details[name]}`).join('\n') : '+ Add your hook, yarn and notes');
 }
 
 /** Shows one row of a pattern followed as written in plain words, after asking about anything unclear in it. */

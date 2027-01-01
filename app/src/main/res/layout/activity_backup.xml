@@ -51,6 +51,7 @@
             android:layout_marginTop="10dp"
             android:lineSpacingMultiplier="1.2"
             android:accessibilityLiveRegion="polite"
+            android:visibility="gone"
             android:textStyle="bold"
             android:textColor="@color/text"
             android:textSize="17sp" />
@@ -58,7 +59,7 @@
         <Button
             android:id="@+id/main"
             style="@style/Button.Primary"
-            android:layout_marginTop="8dp" />
+            android:layout_marginTop="16dp" />
 
         <TextView
             android:id="@+id/help"

@@ -15,6 +15,7 @@
 - 0.9.19: patterns can be followed as written. Not tried on a phone. Still planned, in this order: tracking for knitting and other crafts, a counter with no pattern, following on the original page (charts). Kyle wants to support people who prefer shorthand, and a name that fits every craft (Patternwise suggested, not chosen or checked).
 - 0.10.20: new home screen and add pages, reviewed by a UX-expert agent and three crocheter personas. Kyle sent screenshots of it working on his phone.
 - 0.11.21: pattern page, reading mode and Backup simplified from those screenshots. Not tried on a phone.
+- 0.12.22: notes, hook and yarn card, volume buttons, Backup fixes. Not tried on a phone. The persona panel's other wishes, in order: read aloud, printing from the app, stitch pictures. All of them said no to a social feed.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
@@ -127,6 +128,8 @@ Other branches are built and tested only; that job cannot read the signing key.
 - The pattern page has one main button, "Show as written" and "More" (change, copy, share). "Keep going" on home opens reading mode at the current row once a pattern is started, and closing it goes back home.
 - Reading mode has one big button that says what it will do (`Place.action`: "Next step", "Count repeat 5 of 6", "Finish round 4"), with Undo beside it. +1 and -1 are only for corrections, and "Mark round 4 done" skips the rest of a row. Don't add another button that sounds like "done". Scrolling to a row includes the notes above it.
 - The counter starts as "Round 4 of 16" and the reading colors start with the device's theme. Both remember a change.
+- Notes: `rowNotes` (by line number, kept with the row's name, see `RowNotes`) and `details` (hook, yarn, colors, notes) are in the pattern's file and the backup. When a pattern is edited, a note follows its row. If its row is gone or unclear, it moves to the project notes, so nothing the user wrote is dropped. Starting over keeps notes.
+- Volume buttons (app only, off by default, under More on the pattern page): in reading mode, down is the big button and up is Undo.
 - `Sample` (core) is a self-written pattern that opens without a review. Checking for updates moved to Help and about (`AboutActivity`).
 
 ### Following as written

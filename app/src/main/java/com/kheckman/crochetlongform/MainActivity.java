@@ -251,6 +251,10 @@ public final class MainActivity extends Activity {
         String where = !session.generated ? getString(R.string.pattern_started)
                 : !session.here.isEmpty() ? session.here : session.summary.isEmpty() ? getString(R.string.pattern_ready) : session.summary;
         String state = getString(R.string.pattern_state, where, day(session.updated));
+        String hook = session.details.get(Session.HOOK);
+        if (hook != null) {
+            state += "\n" + getString(R.string.detail_hook) + ": " + hook;
+        }
         ((TextView) card.findViewById(R.id.name)).setText(session.title(this));
         ((TextView) card.findViewById(R.id.state)).setText(state);
         Runnable open = () -> {

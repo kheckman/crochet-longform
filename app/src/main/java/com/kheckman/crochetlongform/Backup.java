@@ -2,7 +2,9 @@ package com.kheckman.crochetlongform;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -70,6 +72,29 @@ final class Backup {
 
     static void turnOff(Context context) {
         store(context).edit().remove(FILE).remove(LAST).remove(FAILED).apply();
+    }
+
+    /**
+     * Where the automatic copy is, such as "Google Drive: crochet-longform-backup.json", or empty if Android doesn't
+     * say. Call from a background thread, because Drive may take a moment.
+     */
+    static String where(Context context) {
+        String kept = store(context).getString(FILE, null);
+        if (kept == null) {
+            return "";
+        }
+        Uri file = Uri.parse(kept);
+        String name = "";
+        try (Cursor found = context.getContentResolver().query(file, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            name = found != null && found.moveToFirst() && found.getString(0) != null ? found.getString(0) : "";
+        } catch (RuntimeException e) {
+            Log.w("Crochet", "No name for the backup", e);
+        }
+        String from = String.valueOf(file.getAuthority());
+        String place = from.startsWith("com.google.android.apps.docs") ? context.getString(R.string.place_drive)
+                : from.startsWith("com.android.externalstorage") || from.startsWith("com.android.providers.downloads")
+                ? context.getString(R.string.place_phone) : "";
+        return place.isEmpty() || name.isEmpty() ? place + name : place + ": " + name;
     }
 
     /** Writes the automatic copy if anything has changed since the last one. */

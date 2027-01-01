@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
@@ -21,10 +23,13 @@ import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -35,6 +40,7 @@ import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
+import com.kheckman.crochetlongform.core.RowNotes;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 
@@ -51,6 +57,7 @@ public final class OutputActivity extends Activity {
 
     private static final String LIGHT = "reading_light";
     private static final String EXPLAIN = "explain";
+    private static final String VOLUME = "volume_steps";
     private static final int ANSWER = 1;
 
     /** The colors of reading mode. Light is cream with dark brown, which is gentler than black on white. */
@@ -170,6 +177,8 @@ public final class OutputActivity extends Activity {
         change.setText(session.written ? R.string.show_written_out : R.string.show_as_written);
         change.setOnClickListener(view -> changeView());
         findViewById(R.id.more).setOnClickListener(view -> more());
+        findViewById(R.id.details).setOnClickListener(view -> editDetails());
+        showDetails();
         ((TextView) findViewById(R.id.reading_help)).setText(session.written ? R.string.reading_help_written : R.string.reading_help);
         setReading(savedInstanceState == null ? direct : savedInstanceState.getBoolean(READING));
         int row = savedInstanceState == null ? -1 : savedInstanceState.getInt(EXPLAIN, -1);
@@ -290,17 +299,166 @@ public final class OutputActivity extends Activity {
     }
 
     private void more() {
-        String[] labels = {getString(R.string.review), getString(R.string.copy_all), getString(R.string.share)};
+        String[] labels = {getString(R.string.review), getString(R.string.copy_all), getString(R.string.share),
+                getString(usesVolume() ? R.string.volume_stop : R.string.volume_use)};
         new AlertDialog.Builder(this).setTitle(session.title(this)).setItems(labels, (dialog, which) -> {
             if (which == 0) {
                 openReview(Session.STEP_SOURCE);
                 finish();
             } else if (which == 1) {
                 copy();
-            } else {
+            } else if (which == 2) {
                 share();
+            } else {
+                boolean use = !usesVolume();
+                getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(VOLUME, use).apply();
+                new AlertDialog.Builder(this).setMessage(use ? R.string.volume_on : R.string.volume_off)
+                        .setPositiveButton(R.string.close, null).show();
             }
         }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private boolean usesVolume() {
+        return getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(VOLUME, false);
+    }
+
+    /** If the user asked for it, volume down is the big button and volume up is Undo, for hands full of yarn. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        boolean down = event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN;
+        boolean up = event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP;
+        if (!reading || !down && !up || !usesVolume()) {
+            return super.dispatchKeyEvent(event);
+        }
+        // Holding the button must not run through the pattern.
+        Button button = down ? forward : undo;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && button.isEnabled()) {
+            button.performClick();
+        }
+        return true;
+    }
+
+    // ---- The user's own notes ----------------------------------------------------
+
+    private static final String[] DETAILS = {Session.HOOK, Session.YARN, Session.COLORS, Session.NOTES};
+    private static final int[] DETAIL_NAMES = {R.string.detail_hook, R.string.detail_yarn, R.string.detail_colors, R.string.detail_notes};
+
+    private void showDetails() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < DETAILS.length; i++) {
+            String value = session.details.get(DETAILS[i]);
+            if (value != null) {
+                text.append(text.length() == 0 ? "" : "\n").append(getString(DETAIL_NAMES[i])).append(": ").append(value);
+            }
+        }
+        ((TextView) findViewById(R.id.details)).setText(text.length() == 0 ? getString(R.string.details_add) : text);
+    }
+
+    private void editDetails() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int side = Screen.dp(this, 24);
+        form.setPadding(side, Screen.dp(this, 8), side, 0);
+        EditText[] boxes = new EditText[DETAILS.length];
+        for (int i = 0; i < DETAILS.length; i++) {
+            TextView label = Screen.addText(form, getString(DETAIL_NAMES[i]), 16, R.color.text, i == 0 ? 0 : 12);
+            boxes[i] = noteBox(session.details.get(DETAILS[i]), DETAILS[i].equals(Session.NOTES));
+            boxes[i].setId(View.generateViewId());
+            label.setLabelFor(boxes[i].getId());
+            form.addView(boxes[i]);
+        }
+        ScrollView page = new ScrollView(this);
+        page.addView(form);
+        new AlertDialog.Builder(this).setTitle(R.string.details_title).setView(page)
+                .setPositiveButton(R.string.save, (dialog, which) -> {
+                    for (int i = 0; i < DETAILS.length; i++) {
+                        put(session.details, DETAILS[i], boxes[i].getText().toString().trim());
+                    }
+                    session.save(this);
+                    showDetails();
+                }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void editNote(int row) {
+        Translation.Line line = result.lines.get(row);
+        String key = String.valueOf(row);
+        EditText box = noteBox(RowNotes.text(session.rowNotes.get(key)), true);
+        box.setHint(R.string.note_hint);
+        FrameLayout frame = new FrameLayout(this);
+        int side = Screen.dp(this, 24);
+        frame.setPadding(side, Screen.dp(this, 8), side, 0);
+        frame.addView(box);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(getString(R.string.note_title, nameOf(line))).setView(frame)
+                .setPositiveButton(R.string.save, (view, which) -> {
+                    String text = box.getText().toString().trim();
+                    put(session.rowNotes, key, text.isEmpty() ? "" : RowNotes.keep(line, text));
+                    session.save(this);
+                    redraw(row);
+                }).setNegativeButton(R.string.cancel, null).create();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        dialog.show();
+        box.requestFocus();
+    }
+
+    private EditText noteBox(String text, boolean large) {
+        EditText box = new EditText(this);
+        box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | (large ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
+        box.setMaxLines(large ? 6 : 1);
+        box.setFilters(new InputFilter[] {new InputFilter.LengthFilter(large ? 2000 : 200)});
+        box.setText(text == null ? "" : text);
+        box.setSelection(box.length());
+        return box;
+    }
+
+    /** Draws one row again after its note has changed. */
+    private void redraw(int row) {
+        if (reading) {
+            showProgress(row, row);
+        } else {
+            LinearLayout box = (LinearLayout) viewOf(row);
+            box.removeAllViews();
+            fillText(box, result.lines.get(row));
+            addNote(box, row);
+        }
+    }
+
+    /** Shows the note on a row, if there is one. */
+    private void addNote(LinearLayout box, int row) {
+        String note = RowNotes.text(session.rowNotes.get(String.valueOf(row)));
+        if (note.isEmpty()) {
+            return;
+        }
+        TextView view = new TextView(this);
+        view.setText(getString(R.string.note_shown, note));
+        view.setTextColor(reading ? look.ink : getColor(R.color.text));
+        view.setTextSize(reading ? 20 : 17);
+        GradientDrawable paper = new GradientDrawable();
+        paper.setColor(reading ? look.paper : getColor(R.color.background));
+        paper.setCornerRadius(Screen.dp(this, 8));
+        view.setBackground(paper);
+        int pad = Screen.dp(this, 12);
+        view.setPadding(pad, pad, pad, pad);
+        // In another row of reading mode, a tap goes to that row, as it does everywhere else on it.
+        if (!reading || row == progress.next) {
+            view.setOnClickListener(tapped -> editNote(row));
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Screen.dp(this, 10);
+        box.addView(view, params);
+    }
+
+    private TextView quietLink(CharSequence text, Runnable action) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(look.soft);
+        view.setTextSize(18);
+        view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setMinHeight(Screen.dp(this, 52));
+        view.setOnClickListener(tapped -> action.run());
+        return view;
     }
 
     private boolean isNight() {
@@ -431,6 +589,9 @@ public final class OutputActivity extends Activity {
             return;
         }
         fillText(box, line);
+        if (line.rows > 0) {
+            addNote(box, index);
+        }
     }
 
     /** A line that is not a row to follow. */
@@ -455,6 +616,7 @@ public final class OutputActivity extends Activity {
                 text.setTextColor(look.dim);
                 text.setPaintFlags(text.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             }
+            addNote(box, index);
             box.setSelected(done);
             box.setOnClickListener(view -> workOn(index));
             return;
@@ -538,21 +700,15 @@ public final class OutputActivity extends Activity {
         return session.written ? place(row).nextAsWritten() : place(row).next();
     }
 
-    /** A quiet way to skip the rest of a row. Left out when the big button does the same. */
+    /** The row's note, and a quiet way to skip the rest of it. Left out when the big button does the same. */
     private void addFinish(LinearLayout box, int row) {
-        if (after(row).isFinished()) {
-            return;
+        addNote(box, row);
+        if (!session.rowNotes.containsKey(String.valueOf(row))) {
+            box.addView(quietLink(getString(R.string.note_add), () -> editNote(row)));
         }
-        TextView view = new TextView(this);
-        String name = place(row).rowName();
-        view.setText(getString(R.string.mark_done, name));
-        view.setTextColor(look.soft);
-        view.setTextSize(18);
-        view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-        view.setGravity(Gravity.CENTER_VERTICAL);
-        view.setMinHeight(Screen.dp(this, 52));
-        view.setOnClickListener(tapped -> finishRow(row));
-        box.addView(view);
+        if (!after(row).isFinished()) {
+            box.addView(quietLink(getString(R.string.mark_done, place(row).rowName()), () -> finishRow(row)));
+        }
     }
 
     private TextView addText(LinearLayout box, Translation.Line line, int from, int to, boolean named, boolean counted) {

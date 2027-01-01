@@ -12,6 +12,7 @@ import com.kheckman.crochetlongform.core.PhotoText;
 import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
+import com.kheckman.crochetlongform.core.RowNotes;
 import com.kheckman.crochetlongform.core.Sample;
 import com.kheckman.crochetlongform.core.SharedText;
 import com.kheckman.crochetlongform.core.Terms;
@@ -26,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /** The translator as seen from the web page. Every function takes plain strings and returns JSON. */
 public final class WebApi {
@@ -136,6 +138,21 @@ public final class WebApi {
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
     }
 
+    /** Moves the user's notes to where their rows are now. Takes and returns them as line numbers and kept notes. */
+    @JSExport
+    public static String notes(String flat) {
+        Map<String, String> notes = new TreeMap<>();
+        read(flat, notes);
+        String left = RowNotes.fit(notes, last.lines);
+        StringBuilder out = new StringBuilder("{\"left\":").append(quote(left)).append(",\"notes\":{");
+        boolean first = true;
+        for (Map.Entry<String, String> note : notes.entrySet()) {
+            out.append(first ? "" : ",").append(quote(note.getKey())).append(':').append(quote(note.getValue()));
+            first = false;
+        }
+        return out.append("}}").toString();
+    }
+
     /**
      * The place in a line of the latest translation, after an action: "next", "to" a step, or "add" or "take" one
      * of a repeat. Anything else only looks.
@@ -182,7 +199,7 @@ public final class WebApi {
         for (Translation.Line line : result.lines) {
             comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"label\":").append(quote(line.label))
                     .append(",\"count\":").append(quote(line.count)).append(",\"rows\":").append(line.rows)
-                    .append(",\"part\":").append(quote(line.part)).append(",\"mark\":").append(quote(line.mark))
+                    .append(",\"part\":").append(quote(line.part)).append(",\"name\":").append(quote(RowNotes.nameOf(line))).append(",\"mark\":").append(quote(line.mark))
                     .append(",\"written\":").append(quote(line.written)).append(",\"key\":").append(quote(line.key))
                     .append(",\"unclear\":[");
             for (Issue issue : line.unclear) {

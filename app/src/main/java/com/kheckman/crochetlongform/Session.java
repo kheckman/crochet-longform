@@ -9,6 +9,7 @@ import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternName;
 import com.kheckman.crochetlongform.core.PatternText;
 import com.kheckman.crochetlongform.core.PdfText;
+import com.kheckman.crochetlongform.core.RowNotes;
 import com.kheckman.crochetlongform.core.Sample;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
@@ -82,6 +83,14 @@ final class Session {
     final Map<String, String> repeats = new TreeMap<>();
     /** The step reached in each unfinished row, by line number. See Place. */
     final Map<String, String> places = new TreeMap<>();
+    /** The user's own notes on rows. See RowNotes. */
+    final Map<String, String> rowNotes = new TreeMap<>();
+    /** The user's own record of the project, under the names below. Starting over keeps it. */
+    final Map<String, String> details = new TreeMap<>();
+    static final String HOOK = "hook";
+    static final String YARN = "yarn";
+    static final String COLORS = "colors";
+    static final String NOTES = "notes";
     /** The row the user chose to work on, or -1 for the next open one. */
     int working = -1;
 
@@ -121,8 +130,13 @@ final class Session {
         here = "";
     }
 
-    /** Drops progress that no longer fits the written-out pattern. */
+    /** Drops progress that no longer fits the written-out pattern. Notes are never dropped. */
     void fit(Translation result) {
+        String left = RowNotes.fit(rowNotes, result.lines);
+        if (!left.isEmpty()) {
+            String notes = details.get(NOTES);
+            details.put(NOTES, notes == null ? left : notes + "\n" + left);
+        }
         int text = result.plainText().hashCode();
         int rows = result.outline().hashCode();
         if (doneFor != text) {
@@ -328,6 +342,12 @@ final class Session {
             if (json.has("places")) {
                 read(json.getJSONObject("places"), s.places);
             }
+            if (json.has("rowNotes")) {
+                read(json.getJSONObject("rowNotes"), s.rowNotes);
+            }
+            if (json.has("details")) {
+                read(json.getJSONObject("details"), s.details);
+            }
             s.working = json.optInt("working", -1);
             s.doneFor = json.getInt("doneFor");
             return s;
@@ -366,6 +386,7 @@ final class Session {
                 .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))
                 .put("done", new JSONArray(done)).put("doneFor", doneFor)
                 .put("repeats", new JSONObject(repeats))
+                .put("rowNotes", new JSONObject(rowNotes)).put("details", new JSONObject(details))
                 .put("places", new JSONObject(places)).put("working", working);
         return terms == null ? json : json.put("terms", terms.name());
     }
