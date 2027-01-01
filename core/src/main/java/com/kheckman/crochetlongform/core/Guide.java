@@ -89,7 +89,7 @@ final class Guide {
      */
     boolean readLoose(String line, Set<String> used) {
         Matcher m = ITEM.matcher(line);
-        if (!m.find()) {
+        if (!m.find() || isSizeNote(m.group("key").trim(), m.group("text"))) {
             return false;
         }
         String alias = m.group("alias");
@@ -101,6 +101,11 @@ final class Guide {
         }
         add(line);
         return true;
+    }
+
+    /** "XS: end on row 48" is an instruction for one size, not what XS means. */
+    private static boolean isSizeNote(String key, String text) {
+        return Sizes.isName(key) && text.matches(".*\\d.*");
     }
 
     /** True for "MB" and "sl st", but not for words such as "shell" that explain themselves. */
@@ -216,6 +221,9 @@ final class Guide {
 
     private void put(String key, String text) {
         String k = key.toLowerCase();
+        if (isSizeNote(key, text)) {
+            return;
+        }
         // "inc = increase" says nothing about how to work it, so the full meaning is kept.
         boolean empty = text.matches("(?i)(increases?|decreases?|increasing|decreasing)");
         String detail = "";

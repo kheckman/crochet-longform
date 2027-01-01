@@ -19,6 +19,18 @@ final class Sizes {
     private Sizes() {
     }
 
+    /** The sizes that the rows below a line such as "S (M, L)" or "XXL" are for, or an empty list. */
+    static List<String> section(String line) {
+        List<String> names = new ArrayList<>();
+        for (String name : Token.normalize(line).trim().replaceAll(":$", "").split("[(),/\\s]+")) {
+            if (!isName(name)) {
+                return new ArrayList<>();
+            }
+            names.add(name.toUpperCase());
+        }
+        return names;
+    }
+
     static boolean isName(String word) {
         return NAME.matcher(word).matches();
     }

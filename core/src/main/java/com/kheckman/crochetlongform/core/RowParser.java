@@ -6,6 +6,7 @@ import com.kheckman.crochetlongform.core.Token.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntUnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,6 +18,7 @@ final class RowParser {
     private final Map<String, Issue> issues;
     private final String line;
     private final List<Token> tokens;
+    private final IntUnaryOperator pick;
     /** Position of the next token to read. */
     private int at;
     /** The name of a picture that waits for the step after it, and where that step will be. */
@@ -25,7 +27,8 @@ final class RowParser {
     private int labelAt;
 
     RowParser(String line, List<Token> tokens, Glossary glossary, Options options, Translation result,
-            Map<String, Issue> issues) {
+            Map<String, Issue> issues, IntUnaryOperator pick) {
+        this.pick = pick;
         this.line = line;
         this.tokens = tidy(line, tokens);
         this.glossary = glossary;
@@ -715,8 +718,11 @@ final class RowParser {
                 return;
             }
         }
-        if (tokens.get(at).is("for") && at + 2 < end && tokens.get(at + 1).isAny("size", "sizes")) {
-            // "For sizes XXS, L and XXL work one more dc" is a condition, so it stays in one piece.
+        if (at + 2 < end && (tokens.get(at).is("for") && tokens.get(at + 1).isAny("size", "sizes")
+                || tokens.get(at).is("size") && Sizes.isName(tokens.get(at + 1).text)
+                || tokens.get(at).is("by") && at > 0 && type(at - 1) == Type.SEPARATOR && !tokens.get(at - 1).text.equals(","))) {
+            // "For sizes XXS, L and XXL work one more dc" is a condition, and "By working in the side, it gets
+            // neater" a remark, so each stays in one piece.
             int from = at;
             while (at < end && !tokens.get(at).text.matches("[.;]")) {
                 at++;
@@ -745,6 +751,13 @@ final class RowParser {
             // "5 sc" and "sc 5", with no place, loop or repeat, can be written as a plain count.
             boolean bare = at - first <= 2 && loop == null && stitch != null && !text.contains(",")
                     && (stitch.kind == Kind.STITCH || stitch.kind == Kind.NOUN);
+            if (bare && at - first == 1 && stitch.kind == Kind.STITCH && at < end && type(at) == Type.NUMBER && isTimes(at, end) && ring() == null) {
+                // "hdc 38 times"
+                String many = sized(at);
+                times(end);
+                out.add(counted(stitch, many, stitch.text + " in each of the next " + many + " stitches"));
+                return;
+            }
             String again = repeated(end);
             String count = !bare || !again.isEmpty() ? null : at - first == 1 ? "1"
                     : type(first) == Type.NUMBER ? sized(first) : type(at - 1) == Type.NUMBER ? sized(at - 1) : null;
@@ -1066,6 +1079,12 @@ final class RowParser {
     private String skip(int end, Entry e, String count) {
         Place place = null;
         int back = at;
+        if (at + 6 < end && type(at) == Type.NUMBER && tokens.get(at + 1).is("and") && tokens.get(at + 3).is("in")
+                && tokens.get(at + 5).isAny("ch", "chain") && tokens.get(at + 6).is("from")) {
+            // "Skip 2 and dc in 3rd ch from the hook" skips chains.
+            String chains = sized(at++);
+            return e.text + (chains.equals("1") ? " the next chain" : " the next " + chains + " chains");
+        }
         if (at < end && !startsAction(at, end) || at < end && type(at) == Type.NUMBER) {
             place = noun(end, "");
         }
@@ -1725,6 +1744,6 @@ final class RowParser {
     }
 
     private String sized(String[] sizes) {
-        return Sizes.show(sizes, options.size);
+        return Sizes.show(sizes, sizes.length == 1 ? 0 : pick.applyAsInt(sizes.length));
     }
 }

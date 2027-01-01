@@ -35,6 +35,9 @@ public final class Translator {
     private final Translation result = new Translation();
     private final Map<String, Issue> issues = new LinkedHashMap<>();
     private final Guide guide = new Guide();
+    /** How many sizes the rows being read are for, and which of them was chosen. */
+    private int sectionSizes;
+    private int sectionSize = -1;
     private Glossary glossary;
     private final Map<Integer, RowParser.Draft> drafts = new LinkedHashMap<>();
     /** The questions that each row raises, by its position. */
@@ -334,8 +337,9 @@ public final class Translator {
     }
 
     private static final Pattern TOTAL = Pattern.compile("(?i)[.,;]?\\s*\\btotal (?:stitch count|stitches|sts)(?<before> including [^=:.]{3,80}?)?\\s*[=:]\\s*"
-            + "(?<count>\\d{1,4}(?:\\s*\\(\\s*\\d{1,4}(?:\\s*,\\s*\\d{1,4})*\\s*\\))*)(?<after>,? (?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
-    private static final Pattern ROW_SIZES = Pattern.compile("(?:\\(\\d{1,4}(?:\\s*,\\s*\\d{1,4})*\\)\\s*)+(?:[.:-]+\\s*|$)");
+            + "(?<count>\\d[\\d(), ]*)(?<after>,? ?(?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
+    private static final Pattern ROW_SIZES = Pattern.compile("\\(\\d[\\d(), ]*\\)\\s*(?:[.:-]+\\s*|$)");
+    private static final Pattern SIZE_LIST = Pattern.compile("\\b\\d{1,4} ?\\(\\d[\\d, ]*\\)(?: ?\\(\\d[\\d, ]*\\))?");
 
     private void findSizes(String source, List<SourceLine> lines) {
         int most = 1;
@@ -401,6 +405,13 @@ public final class Translator {
                     && line.text.length() < 40 ? LineType.HEADING : LineType.ITEM, line.text));
             return;
         }
+        List<String> section = result.sizes.size() > 1 ? Sizes.section(line.text) : new ArrayList<>();
+        if (!section.isEmpty()) {
+            sectionSizes = section.size();
+            sectionSize = options.size < 0 ? -1 : section.indexOf(result.sizes.get(options.size).toUpperCase());
+            result.lines.add(Marks.line(LineType.HEADING, options.size >= 0 && sectionSize < 0 ? line.text + " - not your size" : line.text));
+            return;
+        }
         Matcher header = PatternText.ROW.matcher(line.text);
         if (!line.advice && PatternText.isRow(line.text) && header.find()) {
             String label = label(header, letterR);
@@ -413,13 +424,14 @@ public final class Translator {
                 String[] all = new String[last.length + 1];
                 all[0] = label.substring(cut);
                 System.arraycopy(last, 0, all, 1, last.length);
-                label = label.substring(0, cut) + Sizes.show(all, options.size);
+                label = label.substring(0, cut) + Sizes.show(all, pick(all.length));
                 from = sizes.end();
             }
             // Laid out once every row has been read, so that they all use the same wording.
             Map<String, Issue> found = new LinkedHashMap<>();
             // Quotes around a word, as in: the last "stitch." only get in the way.
-            String text = line.text.substring(from).replaceAll("\"(\\w+)([.,]?)\"", "$1$2");
+            String text = line.text.substring(from).replaceAll("\"(\\w+)([.,]?)\"", "$1$2")
+                    .replaceFirst("(?i)^\\s*(rows?|rounds?|rnds?) (\\d+)\\.(?=\\s|$)", "Repeat $1 $2.");
             String note = null;
             Matcher total = TOTAL.matcher(text);
             if (total.find()) {
@@ -499,11 +511,36 @@ public final class Translator {
         tokens.removeIf(t -> (t.type == Token.Type.WORD || t.type == Token.Type.SYMBOL)
                 && Issue.IGNORE.equals(options.decisions.get(t.text.toLowerCase())));
         Sizes.merge(tokens);
-        return new RowParser(text, tokens, glossary, options, result, issues);
+        return new RowParser(text, tokens, glossary, options, result, issues, this::pick);
+    }
+
+    /** Which of {@code count} numbers is for the chosen size, or -1 to show them all. */
+    private int pick(int count) {
+        return count == result.sizes.size() ? options.size : count == sectionSizes ? sectionSize : -1;
+    }
+
+    /** Leaves only the chosen size in "Chain 66 (74, 82)". */
+    private String chosen(String text) {
+        if (options.size < 0) {
+            return text;
+        }
+        Matcher list = SIZE_LIST.matcher(text);
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        while (list.find()) {
+            String[] numbers = list.group().replaceAll("\\D+", " ").trim().split(" ");
+            int size = pick(numbers.length);
+            if (size >= 0 && numbers.length > 1) {
+                out.append(text, from, list.start()).append(numbers[size]);
+                from = list.end();
+            }
+        }
+        return out.append(text.substring(from)).toString();
     }
 
     /** Ordinary sentences keep their wording, with known abbreviations spelled out. */
-    private String prose(String text) {
+    private String prose(String source) {
+        String text = chosen(source);
         StringBuilder out = new StringBuilder();
         int from = 0;
         for (Token token : Token.read(text)) {

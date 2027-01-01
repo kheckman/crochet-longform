@@ -1,0 +1,22 @@
+#size 3
+XXS (XS, S, M, L, XL, XXL)
+
+Chain 40 (44, 48, 52, 56, 60, 64).
+ROW 1: Skip 2 and dc in 3rd ch from the hook. Dc in each ch. Total stitch count including 2 skipped ch as one dc stitch = 35 (43, 51, 59, 67, 109, 121)
+ROW 2: Turn, ch 3. By working in the side of the ch 2 instead of the top, it makes a straight edge. Total stitch count = 35 (43, 51, 59, 67, 109, 121), including starting ch 3 as 1 dc and 1 ch = 2 stitches
+Rows 3-20 (22, 24, 26) (28, 30, 32): Repeat row 2.
+ROW 21: Repeat ROW 1. (Dc)
+
+Keep going until the row for your size:
+
+XXS: End on ROW 27 (should be a hdc row)
+S, M: End on ROW 29
+
+S (M)
+
+Row 30: Turn, ch 2, *fpdc, bpdc.* Repeat * to * 15 (16) times. For sizes S and L work one more dc. Total stitch count: 19 (23), including ch 2 as one stitch
+Row 31: Row 30. Size S, stop here and tie off, leaving a tail.
+
+XXL
+
+Row 30: Hdc 42 times, then stop. Total stitch count = 43. Then tie off.

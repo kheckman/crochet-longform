@@ -115,6 +115,25 @@ public final class WildPhrasesTest {
         Check.equal("For sizes XXS, S, and L work one more regular double crochet", result.lines.get(1).steps.get(1).text);
     }
 
+    public void testSectionsForSomeSizes() {
+        String text = "XS (S, M, L)\n\nChain 20 (24, 28, 32).\nRow 1: Skip 2 and dc in 3rd ch from the hook.\n\nXS: End on ROW 17 (should be a hdc row)\nS, M: End on ROW 19\n\n"
+                + "XS (S)\n\nRow 2: Hdc 18 (22) times, then stop.\n\nM (L)\n\nRow 2: Hdc 26 (30) times. Size L, stop here, and tie off.\n\nL\n\nRow 3: Sc across. By working loosely, it gets wider.";
+        Translation all = read(text);
+        Check.equal(0, all.issues.size());
+        Check.equal(null, all.glossary.get("xs"));
+        Check.equal("XS: End on ROW 17 (should be a half double crochet row)", all.lines.get(3).plainText());
+        Options chosen = new Options();
+        chosen.size = 3;
+        Translation one = Translator.translate(text, chosen);
+        Check.equal("Chain 32.", one.lines.get(1).plainText());
+        Check.equal("Row 1:\n- Skip the next 2 chains\n- Double crochet in the 3rd chain from the hook", one.lines.get(2).plainText());
+        Check.equal("XS (S) - not your size", one.lines.get(5).plainText());
+        Check.equal("Row 2:\n- Half double crochet in each of the next 18 (22) stitches\n- Stop", one.lines.get(6).plainText());
+        Check.equal("M (L)", one.lines.get(7).plainText());
+        Check.equal("Row 2:\n- Half double crochet in each of the next 30 stitches\n- Size L, stop here, and tie off", one.lines.get(8).plainText());
+        Check.equal("Row 3:\n- Single crochet in each stitch across\n- By working loosely, it gets wider", one.lines.get(10).plainText());
+    }
+
     public void testSmallThings() {
         Check.equal("Row 1:\n- Work 41 foundation half double crochet", only("Row 1: fhdc 41"));
         Check.equal("Row 1:\n- Chain 20\n- Double crochet in the 4th chain from the hook\n- Double crochet in each chain across", only("Row 1: chain 20 (in 4th chain from hook double crochet) double crochet in every chain across"));
