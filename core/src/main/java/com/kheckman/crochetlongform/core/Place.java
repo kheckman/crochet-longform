@@ -48,6 +48,39 @@ public final class Place {
         return step < 0 ? this : after(step, 0);
     }
 
+    /** What one tap does for a row shown as written: counts its next repeat, then finishes the row. */
+    public Place nextAsWritten() {
+        int[] numbers = Repeat.counts(repeats, counts);
+        for (int i = 0; i < numbers.length; i++) {
+            if (repeats.get(i).times > 0 && !repeats.get(i).isFull(numbers[i])) {
+                return count(i, 1);
+            }
+        }
+        return at(-1, counts);
+    }
+
+    /** "round 4", or "this row" if it has no number. */
+    public String rowName() {
+        String name = line.label.replaceAll("\\s*\\(.*", "");
+        return name.matches("(Rows?|Rounds?) .*") ? name.substring(0, 1).toLowerCase() + name.substring(1) : "this row";
+    }
+
+    /** Says what moving on to {@code after} will do: "Next step", "Count repeat 5 of 6" or "Finish round 4". */
+    public String action(Place after) {
+        if (after.isFinished()) {
+            return "Finish " + rowName();
+        }
+        int[] before = Repeat.counts(repeats, counts);
+        int[] now = Repeat.counts(repeats, after.counts);
+        // Finishing an outer repeat also starts its inner ones again, so the outermost change is what counts.
+        for (int i = now.length - 1; i >= 0; i--) {
+            if (now[i] > before[i]) {
+                return repeats.get(i).countLabel(now[i]);
+            }
+        }
+        return "Next step";
+    }
+
     /** Moves straight to a step. Repeats before it count as done, and those after it start again. */
     public Place to(int target) {
         int stop = stop(target, line.steps.size());

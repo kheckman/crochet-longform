@@ -142,6 +142,10 @@ final class Session {
         return totalRows > 0 && doneRows >= totalRows;
     }
 
+    boolean isStarted() {
+        return doneRows > 0 || working >= 0 || !places.isEmpty();
+    }
+
     /** Changes whenever this pattern is saved or another becomes the current one. */
     String stamp() {
         return id + "-" + updated;

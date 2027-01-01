@@ -7,9 +7,9 @@
     android:gravity="center_vertical"
     android:minHeight="60dp"
     android:orientation="horizontal"
-    android:paddingLeft="4dp"
+    android:paddingLeft="0dp"
     android:paddingTop="12dp"
-    android:paddingRight="4dp"
+    android:paddingRight="0dp"
     android:paddingBottom="12dp">
 
     <LinearLayout

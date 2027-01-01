@@ -195,3 +195,13 @@ button.choice.quiet { background: none; padding: .85rem .25rem; }
 button.back { border: 0; padding: .4rem 1rem .4rem 0; min-height: 3rem; font-size: 1.1rem; }
 .status { margin: 0; }
 .status button:empty { display: none; }
+
+/* Reading mode: one slim row on top, and one button that says what it does */
+.reading .top { justify-content: space-between; }
+.reading .top button { flex: none; border: 0; padding: .4rem .2rem; min-height: 3rem; }
+.reading .lines > * { scroll-margin-top: 5.6rem; }
+.repeat { align-items: center; }
+.repeat strong { flex: 1; font-size: 1.15rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.repeat button { min-width: 3.5rem; }
+.step .skip { border: 0; background: none; color: var(--faint); font-weight: 500; text-decoration: underline; padding: .4rem 0; min-height: 3rem; }
+.walker .forward { font-size: 1.25rem; }

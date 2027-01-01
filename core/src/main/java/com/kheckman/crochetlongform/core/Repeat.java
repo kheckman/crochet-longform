@@ -106,6 +106,17 @@ public final class Repeat {
         return place + (place % 100 / 10 == 1 ? "th" : place % 10 == 1 ? "st" : place % 10 == 2 ? "nd" : place % 10 == 3 ? "rd" : "th");
     }
 
+    String countLabel(int count) {
+        String unit = what.isEmpty() ? "repeat" : what.trim().replaceAll("s$", "");
+        return "Count " + unit + " " + count + (times > 0 ? " of " + times : "");
+    }
+
+    /** "4 of 6 repeats done", "All 6 repeats done", or "2 repeats done" if the pattern gives no number. */
+    public String status(int count) {
+        String unit = (what.isEmpty() ? "repeats" : what.trim()) + " done";
+        return times == 0 ? count + " " + unit : isFull(count) ? "All " + times + " " + unit : count + " of " + times + " " + unit;
+    }
+
     public boolean isFull(int count) {
         return times > 0 && count >= times;
     }

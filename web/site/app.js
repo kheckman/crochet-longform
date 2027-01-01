@@ -50,6 +50,9 @@ function adopt() {
 const newId = () => Date.now().toString(36);
 const named = entry => entry.name || 'Unnamed pattern';
 const pageFor = entry => entry.generated ? 'result' : 'text';
+const started = pattern => Boolean(pattern.done?.length || pattern.working >= 0 || Object.keys(pattern.places ?? {}).length);
+/** True if reading mode was opened straight from the start page, so closing it goes back there. */
+let direct = false;
 
 /**
  * Starts a pattern, or goes back to it if the same text was added before. For a PDF, `full` is every page and
@@ -115,6 +118,9 @@ function go(name) {
   else location.hash = name;
 }
 
+/** Follows the device until the reader chooses. */
+const isLight = () => load('light') ?? !matchMedia('(prefers-color-scheme: dark)').matches;
+
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
@@ -122,7 +128,7 @@ function render() {
   // Without a pattern, every other page would be empty.
   const page = ['add', 'website', 'paste', 'extension', 'import'].includes(name) || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
-  document.body.classList.toggle('light', load('light') === true);
+  document.body.classList.toggle('light', isLight());
   keepAwake(page === 'reading');
   view.replaceChildren();
   pages[page]();
@@ -161,7 +167,8 @@ function day(time) {
 function openPattern(entry) {
   session = load(`pattern-${entry.id}`) ?? session;
   store('current', session.id);
-  go(pageFor(session));
+  direct = Boolean(session.generated) && started(session);
+  go(direct ? 'reading' : pageFor(session));
 }
 
 /** Continue something, pick something saved, or add something new. */
@@ -179,7 +186,7 @@ function start() {
     ...open.slice(0, MOST_SHOWN).map((entry, i) => {
       const state = `${entry.generated ? entry.here || entry.summary || 'Ready to follow' : 'Not checked yet'} · ${day(entry.updated)}`;
       if (i) return choice(named(entry), state, () => openPattern(entry));
-      const on = button(entry.generated ? 'Keep going' : 'Check the pattern', () => openPattern(entry), 'main');
+      const on = button(!entry.generated ? 'Check the pattern' : started(load(`pattern-${entry.id}`) ?? {}) ? 'Keep going' : 'Open the pattern', () => openPattern(entry), 'main');
       on.setAttribute('aria-label', `${on.textContent}: ${named(entry)}`);
       return el('section', { className: 'hero' }, el('h2', {}, named(entry)), el('p', {}, state), on);
     }),
@@ -870,6 +877,10 @@ function result() {
   const uk = session.terms === 'UK' && !session.written;
   const full = session.written ? session.source : (uk ? `${UK_NOTE}\n\n` : '') + translation.plain;
   const parts = session.written ? writtenParts : rowParts;
+  // The name is already at the top.
+  const body = patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...parts(line)));
+  if (['H2', 'P'].includes(body[0]?.tagName) && body[0].textContent.trim().toLowerCase() === named(session).toLowerCase()) body.shift();
+  const over = finishedAll({ total: session.count?.total ?? 0, done: session.count?.done ?? 0 });
   const copy = button('Copy all', async () => {
     try {
       await navigator.clipboard.writeText(full);
@@ -879,18 +890,20 @@ function result() {
     }
     setTimeout(() => { copy.textContent = 'Copy all'; }, 2000);
   });
-  view.append(el('h1', {}, named(session)),
-    el('div', { className: 'buttons' }, button('Reading mode', () => go('reading'), 'main'), copy,
-      navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
+  view.append(backTo('start'), el('h1', {}, named(session)),
+    ...(session.count?.here ? [el('p', {}, session.count.here)] : []),
+    el('div', { className: 'buttons' }, button(over ? 'Look at it again' : started(session) ? 'Keep going' : 'Start', () => { direct = false; go('reading'); }, 'main'),
       button(session.written ? 'Write it out' : 'Show as written', () => {
         session.written = !session.written;
         store('written', session.written);
         save();
         render();
-      }), button('Print', () => window.print()), button('Review pattern', () => go('text')),
-      button('Home', () => go('start'))),
+      }), button('More', () => popup(named(session), el('div', { className: 'choices' },
+        button('Change the pattern', () => { dialog.close(); go('text'); }), copy,
+        navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
+        button('Print', () => { dialog.close(); window.print(); })), button('Close', () => dialog.close())))),
     ...(uk ? [soft(UK_NOTE)] : []),
-    el('div', { className: 'lines' }, ...patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...parts(line)))),
+    el('div', { className: 'lines' }, ...body),
     ...(!session.written && translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
 }
 
@@ -930,9 +943,9 @@ function reading() {
   const history = [];
   const counter = el('button', { type: 'button', className: 'counter', title: 'Change how progress is shown' });
   const fill = el('div', { className: 'fill' });
-  const label = () => { counter.textContent = load('counter') === 'row' ? now.byRow : now.byCount; };
+  const label = () => { counter.textContent = load('counter') === 'count' ? now.byCount : now.byRow; };
   counter.addEventListener('click', () => {
-    store('counter', load('counter') === 'row' ? 'count' : 'row');
+    store('counter', load('counter') === 'count' ? 'row' : 'count');
     label();
   });
   const at = (line, action = 'look', which = 0) =>
@@ -974,8 +987,8 @@ function reading() {
     changed(before.line);
   };
 
-  const forward = button('Next step', () => { if (now.next >= 0) { if (session.written) finishRow(now.next); else move(now.next, at(now.next, 'next')); } }, 'forward');
-  const undo = button('Back', back);
+  const forward = button('Next step', () => { if (now.next >= 0) move(now.next, at(now.next, session.written ? 'written' : 'next')); }, 'forward');
+  const undo = button('Undo', back);
 
   /** Only the row being worked is split into steps to follow. */
   const parts = session.written ? writtenParts : rowParts;
@@ -994,25 +1007,26 @@ function reading() {
     card.onclick = null;
     const here = at(i);
     const counters = here.repeats.map(({ last, depth, text, full, none, caption }, which) => {
-      const add = button(full ? `\u2713 ${text}` : `+1 \u00A0 ${text}`, () => { if (!full) move(i, at(i, 'add', which)); }, full ? 'add full' : 'add');
+      const add = button('+1', () => { if (!full) move(i, at(i, 'add', which)); }, full ? 'none' : '');
       add.setAttribute('aria-label', full ? text : `Count one repeat. ${text}`);
       const less = button('\u22121', () => { if (!none) move(i, at(i, 'take', which)); }, none ? 'none' : '');
       less.setAttribute('aria-label', 'Take back one repeat');
-      return { last, caption, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, add, less) };
+      return { last, caption, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, el('strong', {}, text), less, add) };
     });
+    // A quiet way to skip the rest of a row. Left out when the big button does the same.
+    const button_ = session.written ? here.written : here.next;
+    const skip = button_.startsWith('Finish') ? [] : [button(`Mark ${here.name} done`, () => finishRow(i), 'skip')];
     if (session.written) {
       const [name, body] = writtenParts(line);
       body.classList.add('current');
       const open = button('Explain', () => explain(i), 'finish');
       open.setAttribute('aria-label', `Explain ${line.label}`);
       card.replaceChildren(el('div', { className: 'name-row' }, name, open), body,
-        ...counters.flatMap(({ caption, bar }) => [caption ? soft(caption) : null, bar]).filter(Boolean));
+        ...counters.flatMap(({ caption, bar }) => [caption ? soft(caption) : null, bar]).filter(Boolean), ...skip);
       return;
     }
     const [name, ...rest] = rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar));
-    const finish = button('Done', () => finishRow(i), 'finish');
-    finish.setAttribute('aria-label', `${line.label} is done`);
-    card.replaceChildren(el('div', { className: 'name-row' }, name, finish), ...rest.filter(Boolean));
+    card.replaceChildren(el('div', { className: 'name-row' }, name), ...rest.filter(Boolean), ...skip);
     [...card.children].filter(node => node.matches('.do, .remark')).forEach((node, n) => {
       const step = line.steps[n];
       node.classList.toggle('passed', here.passed[n]);
@@ -1034,7 +1048,7 @@ function reading() {
     fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
     cards.forEach((card, i) => { if (!only.length || [...only, last, now.next].includes(i)) draw(i); });
     forward.disabled = now.next < 0;
-    forward.textContent = now.next < 0 ? 'All done' : session.written || at(now.next).last ? `Finish ${translation.lines[now.next].label.startsWith('Round') ? 'round' : 'row'}` : 'Next step';
+    forward.textContent = now.next < 0 ? 'All done' : at(now.next)[session.written ? 'written' : 'next'];
     undo.disabled = !history.length;
   };
   const changed = line => {
@@ -1050,25 +1064,24 @@ function reading() {
     const box = step.getBoundingClientRect(), bottom = window.innerHeight - 110;
     if (box.top > 135 && box.bottom < bottom) return;
     const top = card.getBoundingClientRect().top;
-    if (box.bottom - top + 90 < bottom) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (box.bottom - top + 90 < bottom) topOf(card).scrollIntoView({ block: 'start', behavior: 'smooth' });
     else window.scrollBy({ top: box.top - 170, behavior: 'smooth' });
   };
-  const jump = button('My row', () => cards[now.next]?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  const jump = button('My row', () => topOf(cards[now.next])?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   const hasRows = translation.lines.some(line => line.rows > 0);
 
   const look = button('', () => {
-    store('light', load('light') !== true);
+    store('light', !isLight());
     showLook();
   });
   const showLook = () => {
-    const light = load('light') === true;
+    const light = isLight();
     document.body.classList.toggle('light', light);
-    look.textContent = light ? 'Dark' : 'Light';
+    look.textContent = light ? 'Dark screen' : 'Light screen';
   };
   showLook();
-  view.append(el('div', { className: 'top' }, button('Leave reading mode', () => go('result')), look),
-    soft(session.written ? 'Select the button at the bottom when a row is done. Use +1 to count a repeat. Select any row to work on it, or Explain to see it in plain words. Select the counter to change what it shows.'
-      : 'Select Next step as you go. At the end of a repeat it counts for you. Select any step to move there, or any row to work on it. Select the counter to change what it shows.'),
+  view.append(el('div', { className: 'top' }, button('‹ Close', () => go(direct ? 'start' : 'result')), ...(direct ? [button('Whole pattern', () => go('result'))] : []), look),
+    ...(started(session) ? [] : [soft(`The button at the bottom always says what it will do. ${session.written ? 'Select any row to work on it, or Explain to see it in plain words.' : 'Select any step to move there, or any row to work on it.'}`)]),
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
     el('div', { className: 'lines' }, ...patternLines(translation.lines, (line, i) => {
@@ -1103,8 +1116,15 @@ function explain(i) {
     soft(likelyTerms() === 'UK' ? UK_NOTE : 'These are US stitch names.'), button('Close', () => dialog.close(), 'main'));
 }
 
+/** Where to scroll for a row: to the notes above it, unless they would push the row itself away. */
+function topOf(card) {
+  let first = card;
+  while (first?.previousElementSibling && !first.previousElementSibling.classList.contains('step')) first = first.previousElementSibling;
+  return card && card.getBoundingClientRect().top - first.getBoundingClientRect().top < window.innerHeight / 3 ? first : card;
+}
+
 function returnToPlace() {
-  if (session.done.length || session.working >= 0) view.querySelector('.step.next')?.scrollIntoView({ block: 'start' });
+  if (session.done.length || session.working >= 0) topOf(view.querySelector('.step.next'))?.scrollIntoView({ block: 'start' });
 }
 
 /** Keeps the screen on while reading, where the browser allows it. */

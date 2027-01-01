@@ -144,12 +144,13 @@ public final class WebApi {
     public static String place(int line, String step, String counts, String action, int which) {
         Translation.Line row = last.lines.get(line);
         Place place = Place.of(row, step, counts);
-        place = action.equals("next") ? place.next() : action.equals("to") ? place.to(which)
+        place = action.equals("next") ? place.next() : action.equals("written") ? place.nextAsWritten() : action.equals("to") ? place.to(which)
                 : action.equals("add") ? place.count(which, 1) : action.equals("take") ? place.count(which, -1) : place;
         List<Repeat> repeats = Repeat.in(row);
         int[] numbers = Repeat.counts(repeats, place.counts);
-        StringBuilder out = new StringBuilder("{\"step\":" + place.step + ",\"counts\":" + quote(place.counts) + ",\"last\":"
-                + place.next().isFinished() + ",\"passed\":[");
+        StringBuilder out = new StringBuilder("{\"step\":" + place.step + ",\"counts\":" + quote(place.counts) + ",\"name\":" + quote(place.rowName())
+                + ",\"next\":" + quote(place.isFinished() ? "" : place.action(place.next()))
+                + ",\"written\":" + quote(place.isFinished() ? "" : place.action(place.nextAsWritten())) + ",\"passed\":[");
         for (int i = 0; i < row.steps.size(); i++) {
             out.append(i > 0 ? "," : "").append(place.isPassed(i));
         }
@@ -157,7 +158,7 @@ public final class WebApi {
         for (int i = 0; i < numbers.length; i++) {
             Repeat repeat = repeats.get(i);
             out.append(i > 0 ? "," : "").append("{\"last\":").append(repeat.last).append(",\"depth\":").append(repeat.depth)
-                    .append(",\"text\":").append(quote(repeat.text(numbers[i]))).append(",\"full\":").append(repeat.isFull(numbers[i]))
+                    .append(",\"text\":").append(quote(repeat.status(numbers[i]))).append(",\"full\":").append(repeat.isFull(numbers[i]))
                     .append(",\"caption\":").append(quote(repeat.caption(repeats)))
                     .append(",\"none\":").append(numbers[i] == 0).append('}');
         }

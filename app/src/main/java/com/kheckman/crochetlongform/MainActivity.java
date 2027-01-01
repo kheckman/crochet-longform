@@ -255,12 +255,16 @@ public final class MainActivity extends Activity {
         ((TextView) card.findViewById(R.id.state)).setText(state);
         Runnable open = () -> {
             session.makeCurrent(this);
-            openSession();
+            if (session.generated && session.isStarted()) {
+                startActivity(new Intent(this, OutputActivity.class).putExtra(OutputActivity.READING, true));
+            } else {
+                openSession();
+            }
         };
         card.setOnClickListener(view -> open.run());
         if (latest) {
             Button button = card.findViewById(R.id.open);
-            button.setText(session.generated ? R.string.keep_going : R.string.check_pattern);
+            button.setText(!session.generated ? R.string.check_pattern : session.isStarted() ? R.string.keep_going : R.string.open_pattern);
             button.setContentDescription(button.getText() + ": " + session.title(this));
             button.setOnClickListener(view -> open.run());
         } else {

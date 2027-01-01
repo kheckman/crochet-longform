@@ -13,7 +13,8 @@
 - Milestone 7, part 2 (camera button, backup file, automatic copy to a place such as Google Drive): released as 0.7.16. Kyle said the Drive backup seemed to work on 2026-12-31.
 - 0.8.18: import guide, About and privacy, and the Google Play bundle. The new screens and the back gesture have not been tried on a phone.
 - 0.9.19: patterns can be followed as written. Not tried on a phone. Still planned, in this order: tracking for knitting and other crafts, a counter with no pattern, following on the original page (charts). Kyle wants to support people who prefer shorthand, and a name that fits every craft (Patternwise suggested, not chosen or checked).
-- 0.10.20: new home screen and add pages, reviewed by a UX-expert agent and three crocheter personas. Not tried on a phone.
+- 0.10.20: new home screen and add pages, reviewed by a UX-expert agent and three crocheter personas. Kyle sent screenshots of it working on his phone.
+- 0.11.21: pattern page, reading mode and Backup simplified from those screenshots. Not tried on a phone.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
@@ -123,6 +124,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Home only serves three reasons to open the app: continue (up to 5 unfinished patterns, the latest with a button), pick something saved, add something new. Everything about adding is on its own page. Keep new options off the home screen.
 - `MainActivity` has four pages (`Page`): HOME, ADD, WEBSITE, TEXT. Shares open ADD with the loading card. Adding or working on a pattern returns to HOME (`Session.stamp`).
 - `Progress.here` is the friendly place ("Head: round 12 of 34"), saved as `here`. No progress bar on home: testers couldn't tell what it measured. No icon-only menus, secondary text at least 16sp, backup shown with its last date.
+- The pattern page has one main button, "Show as written" and "More" (change, copy, share). "Keep going" on home opens reading mode at the current row once a pattern is started, and closing it goes back home.
+- Reading mode has one big button that says what it will do (`Place.action`: "Next step", "Count repeat 5 of 6", "Finish round 4"), with Undo beside it. +1 and -1 are only for corrections, and "Mark round 4 done" skips the rest of a row. Don't add another button that sounds like "done". Scrolling to a row includes the notes above it.
+- The counter starts as "Round 4 of 16" and the reading colors start with the device's theme. Both remember a change.
 - `Sample` (core) is a self-written pattern that opens without a review. Checking for updates moved to Help and about (`AboutActivity`).
 
 ### Following as written

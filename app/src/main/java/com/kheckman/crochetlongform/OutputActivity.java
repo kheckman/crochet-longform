@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -43,7 +44,8 @@ import java.util.Map;
 
 /** The pattern, written out or as the designer wrote it, with a large-text mode for following along while crocheting. */
 public final class OutputActivity extends Activity {
-    private static final String READING = "reading";
+    /** Opens the screen at the row being worked. Closing it then goes back to where it was opened. */
+    static final String READING = "reading";
     private static final String DISPLAY = "display";
     private static final String BY_ROW = "counter_by_row";
 
@@ -88,6 +90,8 @@ public final class OutputActivity extends Activity {
     private LinearLayout lines;
     private TextView counter;
     private TextView here;
+    private View myRow;
+    private boolean direct;
     private ProgressBar bar;
     private Progress progress;
     private boolean byRow;
@@ -120,8 +124,9 @@ public final class OutputActivity extends Activity {
         counter = findViewById(R.id.counter);
         here = findViewById(R.id.here);
         bar = findViewById(R.id.bar);
-        byRow = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(BY_ROW, false);
-        look = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(LIGHT, false) ? Look.LIGHT : Look.DARK;
+        byRow = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(BY_ROW, true);
+        look = getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(LIGHT, !isNight()) ? Look.LIGHT : Look.DARK;
+        direct = getIntent().getBooleanExtra(READING, false);
         findViewById(R.id.look).setOnClickListener(view -> {
             look = look == Look.DARK ? Look.LIGHT : Look.DARK;
             getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(LIGHT, look == Look.LIGHT).apply();
@@ -142,35 +147,31 @@ public final class OutputActivity extends Activity {
             getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(BY_ROW, byRow).apply();
             counter.setText(byRow ? progress.byRow : progress.byCount);
         });
-        findViewById(R.id.my_row).setOnClickListener(view -> goToNext(true));
+        myRow = findViewById(R.id.my_row);
+        myRow.setOnClickListener(view -> goToNext(true));
         forward = findViewById(R.id.forward);
         undo = findViewById(R.id.undo);
         forward.setOnClickListener(view -> {
             int row = progress.next;
             if (row >= 0) {
-                if (session.written) {
-                    finishRow(row);
-                } else {
-                    move(row, place(row).next());
-                }
+                move(row, after(row));
             }
         });
         undo.setOnClickListener(view -> undo());
         scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> showHere());
         Screen.keepClearOfSystemBars(root);
-        findViewById(R.id.copy).setOnClickListener(view -> copy());
-        findViewById(R.id.share).setOnClickListener(view -> share());
-        findViewById(R.id.review).setOnClickListener(view -> {
-            openReview(Session.STEP_SOURCE);
-            finish();
-        });
+        findViewById(R.id.back).setOnClickListener(view -> finish());
         findViewById(R.id.read).setOnClickListener(view -> setReading(true));
-        findViewById(R.id.leave).setOnClickListener(view -> setReading(false));
+        findViewById(R.id.leave).setOnClickListener(view -> close());
+        View whole = findViewById(R.id.whole);
+        whole.setVisibility(direct ? View.VISIBLE : View.GONE);
+        whole.setOnClickListener(view -> setReading(false));
         Button change = findViewById(R.id.change_view);
         change.setText(session.written ? R.string.show_written_out : R.string.show_as_written);
         change.setOnClickListener(view -> changeView());
+        findViewById(R.id.more).setOnClickListener(view -> more());
         ((TextView) findViewById(R.id.reading_help)).setText(session.written ? R.string.reading_help_written : R.string.reading_help);
-        setReading(savedInstanceState != null && savedInstanceState.getBoolean(READING));
+        setReading(savedInstanceState == null ? direct : savedInstanceState.getBoolean(READING));
         int row = savedInstanceState == null ? -1 : savedInstanceState.getInt(EXPLAIN, -1);
         if (row >= 0 && row < result.lines.size()) {
             explain(row);
@@ -273,10 +274,37 @@ public final class OutputActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (reading) {
-            setReading(false);
+            close();
         } else {
             super.onBackPressed();
         }
+    }
+
+    /** Leaves reading mode for wherever it was opened from. */
+    private void close() {
+        if (direct) {
+            finish();
+        } else {
+            setReading(false);
+        }
+    }
+
+    private void more() {
+        String[] labels = {getString(R.string.review), getString(R.string.copy_all), getString(R.string.share)};
+        new AlertDialog.Builder(this).setTitle(session.title(this)).setItems(labels, (dialog, which) -> {
+            if (which == 0) {
+                openReview(Session.STEP_SOURCE);
+                finish();
+            } else if (which == 1) {
+                copy();
+            } else {
+                share();
+            }
+        }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private boolean isNight() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
     private void openReview(int step) {
@@ -315,13 +343,16 @@ public final class OutputActivity extends Activity {
     /** Colors everything that is not part of the pattern's own lines. */
     private void showLook() {
         root.setBackgroundColor(reading ? look.paper : getColor(R.color.background));
-        for (int id : new int[] {R.id.leave, R.id.my_row, R.id.look, R.id.undo, R.id.forward}) {
+        for (int id : new int[] {R.id.leave, R.id.whole, R.id.look}) {
+            ((TextView) findViewById(id)).setTextColor(look.ink);
+        }
+        for (int id : new int[] {R.id.my_row, R.id.undo, R.id.forward}) {
             Button button = findViewById(id);
             boolean filled = id == R.id.forward;
             button.setTextColor(filled ? look.paper : look.ink);
             button.setBackground(new RippleDrawable(ColorStateList.valueOf(look.current), outline(filled ? look.ink : look.paper), null));
         }
-        ((Button) findViewById(R.id.look)).setText(look == Look.DARK ? R.string.look_light : R.string.look_dark);
+        ((TextView) findViewById(R.id.look)).setText(look == Look.DARK ? R.string.look_light : R.string.look_dark);
         ((TextView) findViewById(R.id.reading_help)).setTextColor(look.soft);
         counter.setTextColor(look.ink);
         here.setTextColor(look.ink);
@@ -330,13 +361,11 @@ public final class OutputActivity extends Activity {
         bar.setProgressBackgroundTintList(ColorStateList.valueOf(look.dim));
         if (Build.VERSION.SDK_INT >= 30) {
             // Dark icons would vanish on a black background.
-            boolean night = (getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
             int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
-                controller.setSystemBarsAppearance((reading ? look == Look.DARK : night) ? 0 : light, light);
+                controller.setSystemBarsAppearance((reading ? look == Look.DARK : isNight()) ? 0 : light, light);
             }
         }
     }
@@ -360,6 +389,11 @@ public final class OutputActivity extends Activity {
         for (int i = 0; i < result.lines.size(); i++) {
             Translation.Line line = result.lines.get(i);
             addLine(line, i);
+            if (i == 0 && line.type != Translation.LineType.ROW && !line.steps.isEmpty()
+                    && line.steps.get(0).text.trim().equalsIgnoreCase(session.title(this))) {
+                // The name is already at the top.
+                viewOf(0).setVisibility(View.GONE);
+            }
             marked |= line.hasMarks();
         }
         if (!on && marked && !session.written) {
@@ -437,19 +471,15 @@ public final class OutputActivity extends Activity {
         name.setTextSize(27);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Button finish = counterButton();
-        finish.setText(session.written ? R.string.explain : R.string.row_done);
-        finish.setTextSize(17);
-        finish.setPadding(Screen.dp(this, 14), 0, Screen.dp(this, 14), 0);
-        finish.setContentDescription(getString(session.written ? R.string.explain_label : R.string.row_done_label, line.label));
-        finish.setOnClickListener(view -> {
-            if (session.written) {
-                explain(index);
-            } else {
-                finishRow(index);
-            }
-        });
-        top.addView(finish, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Screen.dp(this, 48)));
+        if (session.written) {
+            Button explain = counterButton();
+            explain.setText(R.string.explain);
+            explain.setTextSize(17);
+            explain.setPadding(Screen.dp(this, 14), 0, Screen.dp(this, 14), 0);
+            explain.setContentDescription(getString(R.string.explain_label, line.label));
+            explain.setOnClickListener(view -> explain(index));
+            top.addView(explain, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Screen.dp(this, 48)));
+        }
         box.addView(top);
 
         List<Repeat> repeats = Repeat.in(line);
@@ -464,6 +494,7 @@ public final class OutputActivity extends Activity {
                 }
                 addCounter(box, index, repeats, i);
             }
+            addFinish(box, index);
             return;
         }
         Place place = place(index);
@@ -499,6 +530,29 @@ public final class OutputActivity extends Activity {
         if (!line.count.isEmpty()) {
             addText(box, line, line.steps.size(), line.steps.size(), false, true);
         }
+        addFinish(box, index);
+    }
+
+    /** What the big button will do. */
+    private Place after(int row) {
+        return session.written ? place(row).nextAsWritten() : place(row).next();
+    }
+
+    /** A quiet way to skip the rest of a row. Left out when the big button does the same. */
+    private void addFinish(LinearLayout box, int row) {
+        if (after(row).isFinished()) {
+            return;
+        }
+        TextView view = new TextView(this);
+        String name = place(row).rowName();
+        view.setText(getString(R.string.mark_done, name));
+        view.setTextColor(look.soft);
+        view.setTextSize(18);
+        view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setMinHeight(Screen.dp(this, 52));
+        view.setOnClickListener(tapped -> finishRow(row));
+        box.addView(view);
     }
 
     private TextView addText(LinearLayout box, Translation.Line line, int from, int to, boolean named, boolean counted) {
@@ -516,41 +570,46 @@ public final class OutputActivity extends Activity {
         return view;
     }
 
-    /** A wide button that counts one repeat, with a small one to take it back. */
+    /** How many of a repeat are done, with buttons to correct it. */
     private void addCounter(LinearLayout box, int line, List<Repeat> repeats, int which) {
+        Repeat repeat = repeats.get(which);
+        int count = Repeat.counts(repeats, session.repeats.get(String.valueOf(line)))[which];
         LinearLayout bar = new LinearLayout(this);
-        bar.setBaselineAligned(false);
-        // A near miss must not tick off the row.
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        // A near miss must not do anything else.
         bar.setClickable(true);
-        Button add = counterButton();
-        Button less = counterButton();
-        less.setText(R.string.repeat_undo);
-        less.setContentDescription(getString(R.string.repeat_undo_label));
-        int height = Screen.dp(this, 56);
-        bar.addView(add, new LinearLayout.LayoutParams(0, height, 1));
-        LinearLayout.LayoutParams small = new LinearLayout.LayoutParams(Screen.dp(this, 60), height);
-        small.setMarginStart(Screen.dp(this, 10));
-        bar.addView(less, small);
+        TextView status = new TextView(this);
+        status.setText(repeat.status(count));
+        status.setTextColor(look.ink);
+        status.setTextSize(19);
+        status.setTypeface(Typeface.DEFAULT_BOLD);
+        bar.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        for (int by : new int[] {-1, 1}) {
+            boolean usable = by < 0 ? count > 0 : !repeat.isFull(count);
+            Button button = counterButton();
+            button.setText(by < 0 ? R.string.repeat_undo : R.string.repeat_add);
+            button.setContentDescription(by < 0 ? getString(R.string.repeat_undo_label) : getString(R.string.repeat_add_label, repeat.status(count)));
+            button.setEnabled(usable);
+            button.setAlpha(usable ? 1f : 0.4f);
+            button.setOnClickListener(view -> move(line, place(line).count(which, by)));
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(Screen.dp(this, 56), Screen.dp(this, 52));
+            size.setMarginStart(Screen.dp(this, 8));
+            bar.addView(button, size);
+        }
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.setMargins(0, Screen.dp(this, 8), 0, Screen.dp(this, 10));
-        params.setMarginStart(session.written ? 0 : Screen.dp(this, 38) * (repeats.get(which).depth + 1));
+        params.setMarginStart(session.written ? 0 : indent(result.lines.get(line)) * (repeat.depth + 1));
         box.addView(bar, params);
+    }
 
-        Repeat repeat = repeats.get(which);
-        int count = Repeat.counts(repeats, session.repeats.get(String.valueOf(line)))[which];
-        boolean full = repeat.isFull(count);
-        add.setText(full ? "\u2713  " + repeat.text(count) : "+1    " + repeat.text(count));
-        add.setContentDescription(full ? repeat.text(count) : getString(R.string.repeat_add_label, repeat.text(count)));
-        add.setBackground(outline(full ? look.ink : look.paper));
-        add.setTextColor(full ? look.paper : look.ink);
-        less.setAlpha(count == 0 ? 0.4f : 1f);
-        if (!full) {
-            add.setOnClickListener(view -> move(line, place(line).count(which, 1)));
+    /** Room in front of each step. Numbered steps need more than bullets. */
+    private int indent(Translation.Line line) {
+        boolean numbered = false;
+        for (Translation.Step step : line.steps) {
+            numbered |= step.number > 0;
         }
-        if (count > 0) {
-            less.setOnClickListener(view -> move(line, place(line).count(which, -1)));
-        }
+        return Screen.dp(this, reading ? numbered ? 38 : 24 : numbered ? 30 : 22);
     }
 
     private Button counterButton() {
@@ -624,7 +683,7 @@ public final class OutputActivity extends Activity {
                 span(text, new ForegroundColorSpan(soft), start);
                 if (step.depth > 0) {
                     span(text, new RelativeSizeSpan(0.72f), start);
-                    span(text, new StepMargin("", Screen.dp(this, reading ? 38 : 30), step.depth), start);
+                    span(text, new StepMargin("", indent(line), step.depth), start);
                 }
             }
             if (step.soFar > 0) {
@@ -635,7 +694,7 @@ public final class OutputActivity extends Activity {
             }
             if (listed && !step.remark) {
                 String mark = step.number > 0 ? step.number + "." : "\u2022";
-                span(text, new StepMargin(mark, Screen.dp(this, reading ? 38 : 30), step.depth), start);
+                span(text, new StepMargin(mark, indent(line), step.depth), start);
             }
         }
         if (counted && !line.count.isEmpty()) {
@@ -759,7 +818,7 @@ public final class OutputActivity extends Activity {
         int top = scroll.getScrollY();
         boolean seen = step > top + Screen.dp(this, 56) && step + currentStep.getHeight() < top + scroll.getHeight() - Screen.dp(this, 24);
         if (!seen) {
-            int start = lines.getTop() + box.getTop() - Screen.dp(this, 8);
+            int start = lines.getTop() + topOf(progress.next) - Screen.dp(this, 8);
             boolean fits = step + currentStep.getHeight() - start < scroll.getHeight() - Screen.dp(this, 24);
             scroll.smoothScrollTo(0, Math.max(0, fits ? start : step - Screen.dp(this, 90)));
         }
@@ -790,6 +849,9 @@ public final class OutputActivity extends Activity {
         session.doneRows = progress.done;
         session.totalRows = progress.total;
         counter.setText(byRow ? progress.byRow : progress.byCount);
+        ((TextView) findViewById(R.id.place)).setText(session.here);
+        ((Button) findViewById(R.id.read)).setText(progress.next < 0 ? R.string.look_again
+                : session.isStarted() ? R.string.keep_going : R.string.start_pattern);
         bar.setMax(Math.max(1, progress.total));
         bar.setProgress(progress.done);
         findViewById(R.id.reading_help).setVisibility(progress.done > 0 ? View.GONE : View.VISIBLE);
@@ -806,8 +868,7 @@ public final class OutputActivity extends Activity {
         boolean open = progress.next >= 0;
         forward.setEnabled(open);
         forward.setAlpha(open ? 1f : 0.4f);
-        forward.setText(!open ? getString(R.string.all_done) : session.written || place(progress.next).next().isFinished()
-                ? getString(result.lines.get(progress.next).label.startsWith("Round") ? R.string.finish_round : R.string.finish_row) : getString(R.string.next_step));
+        forward.setText(open ? place(progress.next).action(after(progress.next)) : getString(R.string.all_done));
         undo.setEnabled(!history.isEmpty());
         undo.setAlpha(history.isEmpty() ? 0.4f : 1f);
         if (progress.total == 0) {
@@ -815,11 +876,21 @@ public final class OutputActivity extends Activity {
         }
     }
 
+    /** Where to scroll for a row: to the notes above it, unless they would push the row itself away. */
+    private int topOf(int row) {
+        int first = row;
+        while (first > 0 && result.lines.get(first - 1).rows == 0) {
+            first--;
+        }
+        int top = viewOf(row).getTop();
+        return top - viewOf(first).getTop() < scroll.getHeight() / 3 ? viewOf(first).getTop() : top;
+    }
+
     private void goToNext(boolean smooth) {
         if (progress.next < 0) {
             return;
         }
-        int top = Math.max(0, lines.getTop() + viewOf(progress.next).getTop() - Screen.dp(this, 8));
+        int top = Math.max(0, lines.getTop() + topOf(progress.next) - Screen.dp(this, 8));
         if (smooth) {
             scroll.smoothScrollTo(0, top);
         } else {
@@ -829,6 +900,10 @@ public final class OutputActivity extends Activity {
 
     /** Keeps a long row's name in view after its first line has scrolled away. */
     private void showHere() {
+        View row = reading && progress != null && progress.next >= 0 ? viewOf(progress.next) : null;
+        int seen = scroll.getScrollY() - lines.getTop();
+        boolean away = row != null && row.getHeight() > 0 && (row.getBottom() < seen || row.getTop() > seen + scroll.getHeight());
+        myRow.setVisibility(away ? View.VISIBLE : View.GONE);
         String name = "";
         int top = scroll.getScrollY() - lines.getTop();
         for (int i = 0; reading && i < result.lines.size(); i++) {

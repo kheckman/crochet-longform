@@ -30,7 +30,7 @@ Prefer the shorthand? Follow the pattern as the designer wrote it, with the same
 Follow along
 - Large text, dark or light
 - Every step on its own line, with the stitch count as you go
-- Tap to mark each step, repeat and row
+- One big button moves you on, counts your repeats and finishes the row
 - Your place is kept when you close the app
 
 Private and free

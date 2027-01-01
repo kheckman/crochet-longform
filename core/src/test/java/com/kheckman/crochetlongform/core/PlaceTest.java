@@ -73,4 +73,24 @@ public final class PlaceTest {
         Check.equal(0, Place.of(line, "99", "x").step);
         Check.equal(0, Place.of(line, null, null).step);
     }
+
+    private static String walk(String text, boolean written, int most) {
+        Translation.Line line = Translator.translate(text, new Options()).lines.get(0);
+        Place place = Place.of(line, null, null);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < most && !place.isFinished(); i++) {
+            Place next = written ? place.nextAsWritten() : place.next();
+            out.append(out.length() == 0 ? "" : " | ").append(place.action(next));
+            place = next;
+        }
+        return out.toString();
+    }
+
+    public void testSaysWhatTheButtonWillDo() {
+        Check.equal("Next step | Count repeat 1 of 2 | Next step | Finish round 4", walk("Rnd 4: [sc, inc] x 2", false, 9));
+        Check.equal("Count repeat 1 of 2 | Count repeat 2 of 2 | Finish row 4", walk("Row 4: [sc, inc] x 2, sc 3", true, 9));
+        Check.equal("Count repeat 1 of 2 | Finish round 4", walk("Rnd 4: [sc, inc] x 2", true, 9));
+        Check.equal("Count round 1 of 2 | Finish rounds 5 to 6", walk("Rnds 5-6: sc around", false, 9));
+        Check.equal("Finish row 1", walk("Row 1 (RS): sc around", true, 9));
+    }
 }
