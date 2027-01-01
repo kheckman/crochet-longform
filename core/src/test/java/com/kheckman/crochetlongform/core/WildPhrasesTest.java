@@ -51,7 +51,48 @@ public final class WildPhrasesTest {
     public void testStitchesGoIntoTheRing() {
         Check.equal("Round 1:\n- Magic circle\n- Chain 2\n- Work 11 double crochet in the magic circle\n- Join\n(11 stitches)",
                 only("Rnd 1: Magic circle, ch 2, 11 dc, join (11 stitches)"));
-        Check.equal(true, only("Rnd 1: 6 sc in MR, sc in next 2 sts, 3 sc").endsWith("- Single crochet in each of the next 3 stitches"));
+        Check.equal(true, only("Rnd 1: 6 sc in MR, sc in next 2 sts, 3 hdc").endsWith("- Half double crochet in each of the next 3 stitches"));
+    }
+
+    public void testSizesInSeveralBrackets() {
+        String text = "Sizes: XS(S, M, L)(XL, 2XL)\n\nRow 1: Fhdc 54(58, 62, 70)(74, 82), turn.\nRow 2: Hdc across, turn. <54(58, 62, 70)(74, 82)>\nRows 3-20 (22, 24, 26) (28, 30): Repeat row 2.";
+        Translation all = read(text);
+        Check.equal(java.util.Arrays.asList("XS", "S", "M", "L", "XL", "2XL"), all.sizes);
+        Check.equal("Row 1:\n- Work 54 (58, 62, 70, 74, 82) foundation half double crochet, then turn", all.lines.get(1).plainText());
+        Check.equal("Rows 3 to 20 (22, 24, 26, 28, 30)", all.lines.get(3).label);
+        Check.equal(18, all.lines.get(3).rows);
+        Options chosen = new Options();
+        chosen.size = 4;
+        Translation one = Translator.translate(text, chosen);
+        Check.equal("Row 1:\n- Work 74 foundation half double crochet, then turn", one.lines.get(1).plainText());
+        Check.equal("Row 2:\n- Half double crochet in each stitch across, then turn\n(74 stitches)", one.lines.get(2).plainText());
+        Check.equal(28, new Progress(one.lines, new java.util.TreeSet<>()).total);
+    }
+
+    public void testSizesInEverySecondBracket() {
+        Options chosen = new Options();
+        chosen.size = 3;
+        Check.equal("Row 1:\n- Chain 74\n- Single crochet in each chain across",
+                Translator.translate("XS (S) M (L) XL\n\nRow 1: Ch 54 (60) 68 (74) 82, sc in each ch across.", chosen).lines.get(1).plainText());
+        Check.equal(1, read("Row 1: Sc 8 (8) 10 dc, turn.").issues.size());
+    }
+
+    public void testCountsWithATitle() {
+        Check.equal("Row 1:\n- Half double crochet in each of the next 24 stitches\n(24 stitches)", only("Row 1: Hdc 24 sts. Total stitch count = 24"));
+    }
+
+    public void testIncreaseWithoutAPlace() {
+        String row = "Rnd 3: *2 dc, dc in next st*, join (33 sts)";
+        Issue issue = read(row).issues.get(0);
+        Options chosen = new Options();
+        chosen.decisions.put(issue.key, Issue.ALL_EACH);
+        Translation increase = Translator.translate(row, chosen);
+        Check.equal(0, increase.issues.size());
+        Check.equal(true, increase.plainText().contains("Work 2 double crochet in the next stitch\n"));
+        chosen.decisions.put(issue.key, Issue.ONE_EACH);
+        Check.equal(true, Translator.translate(row, chosen).plainText().contains("Double crochet in each of the next 2 stitches\n"));
+        Check.equal(1, read("Rnd 3: *dc in next st, 2 dc*, join (33 sts)").issues.size());
+        only("Rnd 3: *2 sc, inc*, join. Ch 1, 2 sc, turn.");
     }
 
     public void testSmallThings() {

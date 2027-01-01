@@ -144,12 +144,21 @@ final class RowParser {
             Token before = tokens.get(from - 1);
             boolean dash = before.type == Type.SYMBOL && (before.text.equals("-") || before.text.equals("="));
             if ((dash || before.type == Type.SEPARATOR && !before.text.equals(",")) && type(from) == Type.NUMBER) {
-                boolean named = dash || to - from >= 2;
+                boolean named = dash || to - from >= 2 || tokens.get(from).sizes != null;
                 if (!named || !isCount(from, to)) {
                     return null;
                 }
                 String text = countText(from, to);
                 cut(from - 1);
+                int title = tokens.size() - 1;
+                while (title >= 0 && tokens.get(title).isAny("total", "stitch", "stitches", "st", "sts", "count")) {
+                    title--;
+                }
+                if (title < tokens.size() - 1 && tokens.get(tokens.size() - 1).isAny("count", "total", "stitches", "sts")
+                        && (title < 0 || type(title) == Type.SEPARATOR)) {
+                    // "Total stitch count = 24"
+                    tokens.subList(title + 1, tokens.size()).clear();
+                }
                 return text;
             }
             if (type(from) != Type.NUMBER && type(from) != Type.WORD) {
@@ -715,6 +724,10 @@ final class RowParser {
             String again = repeated(end);
             String count = !bare || !again.isEmpty() ? null : at - first == 1 ? "1"
                     : type(first) == Type.NUMBER ? sized(first) : type(at - 1) == Type.NUMBER ? sized(at - 1) : null;
+            if (count != null && type(first) == Type.NUMBER && increases(first, count, end)) {
+                out.add(Piece.phrase("work " + count + " " + stitch.text + " in the next stitch"));
+                return;
+            }
             out.add(count == null ? Piece.phrase(text + again) : counted(stitch, count, text));
             return;
         }
@@ -753,6 +766,40 @@ final class RowParser {
         }
         out.add(Piece.phrase("work (" + bare(from, to, new ArrayList<>()) + ") " + place.text(this, false)));
         return true;
+    }
+
+    /** "*2 dc, dc in next st*" can mean an increase. Asks, and returns true if it does. */
+    private boolean increases(int first, String count, int end) {
+        String name = tokens.get(first + 1).text;
+        if (!count.matches("[2-5]") || ring() != null || !(placed(first + 3, name, end) && type(first + 2) == Type.SEPARATOR
+                || first > 1 && type(first - 1) == Type.SEPARATOR && placed(start(first - 1), name, first - 1))) {
+            return false;
+        }
+        String key = "increase:" + count + " " + name.toLowerCase();
+        String answer = options.decisions.get(key);
+        if (answer == null) {
+            issue(new Issue(key, count + " " + name, line, "This could mean " + count + " stitches in the same stitch (an increase), or one in each of the next "
+                    + count + ".", false)
+                    .answer("All " + count + " in the same stitch", Issue.ALL_EACH)
+                    .answer("One in each of the next " + count, Issue.ONE_EACH));
+        }
+        return Issue.ALL_EACH.equals(answer);
+    }
+
+    /** True if {@code name} at {@code from} says where it goes: "dc in next st". */
+    private boolean placed(int from, String name, int end) {
+        return from >= 0 && from + 2 < end && tokens.get(from).is(name) && tokens.get(from + 1).isAny("in", "into")
+                && (tokens.get(from + 2).isAny("next", "each") || tokens.get(from + 2).is("the") && from + 3 < end
+                && tokens.get(from + 3).is("next"));
+    }
+
+    /** Where the instruction that ends before {@code end} starts. */
+    private int start(int end) {
+        int from = end;
+        while (from > 0 && type(from - 1) != Type.SEPARATOR && type(from - 1) != Type.STAR && type(from - 1) != Type.OPEN) {
+            from--;
+        }
+        return from;
     }
 
     private static Piece counted(Entry stitch, String count, String text) {
@@ -842,6 +889,10 @@ final class RowParser {
         String after = null;
         if (at < end && type(at) == Type.NUMBER && !startsAction(at, end) && !isTimes(at, end)) {
             after = sized(at++);
+            if (at < end && tokens.get(at).isAny("st", "sts", "stitches") && (at + 1 >= end || type(at + 1) == Type.SEPARATOR)) {
+                // "sc 54 sts"
+                at++;
+            }
         } else if (at + 1 < end && type(at) == Type.TIMES && type(at + 1) == Type.NUMBER) {
             after = sized(at + 1);
             at += 2;

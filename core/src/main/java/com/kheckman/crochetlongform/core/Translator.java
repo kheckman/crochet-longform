@@ -333,6 +333,8 @@ public final class Translator {
         return found.size() == 1 ? BuiltIn.get(options.terms, found.iterator().next()).text : null;
     }
 
+    private static final Pattern ROW_SIZES = Pattern.compile("(?:\\(\\d{1,4}(?:\\s*,\\s*\\d{1,4})*\\)\\s*)+(?:[.:-]+\\s*|$)");
+
     private void findSizes(String source, List<SourceLine> lines) {
         int most = 1;
         for (SourceLine line : lines) {
@@ -400,9 +402,21 @@ public final class Translator {
         Matcher header = PatternText.ROW.matcher(line.text);
         if (!line.advice && PatternText.isRow(line.text) && header.find()) {
             String label = label(header, letterR);
+            int from = header.end();
+            Matcher sizes = ROW_SIZES.matcher(line.text).region(from, line.text.length());
+            if (label.contains(" to ") && header.group("side") == null && sizes.lookingAt()) {
+                // "Rows 4-20 (22, 24): " ends at a different row for each size.
+                String[] last = sizes.group().replaceAll("\\D+", " ").trim().split(" ");
+                int cut = label.lastIndexOf(' ') + 1;
+                String[] all = new String[last.length + 1];
+                all[0] = label.substring(cut);
+                System.arraycopy(last, 0, all, 1, last.length);
+                label = label.substring(0, cut) + Sizes.show(all, options.size);
+                from = sizes.end();
+            }
             // Laid out once every row has been read, so that they all use the same wording.
             Map<String, Issue> found = new LinkedHashMap<>();
-            drafts.put(result.lines.size(), parser(line.text.substring(header.end()), found).row(Marks.strip(label)));
+            drafts.put(result.lines.size(), parser(line.text.substring(from), found).row(Marks.strip(label)));
             if (!Marks.strip(label).equals(label)) {
                 found.put("r", issues.get("r"));
             }
@@ -445,7 +459,7 @@ public final class Translator {
     private static int rowCount(String label) {
         Matcher range = Pattern.compile("(\\d{1,6}) to (\\d{1,6})").matcher(label);
         int count = 0;
-        String rest = label;
+        String rest = label.replaceAll(" \\(.*", "");
         while (range.find()) {
             count += Math.max(1, Integer.parseInt(range.group(2)) - Integer.parseInt(range.group(1)) + 1);
             rest = rest.replace(range.group(), "");

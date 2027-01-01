@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /** Handles numbers given for several sizes, as in "24 (28, 32)". */
 final class Sizes {
     private static final Pattern NAMES = Pattern.compile(
-            "(?i)^sizes?\\b[^:]*:\\s*(.+)$");
+            "(?i)^(?:sizes?\\b[^:]*:\\s*(.+)|((?:x{0,4}[sl]|m|\\dxl?)\\s*\\((?:[\\s(),/]|x{0,4}[sl]\\b|m\\b|\\dxl?\\b)+))$");
 
     private static final Pattern COUNTED = Pattern.compile(
             "(?i)sts?|stitch(es)?|times?|x|chs?|chains?|sps?|sc|hdc|dc|htr|tr|rows?|rounds?|rnds?|inch(es)?|in|cm|yards?|yds?");
@@ -27,8 +27,11 @@ final class Sizes {
         return sizes[0] + " (" + String.join(", ", Arrays.copyOfRange(sizes, 1, sizes.length)) + ")";
     }
 
-    /** Combines "24 (28, 32)" and "(24, 28, 32)" into one number. */
+    /** Combines "24 (28, 32)", "24 (28, 32) (36, 40)", "24 (28) 32 (36) 40" and "(24, 28, 32)" into one number. */
     static void merge(List<Token> tokens) {
+        for (int i = 0; i < tokens.size(); i++) {
+            alternating(tokens, i);
+        }
         for (int i = 0; i < tokens.size(); i++) {
             if (tokens.get(i).type != Token.Type.OPEN) {
                 continue;
@@ -66,12 +69,62 @@ final class Sizes {
             if (follows) {
                 values.add(0, tokens.get(i - 1).text);
             }
+            // The larger sizes can have brackets of their own.
+            for (int next = group(tokens, close + 1, values); next > 0; next = group(tokens, close + 1, values)) {
+                close = next;
+            }
             Token merged = new Token(Token.Type.NUMBER, values.get(0), tokens.get(from).start, tokens.get(close).end);
             merged.sizes = values.toArray(new String[0]);
             tokens.subList(from, close + 1).clear();
             tokens.add(from, merged);
             i = from;
         }
+    }
+
+    /** Adds the numbers of "(36, 40)" at {@code open}, and returns where it closes, or -1 if it is something else. */
+    private static int group(List<Token> tokens, int open, List<String> values) {
+        if (open >= tokens.size() || tokens.get(open).type != Token.Type.OPEN) {
+            return -1;
+        }
+        List<String> more = new ArrayList<>();
+        for (int i = open + 1; i < tokens.size(); i++) {
+            Token t = tokens.get(i);
+            if (t.type == Token.Type.CLOSE) {
+                values.addAll(more);
+                return more.isEmpty() ? -1 : i;
+            }
+            if (t.type == Token.Type.NUMBER) {
+                more.add(t.text);
+            } else if (!t.text.equals(",")) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    /** "54 (60) 68 (74) 82" puts every second size in brackets. Sizes never get smaller. */
+    private static void alternating(List<Token> tokens, int from) {
+        List<String> values = new ArrayList<>();
+        int i = from;
+        boolean bare = true;
+        while (i < tokens.size()) {
+            Token t = tokens.get(bare ? i : Math.min(i + 1, tokens.size() - 1));
+            boolean fits = t.type == Token.Type.NUMBER && t.text.matches("\\d{1,6}") && (bare || tokens.get(i).type == Token.Type.OPEN
+                    && i + 2 < tokens.size() && tokens.get(i + 2).type == Token.Type.CLOSE);
+            if (!fits || !values.isEmpty() && Integer.parseInt(t.text) < Integer.parseInt(values.get(values.size() - 1))) {
+                break;
+            }
+            values.add(t.text);
+            i += bare ? 1 : 3;
+            bare = !bare;
+        }
+        if (values.size() < 4) {
+            return;
+        }
+        Token merged = new Token(Token.Type.NUMBER, values.get(0), tokens.get(from).start, tokens.get(i - 1).end);
+        merged.sizes = values.toArray(new String[0]);
+        tokens.subList(from, i).clear();
+        tokens.add(from, merged);
     }
 
     /** The number of sizes used on a line, or 1. */
@@ -102,7 +155,7 @@ final class Sizes {
             Matcher m = NAMES.matcher(Token.normalize(line));
             if (m.find()) {
                 List<String> names = new ArrayList<>();
-                for (String name : m.group(1).split("[(),/]+")) {
+                for (String name : (m.group(1) == null ? m.group(2) : m.group(1)).split("[(),/]+")) {
                     if (!name.trim().isEmpty()) {
                         names.add(name.trim());
                     }
