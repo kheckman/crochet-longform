@@ -106,6 +106,12 @@ public final class Repeat {
         return place + (place % 100 / 10 == 1 ? "th" : place % 10 == 1 ? "st" : place % 10 == 2 ? "nd" : place % 10 == 3 ? "rd" : "th");
     }
 
+    /** "Repeat 5 of 6", said on starting it. */
+    String turn(int number) {
+        String label = countLabel(number).substring("Count ".length());
+        return label.substring(0, 1).toUpperCase() + label.substring(1);
+    }
+
     String countLabel(int count) {
         String unit = what.isEmpty() ? "repeat" : what.trim().replaceAll("s$", "");
         return "Count " + unit + " " + count + (times > 0 ? " of " + times : "");

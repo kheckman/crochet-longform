@@ -90,6 +90,10 @@ if (noted.notes[0] !== 'Round 4\nloose' || noted.left !== '') {
   failed++;
   console.log('FAIL notes', noted);
 }
+if (engine.speak(-1, 0, '1', '1', false, false, '') !== 'Repeat 2 of 6. Work 2 single crochet in the next stitch.') {
+  failed++;
+  console.log('FAIL speak', engine.speak(-1, 0, '1', '1', false, false, ''));
+}
 if (engine.link('Hat https://example.com/hat') !== 'https://example.com/hat' || engine.link('Row 1: sc') !== '') {
   failed++;
   console.log('FAIL link');

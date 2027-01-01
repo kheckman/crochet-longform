@@ -15,6 +15,7 @@ import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.RowNotes;
 import com.kheckman.crochetlongform.core.Sample;
 import com.kheckman.crochetlongform.core.SharedText;
+import com.kheckman.crochetlongform.core.Speech;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 import com.kheckman.crochetlongform.core.Translator;
@@ -136,6 +137,12 @@ public final class WebApi {
         Progress progress = new Progress(last.lines, done, working);
         return "{\"byCount\":" + quote(progress.byCount) + ",\"byRow\":" + quote(progress.byRow) + ",\"here\":" + quote(progress.here) + ",\"next\":" + progress.next
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
+    }
+
+    /** What to say on getting to a step. See Speech. */
+    @JSExport
+    public static String speak(int finished, int row, String step, String counts, boolean fresh, boolean written, String note) {
+        return Speech.arrive(last.lines, finished, row, row < 0 ? null : Place.of(last.lines.get(row), step, counts), fresh, written, note);
     }
 
     /** Moves the user's notes to where their rows are now. Takes and returns them as line numbers and kept notes. */

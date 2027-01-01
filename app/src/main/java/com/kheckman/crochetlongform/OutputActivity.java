@@ -41,11 +41,13 @@ import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.RowNotes;
+import com.kheckman.crochetlongform.core.Speech;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** The pattern, written out or as the designer wrote it, with a large-text mode for following along while crocheting. */
@@ -58,6 +60,7 @@ public final class OutputActivity extends Activity {
     private static final String LIGHT = "reading_light";
     private static final String EXPLAIN = "explain";
     private static final String VOLUME = "volume_steps";
+    private static final String ALOUD = "read_aloud";
     private static final int ANSWER = 1;
 
     /** The colors of reading mode. Light is cream with dark brown, which is gentler than black on white. */
@@ -107,6 +110,8 @@ public final class OutputActivity extends Activity {
     /** The highlighted step, or null. */
     private View currentStep;
     /** What each tap changed, newest last, so that a mistake can be taken back. */
+    /** The voice, once it has been needed. */
+    private Speaker speaker;
     private final ArrayDeque<Before> history = new ArrayDeque<>();
 
     @Override
@@ -226,7 +231,10 @@ public final class OutputActivity extends Activity {
             SpannableStringBuilder text = new SpannableStringBuilder(styled(line, 0, line.steps.size(), false, true));
             reading = was;
             text.append("\n\n").append(getString(session.likelyTerms() == Terms.US ? R.string.us_note : R.string.uk_note));
-            dialog.setMessage(text).setPositiveButton(R.string.close, null).show();
+            AlertDialog shown = dialog.setMessage(text).setPositiveButton(R.string.close, null)
+                    .setNeutralButton(R.string.listen, null).show();
+            // Set here, so that listening does not close the explanation.
+            shown.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> say(-1, row, true, true));
             return;
         }
         StringBuilder reasons = new StringBuilder(getString(R.string.explain_unclear));
@@ -259,6 +267,14 @@ public final class OutputActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (speaker != null) {
+            speaker.close();
+        }
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
         Backup.later(this);
@@ -267,6 +283,9 @@ public final class OutputActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (speaker != null) {
+            speaker.stop();
+        }
         if (progress != null && session.generated && !outdated) {
             session.save(this);
         }
@@ -300,6 +319,7 @@ public final class OutputActivity extends Activity {
 
     private void more() {
         String[] labels = {getString(R.string.review), getString(R.string.copy_all), getString(R.string.share),
+                getString(isAloud() ? R.string.aloud_stop : R.string.aloud_use),
                 getString(usesVolume() ? R.string.volume_stop : R.string.volume_use)};
         new AlertDialog.Builder(this).setTitle(session.title(this)).setItems(labels, (dialog, which) -> {
             if (which == 0) {
@@ -309,13 +329,17 @@ public final class OutputActivity extends Activity {
                 copy();
             } else if (which == 2) {
                 share();
+            } else if (which == 3) {
+                choose(ALOUD, !isAloud(), R.string.aloud_on, R.string.aloud_off);
             } else {
-                boolean use = !usesVolume();
-                getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(VOLUME, use).apply();
-                new AlertDialog.Builder(this).setMessage(use ? R.string.volume_on : R.string.volume_off)
-                        .setPositiveButton(R.string.close, null).show();
+                choose(VOLUME, !usesVolume(), R.string.volume_on, R.string.volume_off);
             }
         }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void choose(String setting, boolean use, int on, int off) {
+        getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(setting, use).apply();
+        new AlertDialog.Builder(this).setMessage(use ? on : off).setPositiveButton(R.string.close, null).show();
     }
 
     private boolean usesVolume() {
@@ -530,6 +554,9 @@ public final class OutputActivity extends Activity {
 
     private void setReading(boolean on) {
         reading = on;
+        if (!on && speaker != null) {
+            speaker.stop();
+        }
         showLook();
         findViewById(R.id.normal_header).setVisibility(on ? View.GONE : View.VISIBLE);
         findViewById(R.id.reading_header).setVisibility(on ? View.VISIBLE : View.GONE);
@@ -566,6 +593,9 @@ public final class OutputActivity extends Activity {
                 scroll.scrollTo(0, 0);
             }
             showHere();
+            if (reading && isAloud()) {
+                sayAgain();
+            }
         });
     }
 
@@ -633,15 +663,20 @@ public final class OutputActivity extends Activity {
         name.setTextSize(27);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        if (session.written) {
-            Button explain = counterButton();
-            explain.setText(R.string.explain);
-            explain.setTextSize(17);
-            explain.setPadding(Screen.dp(this, 14), 0, Screen.dp(this, 14), 0);
-            explain.setContentDescription(getString(R.string.explain_label, line.label));
-            explain.setOnClickListener(view -> explain(index));
-            top.addView(explain, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Screen.dp(this, 48)));
-        }
+        // The explanation of shorthand has its own Listen button.
+        Button help = counterButton();
+        help.setText(session.written ? R.string.explain : R.string.listen);
+        help.setTextSize(17);
+        help.setPadding(Screen.dp(this, 14), 0, Screen.dp(this, 14), 0);
+        help.setContentDescription(getString(session.written ? R.string.explain_label : R.string.listen_label, line.label));
+        help.setOnClickListener(view -> {
+            if (session.written) {
+                explain(index);
+            } else {
+                sayAgain();
+            }
+        });
+        top.addView(help, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Screen.dp(this, 48)));
         box.addView(top);
 
         List<Repeat> repeats = Repeat.in(line);
@@ -877,6 +912,36 @@ public final class OutputActivity extends Activity {
         int working;
     }
 
+    // ---- Reading aloud -----------------------------------------------------------
+
+    private boolean isAloud() {
+        return getSharedPreferences(DISPLAY, MODE_PRIVATE).getBoolean(ALOUD, false);
+    }
+
+    /** Says the row or step that the user is on. */
+    private void say(int finished, int row, boolean fresh, boolean asWritten) {
+        if (speaker == null) {
+            // The terms decide the accent, not the words.
+            speaker = new Speaker(this, session.likelyTerms() == Terms.UK ? Locale.UK : Locale.US,
+                    () -> {
+                        // Said once, not at every step.
+                        getSharedPreferences(DISPLAY, MODE_PRIVATE).edit().putBoolean(ALOUD, false).apply();
+                        Toast.makeText(this, R.string.no_voice, Toast.LENGTH_LONG).show();
+                    });
+        }
+        speaker.say(Speech.arrive(result.lines, finished, row, row < 0 ? null : place(row), fresh, asWritten,
+                row < 0 ? "" : RowNotes.text(session.rowNotes.get(String.valueOf(row)))));
+    }
+
+    /** Says the current step again, with the start of the row if nothing in it has been done. */
+    private void sayAgain() {
+        if (progress.next >= 0) {
+            String key = String.valueOf(progress.next);
+            boolean fresh = session.written || !session.places.containsKey(key) && !session.repeats.containsKey(key);
+            say(-1, progress.next, fresh, session.written);
+        }
+    }
+
     private Place place(int row) {
         String key = String.valueOf(row);
         return Place.of(result.lines.get(row), session.places.get(key), session.repeats.get(key));
@@ -960,6 +1025,10 @@ public final class OutputActivity extends Activity {
         root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         int last = progress.next;
         showProgress(row, last);
+        if (isAloud()) {
+            boolean finished = row == last && progress.next != last && session.done.contains(row);
+            say(finished ? row : -1, progress.next, progress.next != last, session.written);
+        }
         // The new views have no position until they are laid out.
         scroll.post(this::follow);
     }

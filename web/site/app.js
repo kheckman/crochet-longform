@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, notes as fitNotes, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, title, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, notes as fitNotes, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -126,6 +126,7 @@ const isLight = () => load('light') ?? !matchMedia('(prefers-color-scheme: dark)
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
+  hush();
   const pages = { start, add, website, paste: pasteText, photos, saved: patternList, text, rows, terms, check, words, result, reading, extension, import: importGuide };
   // Without a pattern, every other page would be empty.
   const page = ['add', 'website', 'paste', 'extension', 'import'].includes(name) || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
@@ -904,7 +905,11 @@ function result() {
       }), button('More', () => popup(named(session), el('div', { className: 'choices' },
         button('Change the pattern', () => { dialog.close(); go('text'); }), copy,
         navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
-        button('Print', () => { dialog.close(); window.print(); })), button('Close', () => dialog.close())))),
+        button('Print', () => { dialog.close(); window.print(); }),
+        canSpeak ? button(isAloud() ? 'Stop reading steps aloud' : 'Read steps aloud', () => {
+          store('aloud', !isAloud());
+          popup(named(session), el('p', {}, isAloud() ? 'In reading mode, each step is now read aloud as you get to it. Select Listen to hear it again.' : 'Steps are only read when you select Listen.'), button('OK', () => dialog.close()));
+        }) : null), button('Close', () => dialog.close())))),
     details(),
     ...(uk ? [soft(UK_NOTE)] : []),
     el('div', { className: 'lines' }, ...body),
@@ -998,6 +1003,9 @@ function reading() {
   const forward = button('Next step', () => { if (now.next >= 0) move(now.next, at(now.next, session.written ? 'written' : 'next')); }, 'forward');
   const undo = button('Undo', back);
 
+  /** Says the current step again, with the start of the row if nothing in it has been done. */
+  const sayAgain = () => { if (now.next >= 0) sayRow(-1, now.next, session.written || !(now.next in session.places) && !session.repeats[now.next], session.written); };
+
   /** Only the row being worked is split into steps to follow. */
   const parts = session.written ? writtenParts : rowParts;
   const draw = i => {
@@ -1037,7 +1045,9 @@ function reading() {
       return;
     }
     const [name, ...rest] = rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar));
-    card.replaceChildren(el('div', { className: 'name-row' }, name), ...rest.filter(Boolean), ...skip);
+    const listen = canSpeak ? button('Listen', sayAgain, 'finish') : null;
+    listen?.setAttribute('aria-label', `Listen to ${line.label}`);
+    card.replaceChildren(el('div', { className: 'name-row' }, ...[name, listen].filter(Boolean)), ...rest.filter(Boolean), ...skip);
     [...card.children].filter(node => node.matches('.do, .remark')).forEach((node, n) => {
       const step = line.steps[n];
       node.classList.toggle('passed', here.passed[n]);
@@ -1064,9 +1074,11 @@ function reading() {
   };
   const changed = line => {
     navigator.vibrate?.(15);
+    const last = now.next;
     update(line);
     save();
     follow();
+    if (isAloud()) sayRow(line === last && now.next !== last && session.done.includes(line) ? line : -1, now.next, now.next !== last, session.written);
   };
   /** Scrolls only if the current step is out of view. */
   const follow = () => {
@@ -1103,7 +1115,43 @@ function reading() {
     })), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
   update();
   save();
+  if (isAloud()) sayAgain();
 }
+
+// ---- Reading aloud --------------------------------------------------------------
+
+const canSpeak = 'speechSynthesis' in window;
+const isAloud = () => canSpeak && load('aloud') === true;
+
+/** The voices arrive a moment after the page. Only those on the device are used, so that no text leaves it. */
+async function voice() {
+  const find = () => {
+    const local = speechSynthesis.getVoices().filter(one => one.localService && one.lang.startsWith('en'));
+    const accent = likelyTerms() === 'UK' ? 'GB' : 'US';
+    return local.find(one => one.default) ?? local.find(one => one.lang.endsWith(accent)) ?? local[0];
+  };
+  for (let i = 0; i < 10 && !speechSynthesis.getVoices().length; i++) await new Promise(next => setTimeout(next, 100));
+  return find();
+}
+
+let saying = 0;
+async function say(text) {
+  const turn = ++saying;
+  speechSynthesis.cancel();
+  const chosen = await voice();
+  if (turn !== saying) return;
+  if (!chosen) {
+    store('aloud', false); // Said once, not at every step.
+    popup('No voice found', el('p', {}, 'This browser has no English voice that works on your device. You may be able to add one in its settings.'), button('OK', () => dialog.close()));
+    return;
+  }
+  const words = new SpeechSynthesisUtterance(text);
+  words.voice = chosen;
+  words.lang = chosen.lang;
+  speechSynthesis.speak(words);
+}
+const hush = () => { saying++; if (canSpeak) speechSynthesis.cancel(); };
+const sayRow = (finished, i, fresh, written) => say(speak(finished, i, String(session.places?.[i] ?? ''), session.repeats?.[i] ?? '', fresh, written, i < 0 ? '' : noteOn(i)));
 
 // ---- The user's own notes ---------------------------------------------------------
 
@@ -1173,7 +1221,7 @@ function explain(i) {
   }
   const [, ...parts] = rowParts(line);
   popup(name, el('div', { className: 'explained' }, ...parts.filter(Boolean)),
-    soft(likelyTerms() === 'UK' ? UK_NOTE : 'These are US stitch names.'), button('Close', () => dialog.close(), 'main'));
+    soft(likelyTerms() === 'UK' ? UK_NOTE : 'These are US stitch names.'), el('div', { className: 'buttons' }, button('Close', () => dialog.close(), 'main'), canSpeak ? button('Listen', () => sayRow(-1, i, true, true)) : null));
 }
 
 /** Where to scroll for a row: to the notes above it, unless they would push the row itself away. */

@@ -16,6 +16,7 @@
 - 0.10.20: new home screen and add pages, reviewed by a UX-expert agent and three crocheter personas. Kyle sent screenshots of it working on his phone.
 - 0.11.21: pattern page, reading mode and Backup simplified from those screenshots. Not tried on a phone.
 - 0.12.22: notes, hook and yarn card, volume buttons, Backup fixes. Not tried on a phone. The persona panel's other wishes, in order: read aloud, printing from the app, stitch pictures. All of them said no to a social feed.
+- 0.13.23: reading aloud. The voice itself has not been heard on a phone or in a real browser, only tested with a stand-in.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
@@ -130,6 +131,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - The counter starts as "Round 4 of 16" and the reading colors start with the device's theme. Both remember a change.
 - Notes: `rowNotes` (by line number, kept with the row's name, see `RowNotes`) and `details` (hook, yarn, colors, notes) are in the pattern's file and the backup. When a pattern is edited, a note follows its row. If its row is gone or unclear, it moves to the project notes, so nothing the user wrote is dropped. Starting over keeps notes.
 - Volume buttons (app only, off by default, under More on the pattern page): in reading mode, down is the big button and up is Undo.
+- Reading aloud: `Speech` (core, tested) decides the words, `Speaker` (app) and the browser's own speech say them. Only voices that work without the internet are used, and the privacy policy says so. Off by default, under More on the pattern page. "Listen" on the row being worked says the step again. Shorthand is said in plain words.
 - `Sample` (core) is a self-written pattern that opens without a review. Checking for updates moved to Help and about (`AboutActivity`).
 
 ### Following as written

@@ -33,6 +33,7 @@ Follow along
 - One big button moves you on, counts your repeats and finishes the row
 - Your place is kept when you close the app
 - Keep notes on any row, with your hook and yarn
+- Have steps read aloud, with your phone's own voice
 - Step with the volume button when your hands are full
 
 Private and free

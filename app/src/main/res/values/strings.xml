@@ -295,7 +295,7 @@
     <string name="nothing_copied">Nothing has been copied yet</string>
     <string name="not_a_link">That doesn\'t look like a link. Copy it from your browser\'s address bar.</string>
     <string name="help_title">How it works</string>
-    <string name="help_text">1. Add a pattern from a book, website, PDF or copied text.\n2. Check anything the app isn\'t sure about.\n3. Open reading mode and tap as you finish each step or row. Your place is saved as you go.\n\nHands full? On the pattern\'s page, tap More to step with the volume buttons. You can also keep notes on any row, and your hook and yarn.\n\nTo rename, restart or delete a pattern, open My patterns and tap More.</string>
+    <string name="help_text">1. Add a pattern from a book, website, PDF or copied text.\n2. Check anything the app isn\'t sure about.\n3. Open reading mode and tap as you finish each step or row. Your place is saved as you go.\n\nHands full? On the pattern\'s page, tap More to have steps read aloud or to step with the volume buttons. You can also keep notes on any row, and your hook and yarn.\n\nTo rename, restart or delete a pattern, open My patterns and tap More.</string>
     <string name="privacy_title">Privacy</string>
     <string name="close_arrow">\u2039 Close</string>
     <string name="whole_pattern">Whole pattern</string>
@@ -328,4 +328,12 @@
     <string name="volume_off">The volume buttons change the sound again.</string>
     <string name="place_drive">Google Drive</string>
     <string name="place_phone">On this phone</string>
+
+    <string name="listen">Listen</string>
+    <string name="listen_label">Listen to %s</string>
+    <string name="aloud_use">Read steps aloud</string>
+    <string name="aloud_stop">Stop reading steps aloud</string>
+    <string name="aloud_on">In reading mode, each step is now read aloud as you get to it. Tap Listen to hear it again.</string>
+    <string name="aloud_off">Steps are only read when you tap Listen.</string>
+    <string name="no_voice">This phone has no English voice that works offline. You can add one in the phone\'s text-to-speech settings.</string>
 </resources>
