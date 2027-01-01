@@ -41,4 +41,14 @@ public final class SharedTextTest {
         Check.equal(null, SharedText.findUrl("https://"));
         Check.equal(null, SharedText.findUrl(null));
     }
+
+    public void testSitesThatNeedInstructions() {
+        Check.equal(ImportSite.RAVELRY, ImportSite.of("https://www.ravelry.com/patterns/library/cozy-hat"));
+        Check.equal(ImportSite.ETSY, ImportSite.of("https://WWW.Etsy.com/listing/1/hat?ref=a"));
+        Check.equal(ImportSite.RIBBLR, ImportSite.of("https://ribblr.com/pattern/hat"));
+        Check.equal(null, ImportSite.of("https://www.ravelry.com/files/hat.PDF"));
+        Check.equal(null, ImportSite.of("https://notribblr.com/hat"));
+        Check.equal(null, ImportSite.of("https://example.com/a b|c"));
+        Check.equal(null, ImportSite.of("https://example.com/?from=etsy.com"));
+    }
 }

@@ -201,4 +201,30 @@
     <string name="pdf_open">Read this PDF</string>
     <string name="pdf_reading">Reading the PDF\u2026</string>
     <string name="pdf_no_rows">There are no crochet rows in this PDF\'s text. The steps may be in pictures or charts.</string>
+
+    <string name="import_title">Import from a site</string>
+    <string name="import_intro">Patterns come in from almost any site as a shared page or a PDF.</string>
+    <string name="import_link">That site doesn\'t put the written pattern on its pages, so there is nothing to read from the link. Here is how to get the pattern itself.</string>
+    <string name="import_choose">Come back here, tap \u201CChoose a PDF\u201D and pick the file.</string>
+    <string name="import_blog">Blogs and free pattern pages</string>
+    <string name="import_blog_1">Open the pattern in your browser.</string>
+    <string name="import_blog_2">Tap Share in the browser menu and choose Crochet Longform. You can also copy the link and paste it on the first screen.</string>
+    <string name="import_blog_note">If the site needs a sign-in or shows pop-ups, the page opens here so you can deal with them first.</string>
+    <string name="import_ravelry">Ravelry</string>
+    <string name="import_ravelry_1">Open ravelry.com in your browser and sign in.</string>
+    <string name="import_ravelry_2">Open the pattern, or find it in your library.</string>
+    <string name="import_ravelry_3">Download the PDF.</string>
+    <string name="import_ravelry_note">Some Ravelry patterns are on the designer\'s own site. Open that page and share it like a blog.</string>
+    <string name="import_etsy">Etsy and other shops</string>
+    <string name="import_etsy_1">Open etsy.com in your browser, not the Etsy app, and sign in.</string>
+    <string name="import_etsy_2">Go to Purchases and reviews and find the order.</string>
+    <string name="import_etsy_3">Download the pattern\'s PDF.</string>
+    <string name="import_etsy_note">If a shop emailed you the PDF, open it from the email and share it to this app.</string>
+    <string name="import_ribblr">Ribblr</string>
+    <string name="import_ribblr_note">Ribblr patterns can only be used on Ribblr, so this app can\'t bring them in. If you are the designer, export your own PDF there and choose it here. For other patterns, check whether the designer also sells a PDF.</string>
+    <string name="about_title">About and privacy</string>
+    <string name="about_privacy">No ads, no accounts and no tracking. Your patterns, photos and progress stay on this phone, and photos are read on it. The app goes online only when you open a pattern link or check for an update. A backup goes only where you choose to save it.</string>
+    <string name="about_policy">Read the privacy policy</string>
+    <string name="about_licences">Open-source licences</string>
+    <string name="about_licences_problem">The licences couldn\'t be read.</string>
 </resources>

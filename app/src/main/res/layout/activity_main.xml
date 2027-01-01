@@ -159,10 +159,20 @@
             android:text="@string/pick_images" />
 
         <Button
+            android:id="@+id/from_site"
+            style="@style/Button.Secondary"
+            android:text="@string/import_title" />
+
+        <Button
             android:id="@+id/backup"
             style="@style/Button.Secondary"
             android:layout_marginTop="28dp"
             android:text="@string/backup_title" />
+
+        <Button
+            android:id="@+id/about"
+            style="@style/Button.Secondary"
+            android:text="@string/about_title" />
 
         <TextView
             android:id="@+id/version"

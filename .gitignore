@@ -8,3 +8,4 @@
 *.pfx
 *.sha256
 /local/
+*.aab

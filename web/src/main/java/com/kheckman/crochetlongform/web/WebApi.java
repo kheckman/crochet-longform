@@ -1,6 +1,7 @@
 package com.kheckman.crochetlongform.web;
 
 import com.kheckman.crochetlongform.core.Entry;
+import com.kheckman.crochetlongform.core.ImportSite;
 import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternName;
@@ -47,6 +48,13 @@ public final class WebApi {
     public static String link(String text) {
         String link = SharedText.asLink(text);
         return link == null ? "" : link;
+    }
+
+    /** The name of a site whose links lead to instructions, or an empty string. */
+    @JSExport
+    public static String site(String address) {
+        ImportSite site = ImportSite.of(address);
+        return site == null ? "" : site.name();
     }
 
     @JSExport

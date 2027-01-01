@@ -165,3 +165,7 @@ summary { min-height: 3rem; padding: .75rem 0; color: var(--accent); cursor: poi
 .top { display: flex; gap: .75rem; }
 .reading .top button { flex: 1; color: var(--ink); background: var(--paper); border-color: var(--ink); }
 body.light button:hover { filter: brightness(.96); }
+
+/* Import guides */
+.row-lines h2 { margin-top: 0; }
+.row-lines ol { padding-left: 1.5rem; }

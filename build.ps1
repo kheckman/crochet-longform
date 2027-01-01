@@ -6,7 +6,7 @@
   .\build.ps1 clean               Delete build output
   .\build.ps1 test                Run the plain-JVM tests
   .\build.ps1 debug               Build a debug APK
-  .\build.ps1 release [-NoBump]   Test, bump versionCode, build and sign
+  .\build.ps1 release [-NoBump]   Test, bump versionCode, build and sign the APK and the Google Play bundle
   .\build.ps1 web                 Build the website into build/web/site (needs Node.js)
   .\build.ps1 install [-Release] [-Serial X]   Install over USB with adb
 #>
@@ -23,8 +23,10 @@ $ErrorActionPreference = 'Stop'
 
 # ---- Settings ---------------------------------------------------------------
 $AppId      = 'com.kheckman.crochetlongform'
+# The id on Google Play. It can never change once the app is published there.
+$StoreAppId = 'com.heckinlabs.crochetlongform'
 $MinSdk     = 26
-$TargetSdk  = 35
+$TargetSdk  = 36
 $JavaLevel  = 11
 $KeyAlias   = 'crochet'
 $SigningDir = Join-Path $HOME '.crochet-longform'
@@ -200,9 +202,17 @@ function Get-ReleaseSigning {
     return @{ Keystore = $ks; Password = $plain }
 }
 
-function New-Apk($T, [string]$Variant, $Version, $Signing, [string]$Output) {
+# Compiles everything for one variant: debug, release (updates itself) or store (updated by Google Play).
+# Returns the linked, unsigned package. The store variant's resources are in the format a bundle needs.
+function New-Package($T, [string]$Variant, $Version) {
     Assert-Sdk $T
     $isDebug = $Variant -eq 'debug'
+    $isStore = $Variant -eq 'store'
+    $flavour = 'direct'
+    $id      = $AppId
+    if ($isDebug) { $id = "$AppId.debug" }
+    if ($isStore) { $flavour = 'store'; $id = $StoreAppId }
+    $app     = Join-Parts $Root 'app' 'src'
     $work    = Reset-Dir (Join-Path $Build $Variant)
     $gen     = New-Dir (Join-Path $work 'gen')
     $classes = New-Dir (Join-Path $work 'classes')
@@ -210,30 +220,38 @@ function New-Apk($T, [string]$Variant, $Version, $Signing, [string]$Output) {
     $aapt2   = Get-Sdk-Tool $T 'aapt2'
 
     Say "Resources ($Variant $($Version.Name), API $($T.Api), build-tools $(Split-Path $T.BuildTools -Leaf))"
+    $manifest = Join-Path $work 'AndroidManifest.xml'
+    $xml = [IO.File]::ReadAllText((Join-Parts $app 'main' 'AndroidManifest.xml')).Replace('@APP_ID@', $id)
+    if ($isStore) { $xml = [regex]::Replace($xml, '(?s)[ \t]*<!-- direct only.*?<!-- end direct only -->\r?\n', '') }
+    Write-Text $manifest $xml
     $resMain = Join-Path $work 'res-main.zip'
-    Invoke-Tool $aapt2 @('compile', '--dir', (Join-Parts $Root 'app' 'src' 'main' 'res'), '-o', $resMain)
+    Invoke-Tool $aapt2 @('compile', '--dir', (Join-Parts $app 'main' 'res'), '-o', $resMain)
     # The photo page is shared with the website.
     $assets = New-Dir (Join-Path $work 'assets')
-    Copy-Item -LiteralPath (Join-Parts $Root 'app' 'src' 'main' 'assets' 'photo') -Destination $assets -Recurse
+    Copy-Item -LiteralPath (Join-Parts $app 'main' 'assets' 'photo') -Destination $assets -Recurse
     $photo = Join-Path $assets 'photo'
-    foreach ($name in 'photo.js', 'style.css') { Copy-Item -LiteralPath (Join-Parts $Root 'web' 'site' $name) -Destination $photo }
+    foreach ($name in 'photo.js', 'style.css', 'licences.txt') {
+        Copy-Item -LiteralPath (Join-Parts $Root 'web' 'site' $name) -Destination $photo
+    }
     Add-Reader $photo $work
     $apk = Join-Path $work 'unaligned.apk'
-    $link = @('link', '-o', $apk, '-I', $T.AndroidJar,
-        '--manifest', (Join-Parts $Root 'app' 'src' 'main' 'AndroidManifest.xml'),
+    # Debug and store have their own app ids, so all three can be installed side by side.
+    $link = @('link', '-o', $apk, '-I', $T.AndroidJar, '--manifest', $manifest,
         '-A', $assets, '--java', $gen, '--min-sdk-version', "$MinSdk", '--target-sdk-version', "$TargetSdk",
-        '--version-code', "$($Version.Code)", '--version-name', $Version.Name)
+        '--version-code', "$($Version.Code)", '--version-name', $Version.Name,
+        '--rename-manifest-package', $id, '--custom-package', $AppId)
+    if ($isStore) { $link += '--proto-format' }
     if ($isDebug) {
-        # Separate app id, so debug and release can be installed side by side.
         $resDebug = Join-Path $work 'res-debug.zip'
-        Invoke-Tool $aapt2 @('compile', '--dir', (Join-Parts $Root 'app' 'src' 'debug' 'res'), '-o', $resDebug)
-        $link += @('--debug-mode', '--rename-manifest-package', "$AppId.debug", '--custom-package', $AppId, '-R', $resDebug)
+        Invoke-Tool $aapt2 @('compile', '--dir', (Join-Parts $app 'debug' 'res'), '-o', $resDebug)
+        $link += @('--debug-mode', '-R', $resDebug)
     }
     $link += $resMain
     Invoke-Tool $aapt2 $link
 
     Say 'Java'
-    Invoke-Javac $T @((Join-Parts $Root 'core' 'src' 'main' 'java'), (Join-Parts $Root 'app' 'src' 'main' 'java'), $gen) $classes @($T.AndroidJar)
+    Invoke-Javac $T @((Join-Parts $Root 'core' 'src' 'main' 'java'), (Join-Parts $app 'main' 'java'),
+        (Join-Parts $app $flavour 'java'), $gen) $classes @($T.AndroidJar)
     $jar = Join-Path $work 'classes.jar'
     Invoke-Tool (Get-Jdk-Tool $T 'jar') @('-c', '-f', $jar, '-C', $classes, '.')
 
@@ -245,7 +263,12 @@ function New-Apk($T, [string]$Variant, $Version, $Signing, [string]$Output) {
     $jarArgs = @('-u', '-f', $apk)
     foreach ($d in Get-ChildItem $dex -Filter '*.dex') { $jarArgs += @('-C', $dex, $d.Name) }
     Invoke-Tool (Get-Jdk-Tool $T 'jar') $jarArgs
+    return $apk
+}
 
+function New-Apk($T, [string]$Variant, $Version, $Signing, [string]$Output) {
+    $apk  = @(New-Package $T $Variant $Version)[-1]
+    $work = Split-Path $apk
     Say 'Align, sign, verify'
     $aligned = Join-Path $work 'aligned.apk'
     Invoke-Tool (Get-Sdk-Tool $T 'zipalign') @('-f', '-p', '4', $apk, $aligned)
@@ -262,6 +285,49 @@ function New-Apk($T, [string]$Variant, $Version, $Signing, [string]$Output) {
         Remove-Item Env:CROCHET_SIGN_PASS -ErrorAction SilentlyContinue
     }
     Invoke-Tool $java @('-jar', $signer, 'verify', '--print-certs', $Output)
+    Say "Built $Output"
+}
+
+# The file Google Play asks for. Google signs what it sends to phones; the key here only proves who uploaded it.
+function New-Bundle($T, $Version, $Signing, [string]$Output) {
+    $bundletool = Get-Library 'bundletool-all-1.18.1.jar' `
+        'https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar' `
+        '675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c'
+    $package = @(New-Package $T 'store' $Version)[-1]
+    $work = Split-Path $package
+    $jar  = Get-Jdk-Tool $T 'jar'
+    $java = Get-Jdk-Tool $T 'java'
+
+    Say 'Bundle for Google Play'
+    $module = New-Dir (Join-Path $work 'module')
+    Push-Location $module
+    try { Invoke-Tool $jar @('-x', '-f', $package) } finally { Pop-Location }
+    Remove-Item -LiteralPath (Join-Path $module 'META-INF') -Recurse -Force -ErrorAction SilentlyContinue
+    Move-Item -LiteralPath (Join-Path $module 'AndroidManifest.xml') -Destination (New-Dir (Join-Path $module 'manifest'))
+    $dex = New-Dir (Join-Path $module 'dex')
+    Get-ChildItem $module -Filter '*.dex' | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $dex }
+    $zip = Join-Path $work 'base.zip'
+    Invoke-Tool $jar @('-c', '-M', '-f', $zip, '-C', $module, '.')
+    New-Dir (Split-Path $Output) | Out-Null
+    if (Test-Path -LiteralPath $Output) { Remove-Item -LiteralPath $Output -Force }
+    Invoke-Tool $java @('-jar', $bundletool, 'build-bundle', "--modules=$zip", "--output=$Output")
+    Invoke-Tool $java @('-jar', $bundletool, 'validate', "--bundle=$Output")
+
+    # Google Play refuses apps that install their own updates.
+    $seen = (& $java '-jar' $bundletool 'dump' 'manifest' "--bundle=$Output") -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw 'bundletool could not read the bundle back.' }
+    if ($seen -notmatch "package=`"$([regex]::Escape($StoreAppId))`"") { throw 'The bundle has the wrong app id.' }
+    if ($seen -notmatch "targetSdkVersion=`"$TargetSdk`"") { throw 'The bundle has the wrong target version.' }
+    if ($seen -match 'REQUEST_INSTALL_PACKAGES|InstallReceiver') { throw 'The bundle still has the updater in it.' }
+
+    $env:CROCHET_SIGN_PASS = $Signing.Password
+    try {
+        Invoke-Tool (Get-Jdk-Tool $T 'jarsigner') @('-keystore', $Signing.Keystore, '-storepass:env', 'CROCHET_SIGN_PASS',
+            '-sigalg', 'SHA256withRSA', '-digestalg', 'SHA-256', $Output, $KeyAlias)
+    } finally {
+        Remove-Item Env:CROCHET_SIGN_PASS -ErrorAction SilentlyContinue
+    }
+    Invoke-Tool (Get-Jdk-Tool $T 'jarsigner') @('-verify', $Output)
     Say "Built $Output"
 }
 
@@ -285,6 +351,7 @@ function Build-Release($T) {
     New-Apk $T 'release' $v $signing $out
     $hash = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
     Write-Text "$out.sha256" "$hash  $name`n"
+    New-Bundle $T $v $signing (Join-Path $Dist "CrochetLongform-$($v.Name)-google-play.aab")
     # The new number is saved only after a successful build.
     if (-not $NoBump) { Set-VersionCode $v.Code }
     Say "SHA-256 $hash"
@@ -377,7 +444,7 @@ function Build-Web($T) {
 
     # A new address for each build, so browsers never mix old and new files.
     $stamp = (Get-FileHash -LiteralPath $module -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant() + (Get-AppVersion).Code
-    foreach ($name in 'index.html', 'app.js') {
+    foreach ($name in 'index.html', 'app.js', 'privacy.html') {
         $file = Join-Path $site $name
         Write-Text $file ([IO.File]::ReadAllText($file).Replace('__BUILD__', $stamp))
     }
@@ -411,7 +478,7 @@ function Show-Doctor($T) {
     Say "PowerShell $($PSVersionTable.PSVersion)"
     Check 'JDK' $T.Jdk 'Install JDK 17 or newer, or set JAVA_HOME'
     Check 'Android SDK' $T.Sdk 'Set ANDROID_HOME to your SDK folder'
-    Check 'build-tools' $T.BuildTools 'sdkmanager "build-tools;35.0.0"'
+    Check 'build-tools' $T.BuildTools 'sdkmanager "build-tools;36.0.0"'
     $platform = $null
     if ($T.AndroidJar -and $T.Api -ge $TargetSdk) { $platform = $T.AndroidJar }
     Check "platform $TargetSdk+" $platform "sdkmanager `"platforms;android-$TargetSdk`""

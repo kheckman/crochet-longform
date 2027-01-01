@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, title, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, page as readPage, pdf as readPdf, photo, place, progress, site as importSite, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -115,9 +115,9 @@ function go(name) {
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
-  const pages = { start, photos, saved: patternList, text, terms, check, words, result, reading, extension };
+  const pages = { start, photos, saved: patternList, text, terms, check, words, result, reading, extension, import: importGuide };
   // Without a pattern, every other page would be empty.
-  const page = name === 'extension' || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
+  const page = ['extension', 'import'].includes(name) || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
   document.body.classList.toggle('light', load('light') === true);
   keepAwake(page === 'reading');
@@ -153,6 +153,11 @@ function start() {
       return;
     }
     const address = link(text);
+    if (address && importSite(address)) {
+      openedSite = importSite(address);
+      go('import');
+      return;
+    }
     if (address) {
       openLink(address, submit);
       return;
@@ -183,6 +188,7 @@ function start() {
     el('label', { htmlFor: 'paste' }, 'Pattern text or link'), box,
     file, images, camera, el('div', { className: 'buttons' }, submit, button('Choose a PDF', () => file.click()),
       matchMedia('(pointer: coarse)').matches ? button('Take a photo', () => camera.click()) : null, button('Choose photos', () => images.click()),
+      button('Import from a site', () => { openedSite = ''; go('import'); }),
       patterns.length ? button(`My patterns (${patterns.length})`, () => go('saved')) : null),
     session ? el('div', { className: 'buttons' }, button(`Continue: ${named(session)}`, () => go(pageFor(session)))) : null].filter(Boolean));
 }
@@ -431,7 +437,7 @@ async function pageTexts(file) {
   }
 }
 
-async function openPdf(file, submit) {
+async function openPdf(file, submit, label = 'Use this') {
   submit.disabled = true;
   submit.textContent = 'Reading the PDF…';
   let message;
@@ -455,7 +461,7 @@ async function openPdf(file, submit) {
   }
   if (!submit.isConnected) return;
   submit.disabled = false;
-  submit.textContent = 'Use this';
+  submit.textContent = label;
   problem(message);
 }
 
@@ -485,6 +491,47 @@ function extension() {
       el('li', {}, 'Click the puzzle-piece icon and pin Crochet Longform.')),
     soft('It reads a page only when you click it, and sends it only to this site in your own browser. Chrome on phones has no extensions. Use the Android app there.'),
     el('div', { className: 'buttons' }, button('Back', () => go('start'))));
+}
+
+// ---- Import from a site -----------------------------------------------------------
+
+/** The site whose link was pasted, so its steps come first. */
+let openedSite = '';
+
+const CHOOSE = 'Come back here, click Choose a PDF and pick the file.';
+const GUIDES = {
+  BLOG: { title: 'Blogs and free pattern pages',
+    steps: ['Copy the link to the pattern page.', 'Paste it on the first screen here and click Use this.'],
+    note: 'If the site blocks links or needs a sign-in, use the browser extension on a computer, or the Android app.' },
+  RAVELRY: { title: 'Ravelry',
+    steps: ['Open ravelry.com and sign in.', 'Open the pattern, or find it in your library.', 'Download the PDF.', CHOOSE],
+    note: "Some Ravelry patterns are on the designer's own site. Open that page and use its link like a blog." },
+  ETSY: { title: 'Etsy and other shops',
+    steps: ['Open etsy.com in your browser, not the Etsy app, and sign in.', 'Go to Purchases and reviews and find the order.', "Download the pattern's PDF.", CHOOSE],
+    note: 'If a shop emailed you the PDF, save it from the email and choose it here.' },
+  RIBBLR: { title: 'Ribblr', steps: [],
+    note: "Ribblr patterns can only be used on Ribblr, so they can't be brought in here. If you are the designer, export your own PDF there and choose it here. For other patterns, check whether the designer also sells a PDF." },
+};
+
+function importGuide() {
+  const names = Object.keys(GUIDES).sort((a, b) => (b === openedSite) - (a === openedSite));
+  const file = el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true });
+  const choose = button('Choose a PDF', () => file.click(), 'main');
+  file.addEventListener('change', () => {
+    if (file.files.length) openPdf(file.files[0], choose, 'Choose a PDF');
+    file.value = '';
+  });
+  view.append(el('h1', {}, 'Import from a site'),
+    el('p', {}, openedSite
+      ? "That site doesn't put the written pattern on its pages, so there is nothing to read from the link. Here is how to get the pattern itself."
+      : 'Patterns come in from almost any site as a link or a PDF.'),
+    ...names.map(name => {
+      const { title, steps, note } = GUIDES[name];
+      return el('section', { className: 'row-lines' }, el('h2', {}, title),
+        steps.length ? el('ol', {}, ...steps.map(step => el('li', {}, step))) : null,
+        steps.length ? soft(note) : el('p', {}, note));
+    }),
+    file, el('div', { className: 'buttons' }, choose, button('Back', () => go('start'))));
 }
 
 // ---- 1: Pattern text ------------------------------------------------------------

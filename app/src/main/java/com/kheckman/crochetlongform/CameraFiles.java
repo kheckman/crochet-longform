@@ -14,8 +14,6 @@ import java.util.List;
 
 /** Lets the phone's camera app put a photo straight into this app, so it never reaches the gallery. */
 public final class CameraFiles extends ContentProvider {
-    private static final String AUTHORITY = "com.kheckman.crochetlongform.camera";
-
     private static File file(Context context, int number) {
         return new File(new File(context.getCacheDir(), "camera"), number + ".jpg");
     }
@@ -32,20 +30,21 @@ public final class CameraFiles extends ContentProvider {
         File file = file(context, taken(context).size());
         file.getParentFile().mkdirs();
         file.delete();
-        return address(Integer.parseInt(file.getName().replace(".jpg", "")));
+        return address(context, Integer.parseInt(file.getName().replace(".jpg", "")));
     }
 
     /** The photos taken so far. */
     static List<Uri> taken(Context context) {
         List<Uri> photos = new ArrayList<>();
         for (int i = 0; file(context, i).length() > 0; i++) {
-            photos.add(address(i));
+            photos.add(address(context, i));
         }
         return photos;
     }
 
-    private static Uri address(int number) {
-        return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(String.valueOf(number)).build();
+    private static Uri address(Context context, int number) {
+        // The build script gives each app id its own address.
+        return new Uri.Builder().scheme("content").authority(context.getPackageName() + ".camera").appendPath(String.valueOf(number)).build();
     }
 
     @Override

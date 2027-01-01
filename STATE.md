@@ -16,7 +16,10 @@
 ## Google Play plan (decided by Kyle 2026-12-30)
 - Everything is free: no ads, no accounts, no tracking, no limits. Privacy comes first. Paying is optional, through a "Support this app" page that unlocks nothing and asks once, after a finished pattern. Check Google's rules on tips before building it.
 - Costs must stay near zero. The website's link helper is on Vercel's free plan, which is for non-commercial use, so drop it or move it before taking money.
-- Store version: no `Updater` or `REQUEST_INSTALL_PACKAGES` (Play forbids self-updating), target API 36, app bundle, privacy policy link in the listing and the app, licence notices for Tesseract and pdf.js. Keep a separate test build for Kyle.
+- Two builds from one source since 0.8.18. `app/src/direct` has the self-updater (the APK Kyle uses). `app/src/store` replaces it for Google Play, and `New-Bundle` strips the parts of the manifest marked "direct only", then checks the finished bundle for the id, target and no updater. Each release carries the APK and `...-google-play.aab`.
+- Play app id: `com.heckinlabs.crochetlongform` (`$StoreAppId`). NOT confirmed by Kyle yet; permanent after the first upload. The Play app and the direct app install side by side; a backup moves patterns between them.
+- Privacy policy: `web/site/privacy.html`, linked from About and privacy in the app. Licences: `web/site/licences.txt`, shown in the app too. Update both when a library or data flow changes.
+- Listing text, icon, banner and draft form answers: `store/`. Still needed: screenshots, a public contact email, the developer account.
 - A new personal developer account needs a closed test with 12 people for 14 days. An app that was free cannot become a paid download later.
 - Never include or publicly share anyone's patterns.
 
@@ -38,8 +41,8 @@ Other branches are built and tested only; that job cannot read the signing key.
 
 ## Decisions
 - Plain Java (`--release 11`), framework APIs only, no Gradle, no third-party libraries in the app.
-- App id `com.kheckman.crochetlongform` (permanent). Debug builds add `.debug`, so both can be installed.
-- minSdk 26, targetSdk 35. The newest installed stable platform and build-tools are used.
+- Direct app id `com.kheckman.crochetlongform` (permanent). Debug builds add `.debug`, so both can be installed.
+- minSdk 26, targetSdk 36. Back handling opts out of predictive back (`enableOnBackInvokedCallback=false`), because several screens override `onBackPressed`. Move to `OnBackInvokedCallback` before the opt-out goes away. The newest installed stable platform and build-tools are used.
 - versionName is `versionBase.versionCode`.
 - Default terminology: US, with confirmation when ambiguous.
 - Release key: `~/.crochet-longform/release.p12` on the PC, plus encrypted GitHub Actions secrets `CROCHET_KEYSTORE_BASE64` and `CROCHET_KEYSTORE_PASSWORD`. Never in the repo. Losing it means uninstalling before any future update.
@@ -50,6 +53,9 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Received files are copied at once to `noBackupFilesDir/inbox` (100 MB per file, 30 images) and identified by their first bytes, not their label. The latest item survives a restart.
 - When a share's type is `text/*` and it has text, attached files are ignored (Chrome attaches the site icon).
 - Text counts as a link when only a short title surrounds the address (`SharedText.asLink`).
+
+### Import from a site
+- `ImportActivity` and `#import` on the website give steps for blogs, Ravelry, Etsy and Ribblr. `ImportSite` (core) sends links from those three sites there instead of fetching them, except PDF files. Ribblr patterns can't leave Ribblr, and we don't work around that.
 
 ### Web pages
 - `PageFetcher` (HttpURLConnection, https only) > `WebPage.read` > `Session.start`, which isolates the pattern as for pasted text.
