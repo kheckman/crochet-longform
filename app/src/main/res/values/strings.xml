@@ -78,8 +78,8 @@
     <string name="pattern_add">Add a pattern</string>
     <string name="pattern_unnamed">Unnamed pattern</string>
     <string name="pattern_state">%1$s \u00B7 %2$s</string>
-    <string name="pattern_ready">Written out</string>
-    <string name="pattern_started">Not written out yet</string>
+    <string name="pattern_ready">Ready to follow</string>
+    <string name="pattern_started">Not checked yet</string>
     <string name="pattern_open">Open</string>
     <string name="pattern_open_label">Open %1$s</string>
     <string name="pattern_more">More</string>
@@ -227,4 +227,40 @@
     <string name="about_policy">Read the privacy policy</string>
     <string name="about_licences">Open-source licences</string>
     <string name="about_licences_problem">The licences couldn\'t be read.</string>
+
+    <string name="follow_title">How do you want to follow it?</string>
+    <string name="follow_written_out">Written out</string>
+    <string name="follow_written_out_help">Every step in plain words. The app asks about anything unclear first.</string>
+    <string name="follow_as_written">As written</string>
+    <string name="follow_as_written_help">The designer\'s own shorthand, with counters to keep your place. You can have any row explained.</string>
+    <string name="source_title">Pattern text</string>
+    <string name="step_source_written">1 of 2: Pattern text</string>
+    <string name="step_rows">2 of 2: Check the rows</string>
+    <string name="start_pattern">Start</string>
+    <string name="rows_none">No rows were found. Tap each line that is a row, and choose \u201CCount as a row\u201D.</string>
+    <string name="rows_help">Tap a line to change what it is. If two rows share a line, go back and put each on its own line.</string>
+    <string name="rows_changes">Your changes</string>
+    <string name="rows_undo">Tap to undo</string>
+    <string name="rows_all">All lines</string>
+    <string name="rows_not">Not counted</string>
+    <string name="rows_count">Count as a row</string>
+    <string name="rows_leave_out">Not a row</string>
+    <string name="rows_join">Part of the line above</string>
+    <string name="rows_is_row">\u201C%s\u201D counts as a row</string>
+    <string name="rows_left_out">\u201C%s\u201D is not a row</string>
+    <string name="rows_joined">\u201C%s\u201D is part of the line above</string>
+    <string name="show_as_written">Show as written</string>
+    <string name="show_written_out">Write it out</string>
+    <string name="reading_help_written">Tap the button at the bottom when a row is done. Use +1 to count a repeat. Tap any row to work on it, or Explain to see it in plain words.</string>
+    <string name="explain">Explain</string>
+    <string name="explain_label">Explain %s</string>
+    <string name="explain_terms">Which terms does this pattern use?</string>
+    <string name="explain_unclear">Part of this row is unclear, so it can\'t be explained yet.</string>
+    <string name="explain_answer">Answer</string>
+    <string name="close">Close</string>
+    <string name="us_note">These are US stitch names.</string>
+    <plurals name="rows_found">
+        <item quantity="one">%d row was found.</item>
+        <item quantity="other">%d rows were found.</item>
+    </plurals>
 </resources>

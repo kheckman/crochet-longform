@@ -28,6 +28,8 @@ public final class Translator {
     private final Guide guide = new Guide();
     private Glossary glossary;
     private final Map<Integer, RowParser.Draft> drafts = new LinkedHashMap<>();
+    /** The questions that each row raises, by its position. */
+    private final Map<Integer, Map<String, Issue>> unclear = new LinkedHashMap<>();
 
     private Translator(Options options) {
         this.options = options;
@@ -53,11 +55,20 @@ public final class Translator {
         /** True for an entry in a bulleted list. */
         final boolean item;
         String text;
+        /** The first line of the text it came from, which names it in the user's decisions. */
+        final String key;
+        /** What the user said this line is, or null. */
+        String choice;
 
         SourceLine(Section section, String text, boolean item) {
             this.item = item;
             this.section = section;
             this.text = text;
+            this.key = Translation.ROW_CHOICE + text.toLowerCase();
+        }
+
+        boolean isRow() {
+            return choice == null ? PatternText.isRow(text) : choice.equals(Translation.IS_ROW);
         }
     }
 
@@ -84,12 +95,18 @@ public final class Translator {
         for (Map.Entry<Integer, RowParser.Draft> draft : drafts.entrySet()) {
             Translation.Line row = draft.getValue().line(counts);
             row.rows = rowCount(row.label);
+            row.unclear.addAll(unclear.get(draft.getKey()).values());
             result.lines.set(draft.getKey(), row);
+        }
+        // Each line of the source became one line of the result.
+        for (int i = 0; i < lines.size(); i++) {
+            keepWritten(lines.get(i), result.lines.get(i));
         }
         List<Translation.Line> special = new ArrayList<>();
         for (Map.Entry<String, String> stitch : guide.descriptions.entrySet()) {
             if (stitch.getValue().length() <= 60) {
                 special.add(Marks.line(LineType.ITEM, Piece.capital(stitch.getKey()) + ": " + prose(stitch.getValue()).toLowerCase()));
+                special.get(special.size() - 1).written = Piece.capital(stitch.getKey()) + ": " + stitch.getValue();
                 continue;
             }
             List<Translation.Step> steps = new ArrayList<>();
@@ -97,15 +114,31 @@ public final class Translator {
             for (String sentence : ended(prose(stitch.getValue())).split("(?<=[.!?])\\s+(?=[A-Z*])")) {
                 steps.add(Marks.step(0, false, sentence));
             }
-            special.add(new Translation.Line(LineType.ROW, Piece.capital(stitch.getKey()), steps, ""));
+            Translation.Line notes = new Translation.Line(LineType.ROW, Piece.capital(stitch.getKey()), steps, "");
+            notes.mark = notes.label;
+            notes.written = stitch.getValue();
+            special.add(notes);
         }
         if (!special.isEmpty()) {
             special.add(0, Marks.line(LineType.HEADING, "Stitch notes from the pattern"));
+            special.get(0).written = special.get(0).steps.get(0).text;
             result.lines.addAll(0, special);
         }
         nameParts();
         result.issues.addAll(issues.values());
         return result;
+    }
+
+    /** Keeps the designer's own words beside the written-out line. */
+    private static void keepWritten(SourceLine from, Translation.Line to) {
+        to.key = from.key;
+        to.written = from.text;
+        Matcher header = PatternText.ROW.matcher(from.text);
+        if (to.rows > 0 && from.choice == null && header.find()) {
+            to.mark = header.group().trim().replaceAll("[.:\\s-]+$", "");
+            to.mark = to.mark.contains("(") ? to.mark : to.mark.replaceAll("[).:\\s-]+$", "");
+            to.written = from.text.substring(header.end()).trim();
+        }
     }
 
     // ---- Reading -----------------------------------------------------------------
@@ -119,6 +152,18 @@ public final class Translator {
             String text = Token.normalize(raw[i]);
             if (text.isEmpty()) {
                 gap = true;
+                continue;
+            }
+            String choice = options.decisions.get(Translation.ROW_CHOICE + text.toLowerCase());
+            if (choice != null && !(choice.equals(Translation.JOINED) && lines.isEmpty())) {
+                if (choice.equals(Translation.JOINED)) {
+                    lines.get(lines.size() - 1).text += " " + text;
+                } else {
+                    section = choice.equals(Translation.IS_ROW) ? Section.PATTERN : section;
+                    lines.add(new SourceLine(section, text, false));
+                    lines.get(lines.size() - 1).choice = choice;
+                }
+                gap = false;
                 continue;
             }
             Section named = PatternText.sectionOf(text);
@@ -152,7 +197,7 @@ public final class Translator {
             }
             SourceLine last = lines.isEmpty() ? null : lines.get(lines.size() - 1);
             // Some pages put "Row 1" on a line of its own, above the instructions.
-            boolean bare = last != null && !row && section == Section.PATTERN && last.section == section && isBareHeader(last.text);
+            boolean bare = last != null && last.choice == null && !row && section == Section.PATTERN && last.section == section && isBareHeader(last.text);
             if (bare) {
                 last.text = last.text.replaceAll("[.:)\\s-]+$", "") + ": " + text;
             } else if (!gap && !row && last != null && last.section == section && section == Section.PATTERN && continues(last.text, text)) {
@@ -191,13 +236,13 @@ public final class Translator {
     private void readLooseDefinitions(List<SourceLine> lines) {
         Set<String> used = new HashSet<>();
         for (SourceLine line : lines) {
-            if (PatternText.isRow(line.text)) {
+            if (line.isRow()) {
                 for (Token token : Token.read(line.text)) {
                     used.add(token.text.toLowerCase());
                 }
             }
         }
-        lines.removeIf(line -> line.section != Section.MATERIALS && !PatternText.isRow(line.text)
+        lines.removeIf(line -> line.section != Section.MATERIALS && line.choice == null && !PatternText.isRow(line.text)
                 && guide.readLoose(line.text, used));
     }
 
@@ -273,6 +318,16 @@ public final class Translator {
     // ---- Writing -----------------------------------------------------------------
 
     private void translate(SourceLine line, String letterR) {
+        if (line.choice != null) {
+            String text = isInstruction(line.text) ? sentences(line.text) : prose(line.text);
+            Translation.Line plain = Marks.line(LineType.TEXT, text);
+            if (line.isRow()) {
+                plain = new Translation.Line(LineType.ROW, "Added row", plain.steps, "");
+                plain.rows = 1;
+            }
+            result.lines.add(plain);
+            return;
+        }
         if (line.section == Section.MATERIALS) {
             result.lines.add(Marks.line(PatternText.sectionOf(line.text) != null && line.text.matches(".*[A-Za-z]:?")
                     && line.text.length() < 40 ? LineType.HEADING : LineType.ITEM, line.text));
@@ -282,7 +337,13 @@ public final class Translator {
         if (PatternText.isRow(line.text) && header.find()) {
             String label = label(header, letterR);
             // Laid out once every row has been read, so that they all use the same wording.
-            drafts.put(result.lines.size(), parser(line.text.substring(header.end())).row(Marks.strip(label)));
+            Map<String, Issue> found = new LinkedHashMap<>();
+            drafts.put(result.lines.size(), parser(line.text.substring(header.end()), found).row(Marks.strip(label)));
+            if (!Marks.strip(label).equals(label)) {
+                found.put("r", issues.get("r"));
+            }
+            unclear.put(result.lines.size(), found);
+            found.forEach(issues::putIfAbsent);
             result.lines.add(null);
             return;
         }
@@ -337,10 +398,10 @@ public final class Translator {
     }
 
     private String sentences(String text) {
-        return parser(text).sentences();
+        return parser(text, issues).sentences();
     }
 
-    private RowParser parser(String text) {
+    private RowParser parser(String text, Map<String, Issue> issues) {
         List<Token> tokens = Token.read(text);
         tokens.removeIf(t -> (t.type == Token.Type.WORD || t.type == Token.Type.SYMBOL)
                 && Issue.IGNORE.equals(options.decisions.get(t.text.toLowerCase())));

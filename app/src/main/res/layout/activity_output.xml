@@ -143,6 +143,10 @@
                 </LinearLayout>
 
                 <Button
+                    android:id="@+id/change_view"
+                    style="@style/Button.Secondary" />
+
+                <Button
                     android:id="@+id/review"
                     style="@style/Button.Secondary"
                     android:text="@string/review" />

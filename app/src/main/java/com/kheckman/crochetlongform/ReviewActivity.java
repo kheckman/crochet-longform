@@ -27,8 +27,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** The four checks between receiving a pattern and writing it out. */
+/** The checks between receiving a pattern and following it. */
 public final class ReviewActivity extends Activity {
+    /** The position of a row. Only its questions are shown, and the screen closes once they are answered. */
+    static final String ROW = "row";
+
+    private int answering = -1;
     private Session session;
     private TextView title;
     private ScrollView scroll;
@@ -53,7 +57,13 @@ public final class ReviewActivity extends Activity {
         next = findViewById(R.id.next);
         next.setOnClickListener(view -> next());
         findViewById(R.id.back).setOnClickListener(view -> back());
-        show(session.step);
+        answering = getIntent().getIntExtra(ROW, -1);
+        if (answering >= 0) {
+            refresh();
+        } else {
+            boolean misplaced = session.written ? session.step != Session.STEP_ROWS : session.step == Session.STEP_ROWS;
+            show(misplaced ? Session.STEP_SOURCE : session.step);
+        }
     }
 
     @Override
@@ -81,14 +91,18 @@ public final class ReviewActivity extends Activity {
 
     private void back() {
         keepSource();
-        if (session.step == Session.STEP_SOURCE) {
+        if (answering >= 0 || session.step == Session.STEP_SOURCE) {
             finish();
         } else {
-            show(session.step - 1);
+            show(session.step == Session.STEP_ROWS ? Session.STEP_SOURCE : session.step - 1);
         }
     }
 
     private void next() {
+        if (answering >= 0) {
+            finish();
+            return;
+        }
         keepSource();
         switch (session.step) {
             case Session.STEP_SOURCE:
@@ -96,6 +110,12 @@ public final class ReviewActivity extends Activity {
                     sourceBox.setError(getString(R.string.source_empty));
                     return;
                 }
+                if (session.written) {
+                    show(Session.STEP_ROWS);
+                    return;
+                }
+                break;
+            case Session.STEP_ROWS:
                 break;
             case Session.STEP_TERMS:
                 if (session.terms == null) {
@@ -144,7 +164,12 @@ public final class ReviewActivity extends Activity {
     private void refresh() {
         content.removeAllViews();
         sourceBox = null;
-        next.setText(session.step == Session.STEP_GLOSSARY ? R.string.generate : R.string.next);
+        if (answering >= 0) {
+            showQuestions();
+            return;
+        }
+        next.setText(session.step == Session.STEP_GLOSSARY ? R.string.generate
+                : session.step == Session.STEP_ROWS ? R.string.start_pattern : R.string.next);
         next.setAlpha(1f);
         switch (session.step) {
             case Session.STEP_SOURCE:
@@ -156,6 +181,9 @@ public final class ReviewActivity extends Activity {
             case Session.STEP_CHECK:
                 showChecks();
                 break;
+            case Session.STEP_ROWS:
+                showRows();
+                break;
             default:
                 showGlossary();
                 break;
@@ -165,7 +193,14 @@ public final class ReviewActivity extends Activity {
     // ---- 1: Pattern text -------------------------------------------------------
 
     private void showSource() {
-        title.setText(R.string.step_source);
+        title.setText(session.written ? R.string.step_source_written : R.string.step_source);
+        Screen.addText(content, getString(R.string.follow_title), 20, R.color.text, 8);
+        RadioGroup follow = group();
+        option(follow, getString(R.string.follow_written_out) + "\n" + getString(R.string.follow_written_out_help),
+                !session.written, () -> follow(false));
+        option(follow, getString(R.string.follow_as_written) + "\n" + getString(R.string.follow_as_written_help),
+                session.written, () -> follow(true));
+        Screen.addText(content, getString(R.string.source_title), 20, R.color.text, 24);
         help(R.string.source_help);
         if (!session.note.isEmpty()) {
             Screen.addText(content, session.note, 16, R.color.text, 12);
@@ -192,6 +227,87 @@ public final class ReviewActivity extends Activity {
         sourceBox.setSaveEnabled(false);
         sourceBox.setText(session.source);
         content.addView(sourceBox);
+    }
+
+    private void follow(boolean asWritten) {
+        session.follow(this, asWritten);
+        title.setText(asWritten ? R.string.step_source_written : R.string.step_source);
+    }
+
+    // ---- Checking the rows of a pattern followed as written ----------------------
+
+    private void showRows() {
+        title.setText(R.string.step_rows);
+        List<Translation.Line> lines = session.translate(this).lines;
+        int rows = 0;
+        for (Translation.Line line : lines) {
+            rows += line.rows;
+        }
+        Screen.addText(content, rows == 0 ? getString(R.string.rows_none)
+                : getResources().getQuantityString(R.plurals.rows_found, rows, rows), 17, R.color.text, 4);
+        help(R.string.rows_help);
+        boolean changes = false;
+        for (Map.Entry<String, String> choice : session.decisions.entrySet()) {
+            if (choice.getKey().startsWith(Translation.ROW_CHOICE)) {
+                if (!changes) {
+                    Screen.addText(content, getString(R.string.rows_changes), 20, R.color.text, 20);
+                    changes = true;
+                }
+                row(rowChoice(choice), null, getString(R.string.rows_undo), () -> {
+                    session.decisions.remove(choice.getKey());
+                    changed();
+                });
+            }
+        }
+        if (changes) {
+            Screen.addText(content, getString(R.string.rows_all), 20, R.color.text, 28);
+        }
+        for (Translation.Line line : lines) {
+            if (line.key.isEmpty()) {
+                continue;
+            }
+            String name = line.rows == 0 ? getString(R.string.rows_not) : line.mark.isEmpty() ? line.label : line.mark;
+            row(name, line.written, null, () -> askRow(line));
+        }
+    }
+
+    private void askRow(Translation.Line line) {
+        boolean counted = line.rows > 0;
+        String[] labels = {getString(counted ? R.string.rows_leave_out : R.string.rows_count), getString(R.string.rows_join)};
+        new AlertDialog.Builder(this)
+                .setTitle(line.written.length() > 80 ? line.written.substring(0, 80) + "\u2026" : line.written)
+                .setItems(labels, (dialog, which) -> {
+                    session.decisions.put(line.key, which == 1 ? Translation.JOINED
+                            : counted ? Translation.NOT_A_ROW : Translation.IS_ROW);
+                    changed();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private String rowChoice(Map.Entry<String, String> choice) {
+        int text = choice.getValue().equals(Translation.IS_ROW) ? R.string.rows_is_row
+                : choice.getValue().equals(Translation.JOINED) ? R.string.rows_joined : R.string.rows_left_out;
+        String line = choice.getKey().substring(Translation.ROW_CHOICE.length());
+        return getString(text, line.substring(0, 1).toUpperCase() + line.substring(1));
+    }
+
+    // ---- Answering one row's questions -------------------------------------------
+
+    private void showQuestions() {
+        List<Translation.Line> lines = session.translate(this).lines;
+        List<Issue> left = answering < lines.size() ? lines.get(answering).unclear : new ArrayList<>();
+        if (left.isEmpty()) {
+            finish();
+            return;
+        }
+        title.setText(lines.get(answering).label);
+        next.setVisibility(View.GONE);
+        Screen.addText(content, getResources().getQuantityString(R.plurals.check_left, left.size(), left.size()),
+                17, R.color.text, 4);
+        for (Issue issue : left) {
+            row(issue.token, issue.reason, getString(R.string.in_line, issue.line), () -> ask(issue));
+        }
     }
 
     private void refreshSource() {
@@ -283,6 +399,13 @@ public final class ReviewActivity extends Activity {
         Screen.addText(content, getString(R.string.your_answers), 20, R.color.text, 28);
         help(R.string.undo_help);
         for (Map.Entry<String, String> answer : session.decisions.entrySet()) {
+            if (answer.getKey().startsWith(Translation.ROW_CHOICE)) {
+                row(rowChoice(answer), null, null, () -> {
+                    session.decisions.remove(answer.getKey());
+                    changed();
+                });
+                continue;
+            }
             String token = answer.getKey().replaceFirst("^(group|each):", "").replaceFirst("^structure:(.*?):.*$", "$1");
             int text = answer.getValue().equals(Issue.VERBATIM) ? R.string.kept
                     : answer.getValue().equals(Issue.IGNORE) ? R.string.left_out : R.string.answered;
@@ -332,7 +455,7 @@ public final class ReviewActivity extends Activity {
     }
 
     private void pickKnown(Issue issue) {
-        Map<String, String> known = Translator.known(session.terms == null ? Terms.US : session.terms);
+        Map<String, String> known = Translator.known(session.likelyTerms());
         List<String> keys = new ArrayList<>(known.keySet());
         String[] labels = new String[keys.size()];
         for (int i = 0; i < labels.length; i++) {
@@ -377,7 +500,7 @@ public final class ReviewActivity extends Activity {
 
     /** Asks for a meaning. {@code inGuide} is true if the pattern's own guide defines the word. */
     private void define(String key, String shown, String meaning, boolean inGuide) {
-        Terms terms = session.terms == null ? Terms.US : session.terms;
+        Terms terms = session.likelyTerms();
         View form = LayoutInflater.from(this).inflate(R.layout.dialog_meaning, null);
         EditText box = form.findViewById(R.id.meaning);
         CheckBox always = form.findViewById(R.id.always);

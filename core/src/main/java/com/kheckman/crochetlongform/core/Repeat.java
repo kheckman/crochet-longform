@@ -81,6 +81,31 @@ public final class Repeat {
         return times == 0 ? count + " done" : isFull(count) ? "All " + times + " " + what + "done" : count + " of " + times + " " + what + "done";
     }
 
+    /** Tells several repeats of one row apart where its steps are not shown, in the order they are written. Empty if there is only one. */
+    public String caption(List<Repeat> all) {
+        if (all.size() < 2) {
+            return "";
+        }
+        if (step < 0) {
+            return what.startsWith("round") ? "Rounds" : "Rows";
+        }
+        Repeat around = null;
+        for (Repeat other : all) {
+            if (other.step >= 0 && other.step < step && other.last >= last && (around == null || other.step > around.step)) {
+                around = other;
+            }
+        }
+        return ordinal(all) + " repeat" + (around == null ? "" : ", inside the " + around.ordinal(all));
+    }
+
+    private String ordinal(List<Repeat> all) {
+        int place = 1;
+        for (Repeat other : all) {
+            place += other.step >= 0 && other.step < step ? 1 : 0;
+        }
+        return place + (place % 100 / 10 == 1 ? "th" : place % 10 == 1 ? "st" : place % 10 == 2 ? "nd" : place % 10 == 3 ? "rd" : "th");
+    }
+
     public boolean isFull(int count) {
         return times > 0 && count >= times;
     }

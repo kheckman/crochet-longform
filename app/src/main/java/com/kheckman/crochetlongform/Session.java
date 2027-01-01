@@ -35,10 +35,13 @@ final class Session {
     static final int STEP_TERMS = 1;
     static final int STEP_CHECK = 2;
     static final int STEP_GLOSSARY = 3;
+    /** Checking which lines are rows, for a pattern followed as written. */
+    static final int STEP_ROWS = 4;
 
     /** The folder with one file for each pattern. Android's own backup includes it. */
     private static final String FOLDER = "patterns";
     private static final String CURRENT = "current";
+    private static final String WRITTEN = "as_written";
 
     /** The name of this pattern's file. */
     private String id = "";
@@ -61,8 +64,10 @@ final class Session {
     Terms terms;
     int size = -1;
     int step;
-    /** True once the pattern has been written out. */
+    /** True once the pattern is ready to follow. */
     boolean generated;
+    /** True to follow the designer's own shorthand, false to have it written out. */
+    boolean written;
     final Map<String, String> edits = new TreeMap<>();
     final Map<String, String> decisions = new TreeMap<>();
     /** Finished steps in reading mode, and the text they belong to. */
@@ -133,9 +138,21 @@ final class Session {
         return name.isEmpty() ? context.getString(R.string.pattern_unnamed) : name;
     }
 
+    /** The chosen terms, or those the pattern shows, or US. */
+    Terms likelyTerms() {
+        Terms shown = terms == null ? Terms.detect(source).terms : terms;
+        return shown == null ? Terms.US : shown;
+    }
+
+    /** Chooses how to follow this pattern, and the next new one. */
+    void follow(Context context, boolean asWritten) {
+        written = asWritten;
+        store(context).edit().putBoolean(WRITTEN, asWritten).apply();
+    }
+
     Translation translate(Context context) {
         Options options = new Options();
-        options.terms = terms == null ? Terms.US : terms;
+        options.terms = likelyTerms();
         options.size = size;
         options.patternEdits.putAll(edits);
         options.decisions.putAll(decisions);
@@ -216,6 +233,7 @@ final class Session {
                 return session;
             }
         }
+        fresh.written = store(context).getBoolean(WRITTEN, false);
         fresh.save(context);
         fresh.makeCurrent(context);
         return fresh;
@@ -267,6 +285,7 @@ final class Session {
             s.size = json.getInt("size");
             s.step = json.getInt("step");
             s.generated = json.getBoolean("generated");
+            s.written = json.optBoolean("written");
             read(json.getJSONObject("edits"), s.edits);
             read(json.getJSONObject("decisions"), s.decisions);
             JSONArray done = json.getJSONArray("done");
@@ -313,7 +332,7 @@ final class Session {
         JSONObject json = new JSONObject().put("id", id).put("name", name).put("updated", updated)
                 .put("summary", summary).put("doneRows", doneRows).put("totalRows", totalRows).put("doneRowsFor", doneRowsFor)
                 .put("original", original).put("picked", picked).put("note", note).put("source", source).put("removed", removed)
-                .put("size", size).put("step", step).put("generated", generated)
+                .put("size", size).put("step", step).put("generated", generated).put("written", written)
                 .put("edits", new JSONObject(edits)).put("decisions", new JSONObject(decisions))
                 .put("done", new JSONArray(done)).put("doneFor", doneFor)
                 .put("repeats", new JSONObject(repeats))

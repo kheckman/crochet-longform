@@ -66,14 +66,17 @@ function begin(text, { full = text, note = '', file = '' } = {}) {
   session = {
     id: newId(), name: title(text, file),
     original: full, picked: text, note, source: found.text, removed: found.removed, terms: null, size: -1,
-    edits: {}, decisions: {}, done: [], doneFor: '', generated: false,
+    edits: {}, decisions: {}, done: [], doneFor: '', generated: false, written: load('written') === true,
   };
   save();
   return 'text';
 }
 
+/** The chosen terms, or those the pattern shows, or US. */
+const likelyTerms = () => session.terms ?? JSON.parse(hint(session.source)).terms ?? 'US';
+
 function run() {
-  const terms = session.terms ?? 'US';
+  const terms = likelyTerms();
   const flat = map => Object.entries(map).map(([key, value]) => `${key}\0${value}\0`).join('');
   return JSON.parse(translate(session.source, terms, String(session.size),
     flat(session.edits), flat(saved[terms]), flat(session.decisions)));
@@ -115,7 +118,7 @@ function go(name) {
 function render() {
   const name = location.hash.slice(1) || 'start';
   dialog.close();
-  const pages = { start, photos, saved: patternList, text, terms, check, words, result, reading, extension, import: importGuide };
+  const pages = { start, photos, saved: patternList, text, rows, terms, check, words, result, reading, extension, import: importGuide };
   // Without a pattern, every other page would be empty.
   const page = ['extension', 'import'].includes(name) || name === 'photos' || name === 'saved' || session && pages[name] ? name : 'start';
   document.body.classList.toggle('reading', page === 'reading');
@@ -133,7 +136,7 @@ function refresh() {
   save();
   const top = window.scrollY;
   view.replaceChildren();
-  ({ check, words })[location.hash.slice(1)]();
+  ({ rows, check, words })[location.hash.slice(1)]();
   window.scrollTo(0, top);
 }
 
@@ -256,7 +259,7 @@ function patternList() {
   view.append(el('h1', {}, 'My patterns'),
     patterns.length ? soft('Saved in this browser only.') : el('p', {}, 'No patterns yet. Add one and it is saved here.'),
     ...patterns.map(entry => {
-      const state = entry.summary || (entry.generated ? 'Written out' : 'Not written out yet');
+      const state = entry.summary || (entry.generated ? 'Ready to follow' : 'Not checked yet');
       const last = button('Open', () => open(entry), 'main'), menu = button('More', () => more(entry));
       last.setAttribute('aria-label', `Open ${named(entry)}`);
       menu.setAttribute('aria-label', `More for ${named(entry)}`);
@@ -305,7 +308,7 @@ function readBackup(text) {
     const pattern = {
       ...rest, id: same?.id ?? found.id, name: String(found.name ?? ''), picked: String(found.picked ?? found.original), note: String(found.note ?? ''),
       terms: ['US', 'UK'].includes(found.terms) ? found.terms : null, size: Number.isInteger(found.size) ? found.size : -1,
-      edits: texts(found.edits), decisions: texts(found.decisions), repeats: texts(found.repeats), places: texts(found.places),
+      written: found.written === true, edits: texts(found.edits), decisions: texts(found.decisions), repeats: texts(found.repeats), places: texts(found.places),
       done: Array.isArray(found.done) ? found.done.filter(Number.isInteger) : [], working: Number.isInteger(found.working) ? found.working : -1,
       count: { summary: String(summary ?? ''), done: Number(doneRows) || 0, total: Number(totalRows) || 0 },
     };
@@ -556,10 +559,49 @@ function text() {
       render();
     });
   }
-  view.append(el('h1', {}, '1 of 4: Pattern text'),
+  const heading = el('h1', {});
+  const follow = written => {
+    session.written = written;
+    store('written', written);
+    heading.textContent = `1 of ${written ? 2 : 4}: Pattern text`;
+  };
+  heading.textContent = `1 of ${session.written ? 2 : 4}: Pattern text`;
+  view.append(heading,
+    options('follow', 'How do you want to follow it?', [
+      ['Written out', 'Every step in plain words. Anything unclear is asked about first.', !session.written, () => follow(false)],
+      ['As written', "The designer's own shorthand, with counters to keep your place. You can have any row explained.", Boolean(session.written), () => follow(true)],
+    ]),
     el('label', { htmlFor: 'source' }, 'Check that this is the whole pattern and nothing else. You can edit it here.'),
     box, ...(session.note ? [el('p', {}, session.note)] : []), ...(extra ? [extra] : []),
-    navigation(0, () => session.source.trim() ? go('terms') : problem('There is no pattern text.')));
+    navigation(0, () => session.source.trim() ? go(session.written ? 'rows' : 'terms') : problem('There is no pattern text.')));
+}
+
+// ---- Checking the rows of a pattern followed as written ---------------------------
+
+const ROW = 'row:';
+const ROW_CHOICES = { row: 'counts as a row', text: 'is not a row', join: 'is part of the line above' };
+const rowChoice = (key, value) => `“${key[ROW.length].toUpperCase()}${key.slice(ROW.length + 1)}” ${ROW_CHOICES[value]}`;
+
+function rows() {
+  const { lines } = run();
+  const found = lines.reduce((sum, line) => sum + line.rows, 0);
+  const choices = Object.entries(session.decisions).filter(([key]) => key.startsWith(ROW));
+  const askRow = line => {
+    const pick = (label, value) => button(label, () => { session.decisions[line.key] = value; dialog.close(); refresh(); });
+    popup(line.written.length > 80 ? `${line.written.slice(0, 80)}…` : line.written || line.mark, el('div', { className: 'choices' },
+      line.rows ? pick('Not a row', 'text') : pick('Count as a row', 'row'), pick('Part of the line above', 'join')), button('Cancel', () => dialog.close()));
+  };
+  view.append(el('h1', {}, '2 of 2: Check the rows'),
+    el('p', {}, found ? count(found, 'row was found.', 'rows were found.') : 'No rows were found. Select each line that is a row, and choose “Count as a row”.'),
+    soft('Select a line to change what it is. If two rows share a line, go back and put each on its own line.'),
+    ...(choices.length ? [el('h2', {}, 'Your changes'), ...choices.map(([key, value]) =>
+      row(rowChoice(key, value), null, 'Select to undo', () => { delete session.decisions[key]; refresh(); })), el('h2', {}, 'All lines')] : []),
+    ...lines.filter(line => line.key).map(line => row(line.rows ? line.mark || line.label : 'Not counted', line.written, null, () => askRow(line))),
+    el('div', { className: 'buttons' }, button('Back', () => go('text')), button('Start', () => {
+      session.generated = true;
+      save();
+      go('result');
+    }, 'main')));
 }
 
 // ---- 2: Terms and size ----------------------------------------------------------
@@ -609,6 +651,10 @@ function check() {
   if (answers.length || edits.length) {
     view.append(el('h2', {}, 'Your answers'), soft('Select an answer to change it.'));
     for (const [key, value] of answers) {
+      if (key.startsWith(ROW)) {
+        view.append(row(rowChoice(key, value), null, null, () => { delete session.decisions[key]; refresh(); }));
+        continue;
+      }
       const token = key.replace(/^(group|each):/, '').replace(/^structure:(.*?):.*$/s, '$1');
       const meaning = { verbatim: 'keep as written', ignore: 'leave out' }[value] ?? 'answered';
       view.append(row(`${token}: ${meaning}`, null, null, () => { delete session.decisions[key]; refresh(); }));
@@ -625,24 +671,25 @@ function popup(title, ...children) {
   dialog.showModal();
 }
 
-function ask(issue) {
+/** Asks one question. `then` runs once it is answered. */
+function ask(issue, then = refresh) {
   const pick = (label, action) => button(label, () => { dialog.close(); action(); });
   popup(issue.token, el('div', { className: 'choices' },
     ...(issue.definable ? [
-      pick('Type what it means…', () => define(issue.key, issue.token, '', false)),
-      pick('Same as another abbreviation…', () => pickKnown(issue)),
+      pick('Type what it means…', () => define(issue.key, issue.token, '', false, then)),
+      pick('Same as another abbreviation…', () => pickKnown(issue, then)),
     ] : []),
     ...issue.choices.map(choice => pick(choice.label, () => {
       if (choice.definition !== null) session.edits[issue.key] = choice.definition;
       else session.decisions[issue.key] = choice.decision;
-      refresh();
+      then();
     }))), button('Cancel', () => dialog.close()));
 }
 
-function pickKnown(issue) {
+function pickKnown(issue, then) {
   popup('Same as another abbreviation', el('div', { className: 'choices' },
-    ...Object.entries(JSON.parse(known(session.terms ?? 'US'))).map(([key, meaning]) =>
-      button(`${key}: ${meaning}`, () => { session.edits[issue.key] = `=${key}`; dialog.close(); refresh(); }))),
+    ...Object.entries(JSON.parse(known(likelyTerms()))).map(([key, meaning]) =>
+      button(`${key}: ${meaning}`, () => { session.edits[issue.key] = `=${key}`; dialog.close(); then(); }))),
   button('Cancel', () => dialog.close()));
 }
 
@@ -664,8 +711,8 @@ function words() {
     }, 'Write it out'));
 }
 
-function define(key, shown, meaning, inGuide) {
-  const mine = saved[session.terms ?? 'US'];
+function define(key, shown, meaning, inGuide, then = refresh) {
+  const mine = saved[likelyTerms()];
   const box = el('input', { type: 'text', value: meaning, id: 'meaning', autocomplete: 'off' });
   const always = el('input', { type: 'checkbox' });
   const form = el('form', { method: 'dialog' }, el('label', { htmlFor: 'meaning' }, 'Meaning'), box,
@@ -690,7 +737,8 @@ function define(key, shown, meaning, inGuide) {
     if (always.checked && !inGuide) delete session.edits[key];
     else session.edits[key] = value;
     delete session.decisions[key];
-    refresh();
+    // The form closes the dialog after this, which would also close one opened by what follows.
+    setTimeout(then);
   });
   popup(`What does “${shown}” mean?`, form);
   box.focus();
@@ -703,6 +751,7 @@ const UK_NOTE = 'These are UK stitch names.';
 /** The finished translation, or null if a question is still open. */
 function finished() {
   const translation = run();
+  if (session.written) return translation;
   if (translation.issues.length || session.terms === null) {
     // Replace this entry, so Back does not return to a page that cannot be shown.
     location.replace(session.terms === null ? '#terms' : '#check');
@@ -732,10 +781,14 @@ function rowParts(line, after = () => []) {
     line.count ? el('div', { className: 'count' }, line.count) : null];
 }
 
+/** A row as the designer wrote it. */
+const writtenParts = line => [el('div', { className: 'name' }, line.mark || line.label), el('div', { className: 'written' }, line.written)];
+
 /** Lines of the pattern as elements. `row` builds the element for a row. */
 function patternLines(lines, row) {
   return lines.map((line, i) => {
     if (line.type === 'ROW') return row(line, i);
+    if (session.written) return el({ HEADING: 'h2', ITEM: 'li', TEXT: 'p' }[line.type], {}, line.written);
     const [step] = line.steps;
     return el({ HEADING: 'h2', ITEM: 'li', TEXT: 'p' }[line.type], {}, ...marked(step));
   });
@@ -744,8 +797,9 @@ function patternLines(lines, row) {
 function result() {
   const translation = finished();
   if (!translation) return;
-  const uk = session.terms === 'UK';
-  const full = (uk ? `${UK_NOTE}\n\n` : '') + translation.plain;
+  const uk = session.terms === 'UK' && !session.written;
+  const full = session.written ? session.source : (uk ? `${UK_NOTE}\n\n` : '') + translation.plain;
+  const parts = session.written ? writtenParts : rowParts;
   const copy = button('Copy all', async () => {
     try {
       await navigator.clipboard.writeText(full);
@@ -758,16 +812,21 @@ function result() {
   view.append(el('h1', {}, named(session)),
     el('div', { className: 'buttons' }, button('Reading mode', () => go('reading'), 'main'), copy,
       navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
-      button('Print', () => window.print()), button('Review pattern', () => go('text')),
+      button(session.written ? 'Write it out' : 'Show as written', () => {
+        session.written = !session.written;
+        store('written', session.written);
+        save();
+        render();
+      }), button('Print', () => window.print()), button('Review pattern', () => go('text')),
       button('New pattern', () => go('start'))),
     ...(uk ? [soft(UK_NOTE)] : []),
-    el('div', { className: 'lines' }, ...patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...rowParts(line)))),
-    ...(translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
+    el('div', { className: 'lines' }, ...patternLines(translation.lines, line => el('section', { className: 'row-lines' }, ...parts(line)))),
+    ...(!session.written && translation.lines.some(line => line.steps.some(step => step.marks.length)) ? [soft('Highlighted words were kept as written.')] : []));
 }
 
 /** Drops progress that no longer fits. If only the wording changed, finished rows are kept. */
 function fit(translation) {
-  const all = hash(translation.plain), rows = hash(translation.lines.map(line => `${line.rows ? line.label : ''}\n`).join(''));
+  const all = hash(translation.plain), rows = hash(translation.outline);
   if (typeof session.doneFor === 'string') session.doneFor = hash(session.doneFor); // Earlier versions kept the text.
   if (typeof session.rowsFor === 'string') {
     session.doneRowsFor = hash(`${session.rowsFor}\n`);
@@ -827,6 +886,7 @@ function reading() {
       session.working = line;
     }
   });
+  const finishRow = line => change(line, () => { delete session.places[line]; tick(line, true); session.working = -1; });
   const workOn = line => change(line, () => {
     if (session.done.includes(line)) delete session.repeats[line];
     tick(line, false);
@@ -844,33 +904,43 @@ function reading() {
     changed(before.line);
   };
 
-  const forward = button('Next step', () => { if (now.next >= 0) move(now.next, at(now.next, 'next')); }, 'forward');
+  const forward = button('Next step', () => { if (now.next >= 0) { if (session.written) finishRow(now.next); else move(now.next, at(now.next, 'next')); } }, 'forward');
   const undo = button('Back', back);
 
   /** Only the row being worked is split into steps to follow. */
+  const parts = session.written ? writtenParts : rowParts;
   const draw = i => {
     const line = translation.lines[i], card = cards[i];
     const active = i === now.next, done = session.done.includes(i);
     card.className = `step${active ? ' next' : ''}${done ? ' done' : ''}`;
     if (!active) {
-      const open = el('button', { type: 'button', className: 'open' }, `${line.label}${done ? ' \u2713' : ''}`);
+      const open = el('button', { type: 'button', className: 'open' }, `${session.written && line.mark || line.label}${done ? ' \u2713' : ''}`);
       open.setAttribute('aria-label', done ? `${line.label}, done. Open it again` : `Work on ${line.label}`);
-      const [, ...rest] = rowParts(line);
+      const [, ...rest] = parts(line);
       card.replaceChildren(el('div', { className: 'name' }, open), ...rest.filter(Boolean));
       card.onclick = () => workOn(i);
       return;
     }
     card.onclick = null;
     const here = at(i);
-    const counters = here.repeats.map(({ last, depth, text, full, none }, which) => {
+    const counters = here.repeats.map(({ last, depth, text, full, none, caption }, which) => {
       const add = button(full ? `\u2713 ${text}` : `+1 \u00A0 ${text}`, () => { if (!full) move(i, at(i, 'add', which)); }, full ? 'add full' : 'add');
       add.setAttribute('aria-label', full ? text : `Count one repeat. ${text}`);
       const less = button('\u22121', () => { if (!none) move(i, at(i, 'take', which)); }, none ? 'none' : '');
       less.setAttribute('aria-label', 'Take back one repeat');
-      return { last, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, add, less) };
+      return { last, caption, bar: el('div', { className: 'repeat', style: `--depth:${depth}` }, add, less) };
     });
+    if (session.written) {
+      const [name, body] = writtenParts(line);
+      body.classList.add('current');
+      const open = button('Explain', () => explain(i), 'finish');
+      open.setAttribute('aria-label', `Explain ${line.label}`);
+      card.replaceChildren(el('div', { className: 'name-row' }, name, open), body,
+        ...counters.flatMap(({ caption, bar }) => [caption ? soft(caption) : null, bar]).filter(Boolean));
+      return;
+    }
     const [name, ...rest] = rowParts(line, n => counters.filter(c => c.last === n).map(c => c.bar));
-    const finish = button('Done', () => change(i, () => { delete session.places[i]; tick(i, true); session.working = -1; }), 'finish');
+    const finish = button('Done', () => finishRow(i), 'finish');
     finish.setAttribute('aria-label', `${line.label} is done`);
     card.replaceChildren(el('div', { className: 'name-row' }, name, finish), ...rest.filter(Boolean));
     [...card.children].filter(node => node.matches('.do, .remark')).forEach((node, n) => {
@@ -894,7 +964,7 @@ function reading() {
     fill.style.width = `${now.total ? now.done * 100 / now.total : 0}%`;
     cards.forEach((card, i) => { if (!only.length || [...only, last, now.next].includes(i)) draw(i); });
     forward.disabled = now.next < 0;
-    forward.textContent = now.next < 0 ? 'All done' : at(now.next).last ? `Finish ${translation.lines[now.next].label.startsWith('Round') ? 'round' : 'row'}` : 'Next step';
+    forward.textContent = now.next < 0 ? 'All done' : session.written || at(now.next).last ? `Finish ${translation.lines[now.next].label.startsWith('Round') ? 'round' : 'row'}` : 'Next step';
     undo.disabled = !history.length;
   };
   const changed = line => {
@@ -927,17 +997,40 @@ function reading() {
   };
   showLook();
   view.append(el('div', { className: 'top' }, button('Leave reading mode', () => go('result')), look),
-    soft('Select Next step as you go. At the end of a repeat it counts for you. Select any step to move there, or any row to work on it. Select the counter to change what it shows.'),
+    soft(session.written ? 'Select the button at the bottom when a row is done. Use +1 to count a repeat. Select any row to work on it, or Explain to see it in plain words. Select the counter to change what it shows.'
+      : 'Select Next step as you go. At the end of a repeat it counts for you. Select any step to move there, or any row to work on it. Select the counter to change what it shows.'),
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
     el('div', { className: 'lines' }, ...patternLines(translation.lines, (line, i) => {
       // Stitch descriptions are not rows, so there is nothing to follow.
-      if (!line.rows) return el('section', { className: 'row-lines' }, ...rowParts(line));
+      if (!line.rows) return el('section', { className: 'row-lines' }, ...parts(line));
       cards[i] = el('div', { className: 'step' });
       return cards[i];
     })), ...(hasRows ? [el('div', { className: 'walker' }, undo, forward)] : []));
   update();
   save();
+}
+
+/** Shows one row of a pattern followed as written in plain words, after asking about anything unclear in it. */
+function explain(i) {
+  const answered = () => { save(); render(); explain(i); };
+  if (!session.terms && !JSON.parse(hint(session.source)).terms) {
+    const pick = (label, terms) => button(label, () => { session.terms = terms; dialog.close(); answered(); });
+    popup('Which terms does this pattern use?', el('div', { className: 'choices' }, pick('US terms', 'US'), pick('UK terms', 'UK')),
+      button('Cancel', () => dialog.close()));
+    return;
+  }
+  const { lines, issues } = run();
+  const line = lines[i], name = line.mark || line.label;
+  const open = issues.filter(issue => line.unclear.includes(issue.key));
+  if (open.length) {
+    popup(name, el('p', {}, "Part of this row is unclear, so it can't be explained yet. Select each item to answer it."),
+      ...open.map(issue => row(issue.token, issue.reason, `In: ${issue.line}`, () => ask(issue, answered))), button('Cancel', () => dialog.close()));
+    return;
+  }
+  const [, ...parts] = rowParts(line);
+  popup(name, el('div', { className: 'explained' }, ...parts.filter(Boolean)),
+    soft(likelyTerms() === 'UK' ? UK_NOTE : 'These are US stitch names.'), button('Close', () => dialog.close(), 'main'));
 }
 
 function returnToPlace() {

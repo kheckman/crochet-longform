@@ -1,6 +1,7 @@
 package com.kheckman.crochetlongform;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -29,6 +30,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Place;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
@@ -39,13 +41,15 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
 
-/** The finished pattern, with a large-text mode for following along while crocheting. */
+/** The pattern, written out or as the designer wrote it, with a large-text mode for following along while crocheting. */
 public final class OutputActivity extends Activity {
     private static final String READING = "reading";
     private static final String DISPLAY = "display";
     private static final String BY_ROW = "counter_by_row";
 
     private static final String LIGHT = "reading_light";
+    private static final String EXPLAIN = "explain";
+    private static final int ANSWER = 1;
 
     /** The colors of reading mode. Light is cream with dark brown, which is gentler than black on white. */
     private enum Look {
@@ -75,6 +79,10 @@ public final class OutputActivity extends Activity {
     private Session session;
     private Translation result;
     private boolean reading;
+    /** The row to explain once its questions are answered, or -1. */
+    private int explaining = -1;
+    /** True once another screen has changed the saved pattern, so this copy must not replace it. */
+    private boolean outdated;
     private View root;
     private ScrollView scroll;
     private LinearLayout lines;
@@ -95,7 +103,7 @@ public final class OutputActivity extends Activity {
         super.onCreate(savedInstanceState);
         session = Session.load(this);
         result = session == null ? null : session.translate(this);
-        if (result == null || !result.issues.isEmpty()) {
+        if (result == null || !session.written && !result.issues.isEmpty()) {
             if (result != null) {
                 openReview(Session.STEP_CHECK);
             }
@@ -140,7 +148,11 @@ public final class OutputActivity extends Activity {
         forward.setOnClickListener(view -> {
             int row = progress.next;
             if (row >= 0) {
-                move(row, place(row).next());
+                if (session.written) {
+                    finishRow(row);
+                } else {
+                    move(row, place(row).next());
+                }
             }
         });
         undo.setOnClickListener(view -> undo());
@@ -154,7 +166,86 @@ public final class OutputActivity extends Activity {
         });
         findViewById(R.id.read).setOnClickListener(view -> setReading(true));
         findViewById(R.id.leave).setOnClickListener(view -> setReading(false));
+        Button change = findViewById(R.id.change_view);
+        change.setText(session.written ? R.string.show_written_out : R.string.show_as_written);
+        change.setOnClickListener(view -> changeView());
+        ((TextView) findViewById(R.id.reading_help)).setText(session.written ? R.string.reading_help_written : R.string.reading_help);
         setReading(savedInstanceState != null && savedInstanceState.getBoolean(READING));
+        int row = savedInstanceState == null ? -1 : savedInstanceState.getInt(EXPLAIN, -1);
+        if (row >= 0 && row < result.lines.size()) {
+            explain(row);
+        }
+    }
+
+    /** Changes between the designer's shorthand and the written-out pattern. Finished rows stay finished. */
+    private void changeView() {
+        session.follow(this, !session.written);
+        if (!session.written && session.terms == null) {
+            openReview(Session.STEP_TERMS);
+            finish();
+        } else if (!session.written && !result.issues.isEmpty()) {
+            openReview(Session.STEP_CHECK);
+            finish();
+        } else {
+            recreate();
+        }
+    }
+
+    // ---- Explaining one row ------------------------------------------------------
+
+    private void explain(int row) {
+        explaining = -1;
+        Translation.Line line = result.lines.get(row);
+        if (session.terms == null && Terms.detect(session.source).terms == null) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.explain_terms)
+                    .setItems(new String[] {getString(R.string.terms_us), getString(R.string.terms_uk)}, (dialog, which) -> {
+                        session.terms = which == 0 ? Terms.US : Terms.UK;
+                        explaining = row;
+                        recreate();
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return;
+        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(line.mark.isEmpty() ? line.label : line.mark);
+        if (line.unclear.isEmpty()) {
+            // Dialogs use the colors of the other screens, not those of reading mode.
+            boolean was = reading;
+            reading = false;
+            SpannableStringBuilder text = new SpannableStringBuilder(styled(line, 0, line.steps.size(), false, true));
+            reading = was;
+            text.append("\n\n").append(getString(session.likelyTerms() == Terms.US ? R.string.us_note : R.string.uk_note));
+            dialog.setMessage(text).setPositiveButton(R.string.close, null).show();
+            return;
+        }
+        StringBuilder reasons = new StringBuilder(getString(R.string.explain_unclear));
+        for (Issue issue : line.unclear) {
+            reasons.append("\n\n").append(issue.token).append(": ").append(issue.reason);
+        }
+        dialog.setMessage(reasons)
+                .setPositiveButton(R.string.explain_answer, (view, which) -> {
+                    session.save(this);
+                    explaining = row;
+                    outdated = true;
+                    startActivityForResult(new Intent(this, ReviewActivity.class).putExtra(ReviewActivity.ROW, row), ANSWER);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ANSWER) {
+            // Backing out with questions left would only ask the same thing again.
+            Session now = Session.load(this);
+            Translation latest = now == null ? null : now.translate(this);
+            if (latest == null || explaining >= latest.lines.size() || explaining >= 0 && !latest.lines.get(explaining).unclear.isEmpty()) {
+                explaining = -1;
+            }
+            recreate();
+        }
     }
 
     @Override
@@ -166,7 +257,7 @@ public final class OutputActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (progress != null && session.generated) {
+        if (progress != null && session.generated && !outdated) {
             session.save(this);
         }
     }
@@ -175,6 +266,7 @@ public final class OutputActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean(READING, reading);
+        outState.putInt(EXPLAIN, explaining);
     }
 
     @Override
@@ -197,6 +289,9 @@ public final class OutputActivity extends Activity {
     // ---- Sharing ---------------------------------------------------------------
 
     private String fullText() {
+        if (session.written) {
+            return session.source;
+        }
         String text = result.plainText();
         return session.terms == Terms.UK ? getString(R.string.uk_note) + "\n\n" + text : text;
     }
@@ -258,7 +353,7 @@ public final class OutputActivity extends Activity {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         lines.removeAllViews();
-        if (!on && session.terms == Terms.UK) {
+        if (hasUkNote()) {
             Screen.addText(lines, getString(R.string.uk_note), 16, R.color.text_secondary, 12);
         }
         boolean marked = false;
@@ -267,7 +362,7 @@ public final class OutputActivity extends Activity {
             addLine(line, i);
             marked |= line.hasMarks();
         }
-        if (!on && marked) {
+        if (!on && marked && !session.written) {
             Screen.addText(lines, getString(R.string.kept_help), 16, R.color.text_secondary, 20);
         }
         showProgress();
@@ -337,22 +432,41 @@ public final class OutputActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView name = new TextView(this);
-        name.setText(line.label);
+        name.setText(nameOf(line));
         name.setTextColor(look.ink);
         name.setTextSize(27);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         Button finish = counterButton();
-        finish.setText(R.string.row_done);
+        finish.setText(session.written ? R.string.explain : R.string.row_done);
         finish.setTextSize(17);
         finish.setPadding(Screen.dp(this, 14), 0, Screen.dp(this, 14), 0);
-        finish.setContentDescription(getString(R.string.row_done_label, line.label));
-        finish.setOnClickListener(view -> finishRow(index));
+        finish.setContentDescription(getString(session.written ? R.string.explain_label : R.string.row_done_label, line.label));
+        finish.setOnClickListener(view -> {
+            if (session.written) {
+                explain(index);
+            } else {
+                finishRow(index);
+            }
+        });
         top.addView(finish, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Screen.dp(this, 48)));
         box.addView(top);
 
-        Place place = place(index);
         List<Repeat> repeats = Repeat.in(line);
+        if (session.written) {
+            // The button below finishes the row, and the counters keep track inside it.
+            currentStep = addText(box, line, 0, 0, false, false);
+            currentStep.setPadding(0, Screen.dp(this, 8), 0, Screen.dp(this, 8));
+            for (int i = 0; i < repeats.size(); i++) {
+                String caption = repeats.get(i).caption(repeats);
+                if (!caption.isEmpty()) {
+                    Screen.addText(box, caption, 17, R.color.text, 8).setTextColor(look.soft);
+                }
+                addCounter(box, index, repeats, i);
+            }
+            return;
+        }
+        Place place = place(index);
         for (int i = 0; i < line.steps.size(); i++) {
             Translation.Step step = line.steps.get(i);
             TextView view = addText(box, line, i, i + 1, false, false);
@@ -390,7 +504,8 @@ public final class OutputActivity extends Activity {
     private TextView addText(LinearLayout box, Translation.Line line, int from, int to, boolean named, boolean counted) {
         boolean heading = line.type == Translation.LineType.HEADING;
         float size = reading ? 24 : 18;
-        TextView view = Screen.addText(box, styled(line, from, to, named, counted), heading ? size + 3 : size,
+        CharSequence text = session.written ? written(line, named) : styled(line, from, to, named, counted);
+        TextView view = Screen.addText(box, text, heading ? size + 3 : size,
                 heading ? R.color.accent : R.color.text, 0);
         view.setLineSpacing(0, 1.15f);
         if (reading) {
@@ -419,7 +534,7 @@ public final class OutputActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.setMargins(0, Screen.dp(this, 8), 0, Screen.dp(this, 10));
-        params.setMarginStart(Screen.dp(this, 38) * (repeats.get(which).depth + 1));
+        params.setMarginStart(session.written ? 0 : Screen.dp(this, 38) * (repeats.get(which).depth + 1));
         box.addView(bar, params);
 
         Repeat repeat = repeats.get(which);
@@ -466,6 +581,18 @@ public final class OutputActivity extends Activity {
             card.setStroke(Screen.dp(this, 3), look.ink);
         }
         return card;
+    }
+
+    /** The line as the designer wrote it, with a row's name on top. */
+    private CharSequence written(Translation.Line line, boolean named) {
+        SpannableStringBuilder text = new SpannableStringBuilder();
+        if (named && !line.mark.isEmpty()) {
+            text.append(line.mark);
+            span(text, new StyleSpan(Typeface.BOLD), 0);
+            span(text, new RelativeSizeSpan(1.15f), 0);
+            text.append(line.written.isEmpty() ? "" : "\n");
+        }
+        return text.append(line.type == Translation.LineType.ITEM ? "\u2022 " : "").append(line.written);
     }
 
     /** The row's name, then one step to a line, then its stitch count. */
@@ -640,7 +767,15 @@ public final class OutputActivity extends Activity {
 
     private View viewOf(int index) {
         // The note about British terms is only shown outside reading mode.
-        return lines.getChildAt(index + (!reading && session.terms == Terms.UK ? 1 : 0));
+        return lines.getChildAt(index + (hasUkNote() ? 1 : 0));
+    }
+
+    private boolean hasUkNote() {
+        return !reading && !session.written && session.terms == Terms.UK;
+    }
+
+    private String nameOf(Translation.Line line) {
+        return session.written && !line.mark.isEmpty() ? line.mark : line.label;
     }
 
     private void showProgress() {
@@ -670,7 +805,7 @@ public final class OutputActivity extends Activity {
         boolean open = progress.next >= 0;
         forward.setEnabled(open);
         forward.setAlpha(open ? 1f : 0.4f);
-        forward.setText(!open ? getString(R.string.all_done) : place(progress.next).next().isFinished()
+        forward.setText(!open ? getString(R.string.all_done) : session.written || place(progress.next).next().isFinished()
                 ? getString(result.lines.get(progress.next).label.startsWith("Round") ? R.string.finish_round : R.string.finish_row) : getString(R.string.next_step));
         undo.setEnabled(!history.isEmpty());
         undo.setAlpha(history.isEmpty() ? 0.4f : 1f);
@@ -699,7 +834,7 @@ public final class OutputActivity extends Activity {
             View view = viewOf(i);
             if (view != null && result.lines.get(i).rows > 0
                     && view.getTop() + Screen.dp(this, 30) < top && view.getBottom() > top) {
-                name = result.lines.get(i).label;
+                name = nameOf(result.lines.get(i));
                 break;
             }
         }

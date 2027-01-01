@@ -25,6 +25,8 @@ Check it first
 - Choose US or UK terms.
 - Definitions written in the pattern are used.
 
+Prefer the shorthand? Follow the pattern as the designer wrote it, with the same counters, and have any single row explained.
+
 Follow along
 - Large text, dark or light
 - Every step on its own line, with the stitch count as you go

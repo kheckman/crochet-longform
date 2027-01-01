@@ -151,6 +151,7 @@ public final class WebApi {
             Repeat repeat = repeats.get(i);
             out.append(i > 0 ? "," : "").append("{\"last\":").append(repeat.last).append(",\"depth\":").append(repeat.depth)
                     .append(",\"text\":").append(quote(repeat.text(numbers[i]))).append(",\"full\":").append(repeat.isFull(numbers[i]))
+                    .append(",\"caption\":").append(quote(repeat.caption(repeats)))
                     .append(",\"none\":").append(numbers[i] == 0).append('}');
         }
         return out.append("]}").toString();
@@ -168,11 +169,18 @@ public final class WebApi {
         Translation result = Translator.translate(source, options);
         last = result;
 
-        StringBuilder out = new StringBuilder("{\"plain\":").append(quote(result.plainText())).append(",\"lines\":[");
+        StringBuilder out = new StringBuilder("{\"plain\":").append(quote(result.plainText())).append(",\"outline\":")
+                .append(quote(result.outline())).append(",\"lines\":[");
         for (Translation.Line line : result.lines) {
             comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"label\":").append(quote(line.label))
                     .append(",\"count\":").append(quote(line.count)).append(",\"rows\":").append(line.rows)
-                    .append(",\"part\":").append(quote(line.part)).append(",\"steps\":[");
+                    .append(",\"part\":").append(quote(line.part)).append(",\"mark\":").append(quote(line.mark))
+                    .append(",\"written\":").append(quote(line.written)).append(",\"key\":").append(quote(line.key))
+                    .append(",\"unclear\":[");
+            for (Issue issue : line.unclear) {
+                comma(out).append(quote(issue.key));
+            }
+            out.append("],\"steps\":[");
             for (Translation.Step step : line.steps) {
                 comma(out).append("{\"depth\":").append(step.depth).append(",\"header\":").append(step.header)
                         .append(",\"number\":").append(step.number).append(",\"soFar\":").append(step.soFar)

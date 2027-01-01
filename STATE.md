@@ -12,6 +12,7 @@
 - Milestone 7, part 1 ("My patterns"): released as 0.7.15, and on the website. Waiting for Kyle's try on the phone.
 - Milestone 7, part 2 (camera button, backup file, automatic copy to a place such as Google Drive): released as 0.7.16. Kyle said the Drive backup seemed to work on 2026-12-31.
 - 0.8.18: import guide, About and privacy, and the Google Play bundle. The new screens and the back gesture have not been tried on a phone.
+- 0.9.19: patterns can be followed as written. Not tried on a phone. Still planned, in this order: tracking for knitting and other crafts, a counter with no pattern, following on the original page (charts). Kyle wants to support people who prefer shorthand, and a name that fits every craft (Patternwise suggested, not chosen or checked).
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
 ## Google Play plan (decided by Kyle 2026-12-30)
@@ -115,6 +116,13 @@ Other branches are built and tested only; that job cannot read the signing key.
 - `Backup` writes one JSON file (`format`, `version`, `patterns`, `saved`) through Android's file access. With lasting access to the file, it is rewritten when a screen closes and something has changed. A failure shows on the home screen. The offer appears once, after the first written-out pattern.
 - The website saves and restores the same file by hand. `hash` in `app.js` equals Java's `String.hashCode`, so progress carries over both ways.
 - Restoring keeps the newer copy of a pattern and never replaces saved abbreviations. IDs are checked because they become file names.
+
+### Following as written
+- `Session.written` (`written` on the website) chooses between the designer's shorthand and the written-out pattern. The choice is on the first review step, can be changed on the pattern's page, and the last one is used for new patterns. Both views draw the same `Translation`, so finished rows are shared. Answering a question or changing terms clears only the place inside a row.
+- `Translation.Line` has `mark` ("Rnd 3"), `written` (the rest as typed), `key` and `unclear` (that row's questions). As written skips the questions. "Explain" shows one row in plain words, and first asks only what that row needs, and US or UK if the pattern doesn't show it.
+- What counts as a row can be changed: `Options.decisions` holds `row:` plus the line in lower case, with `row`, `text` or `join`. It applies to every identical line and to both views.
+- `Translation.outline` leaves out "Row" and "Round", so an answer about "R" keeps finished rows.
+- `Repeat.caption` names the counters when a row has several.
 
 ### Row layout and counter
 - A row is a `Translation.Line`: label, `Step`s (one instruction each, repeats one level deeper) and stitch count. The app and site draw the steps; `plainText()` is for copying.

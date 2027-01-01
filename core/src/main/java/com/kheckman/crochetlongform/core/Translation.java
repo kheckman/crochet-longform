@@ -8,6 +8,13 @@ import java.util.Map;
 
 /** The result of one pass over a pattern. Complete only when {@link #issues} is empty. */
 public final class Translation {
+    /** Starts the key of a decision about what counts as a row. The line's own text follows. */
+    public static final String ROW_CHOICE = "row:";
+    public static final String IS_ROW = "row";
+    public static final String NOT_A_ROW = "text";
+    /** Part of the line above it. */
+    public static final String JOINED = "join";
+
     public enum LineType {
         HEADING,
         /** A row, round or stitch description: a label, steps and perhaps a stitch count. */
@@ -52,6 +59,14 @@ public final class Translation {
         public int rows;
         /** The part of the pattern a row belongs to, such as "HEAD". Rows with the same number can appear in several. */
         public String part = "";
+        /** The row's name as the designer wrote it, such as "Rnd 3". Empty for anything that is not a row. */
+        public String mark = "";
+        /** The rest of the line as the designer wrote it. */
+        public String written = "";
+        /** Names this line in {@link Options#decisions}, see {@link #ROW_CHOICE}. Empty if it can't be changed. */
+        public String key = "";
+        /** What has to be answered before this line can be written out. Only filled in for rows. */
+        public final List<Issue> unclear = new ArrayList<>();
 
         Line(LineType type, String label, List<Step> steps, String count) {
             this.type = type;
@@ -97,11 +112,14 @@ public final class Translation {
     /** Names of the sizes in a multi-size pattern. Empty for one size. */
     public final List<String> sizes = new ArrayList<>();
 
-    /** The rows in order. While this stays the same, ticked rows still fit, even if their wording changes. */
+    /**
+     * The rows in order. While this stays the same, ticked rows still fit, even if their wording changes.
+     * "Row" and "Round" are left out, because an answer about "R" can turn one into the other.
+     */
     public String outline() {
         StringBuilder out = new StringBuilder();
         for (Line line : lines) {
-            out.append(line.rows > 0 ? line.label : "").append('\n');
+            out.append(line.rows > 0 ? line.label.replaceAll("^(Rows?|Rounds?|R) (?=\\d)", "") + "." : "").append('\n');
         }
         return out.toString();
     }
