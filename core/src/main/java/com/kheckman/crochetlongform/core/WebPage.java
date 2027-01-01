@@ -33,6 +33,8 @@ public final class WebPage {
     private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[\"']?([\\w-]+)", Pattern.CASE_INSENSITIVE);
 
     public final String title;
+    /** What to call the pattern. */
+    public final String name;
     /** The page's text, narrowed to the part with the pattern. */
     public final String text;
     /** True if the text has crochet rows in it. */
@@ -45,6 +47,7 @@ public final class WebPage {
 
     private WebPage(Node page, String title, String text) {
         this.title = title;
+        this.name = PatternName.ofPage(title, text);
         this.text = text;
         this.address = address(page);
         this.hasPattern = PatternText.score(text) >= ENOUGH;

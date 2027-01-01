@@ -18,8 +18,8 @@ public final class PatternText {
             + "\\s*(?<side>\\((?:rs|ws|right side|wrong side)\\))?\\s*(?:[.):-]+\\s*|(?=[\\s(\\[*])|$)",
             Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern GUIDE = heading("abbreviations?( used| key| list)?|(crochet )?(terms|stitches) (and|&) abbreviations|abbreviations,? (and|&|stitches|terms).{0,30}|(terms|stitches) used|legend|definitions|stitch (guide|key|abbreviations)|special stitch(es)?( used)?|stitches( used)?|key|glossary");
-    private static final Pattern MATERIALS = heading("materials?( needed| list)?|supplies|you will need|what you.ll need|yarn|hook|gauge|tension|sizes?|finished (size|measurements)|measurements|skill level");
+    private static final Pattern GUIDE = heading("(crochet )?abbreviations?( used| key| list)?|(crochet )?(terms|stitches) (and|&) abbreviations|abbreviations,? (and|&|stitches|terms).{0,30}|(terms|stitches) used|legend|definitions|stitch (guide|key|abbreviations)|special stitch(es)?( used)?|stitches( used)?|key|glossary");
+    private static final Pattern MATERIALS = heading("materials?( needed| list)?|supplies|you will need|what you.ll need|yarn|hook|gauge|tension|sizes?|finished (sizes?|measurements)|measurements|skill level");
     private static final Pattern NOTES = heading("(pattern |general )?notes?|tips|terminology");
     private static final Pattern START = heading("(free )?(crochet )?pattern|(pattern )?instructions|directions|(the )?pattern");
     private static final Pattern STOP = Pattern.compile(

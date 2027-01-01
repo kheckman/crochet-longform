@@ -15,6 +15,7 @@ import com.kheckman.crochetlongform.core.Sample;
 import com.kheckman.crochetlongform.core.Terms;
 import com.kheckman.crochetlongform.core.Translation;
 import com.kheckman.crochetlongform.core.Translator;
+import com.kheckman.crochetlongform.core.WebPage;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -101,6 +102,12 @@ final class Session {
         session.original = text;
         session.picked = text;
         session.isolate();
+        return session;
+    }
+
+    static Session start(WebPage page) {
+        Session session = start(page.text, "");
+        session.name = page.name;
         return session;
     }
 

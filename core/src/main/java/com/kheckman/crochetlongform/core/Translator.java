@@ -95,7 +95,7 @@ public final class Translator {
         String rows = rowText(lines);
         glossary = new Glossary(options, guide.meanings, guide.stitches, baseStitch(rows));
         findSizes(source, lines);
-        if (CHART.matcher(source).find()) {
+        if (CHART.matcher(source.replaceAll("(?i)siz(e|ing) charts?", "")).find()) {
             result.notices.add("This pattern mentions a chart, graph or diagram. "
                     + "Charts can\u2019t be read yet, so check it for steps the text leaves out.");
         }
@@ -210,7 +210,7 @@ public final class Translator {
             if (section == Section.GUIDE) {
                 // A line without "=" or ":" after a blank line or above a row is the next part of the pattern.
                 boolean aboveRow = i + 1 < raw.length && PatternText.isRow(Token.normalize(raw[i + 1]));
-                if (!(aboveRow && !text.matches(".*[=:(-].*")) && guide.read(text, gap)) {
+                if (!isPart(text) && !(aboveRow && !text.matches(".*[=:(-].*")) && guide.read(text, gap)) {
                     gap = false;
                     continue;
                 }
@@ -339,6 +339,7 @@ public final class Translator {
     private static final Pattern TOTAL = Pattern.compile("(?i)[.,;]?\\s*\\btotal (?:stitch count|stitches|sts)(?<before> including [^=:.]{3,80}?)?\\s*[=:]\\s*"
             + "(?<count>\\d[\\d(), ]*)(?<after>,? ?(?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
     private static final Pattern ROW_SIZES = Pattern.compile("\\(\\d[\\d(), ]*\\)\\s*(?:[.:-]+\\s*|$)");
+    private static final Pattern PART = Pattern.compile("[A-Z][a-z]+( [A-Za-z]+)? [Ss]ize|[A-Z][A-Za-z ]{0,40} ([Pp]attern )?[Ii]nstructions");
     private static final Pattern SIZE_LIST = Pattern.compile("\\b\\d{1,4} ?\\(\\d[\\d, ]*\\)(?: ?\\(\\d[\\d, ]*\\))?");
 
     private void findSizes(String source, List<SourceLine> lines) {
@@ -578,8 +579,13 @@ public final class Translator {
         return Piece.capital(zone + name) + (several ? "s " : " ") + numbers + side;
     }
 
+    /** True for "S (M, L)", "Baby size" and "Hat instructions", which start a part of the pattern. */
+    private static boolean isPart(String text) {
+        return Sizes.isNames(text) || PART.matcher(text).matches();
+    }
+
     private boolean isHeading(String text) {
-        if (Sizes.isNames(text)) {
+        if (isPart(text)) {
             return true;
         }
         if (text.length() > 50 || text.matches(".*[.,;*\\[].*|(?i)fig(ure)?s? .*")) {

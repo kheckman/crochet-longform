@@ -59,7 +59,7 @@ let direct = false;
  * Starts a pattern, or goes back to it if the same text was added before. For a PDF, `full` is every page and
  * `note` says what was left out. Returns the page to show.
  */
-function begin(text, { full = text, note = '', file = '' } = {}) {
+function begin(text, { full = text, note = '', file = '', name = '' } = {}) {
   const before = patterns.map(entry => load(`pattern-${entry.id}`)).find(old => old?.original === full);
   if (before) {
     session = before;
@@ -68,7 +68,7 @@ function begin(text, { full = text, note = '', file = '' } = {}) {
   }
   const found = JSON.parse(isolate(text));
   session = {
-    id: newId(), name: title(text, file),
+    id: newId(), name: name || title(text, file),
     original: full, picked: text, note, source: found.text, removed: found.removed, terms: null, size: -1,
     edits: {}, decisions: {}, done: [], doneFor: '', generated: false, written: load('written') === true,
   };
@@ -510,7 +510,7 @@ function usePage(html, address = '') {
     received = found.title.slice(0, 80);
     return false;
   }
-  const next = begin(found.text);
+  const next = begin(found.text, { name: found.name });
   // Browsers don't let this page copy another site's pictures, so they are shown from there.
   const list = found.pictures.flatMap(picture => {
     try {
@@ -844,8 +844,8 @@ function check() {
         view.append(row(rowChoice(key, value), null, null, () => { delete session.decisions[key]; refresh(); }));
         continue;
       }
-      const token = key.replace(/^(group|each):/, '').replace(/^structure:(.*?):.*$/s, '$1');
-      const meaning = { verbatim: 'keep as written', ignore: 'leave out' }[value] ?? 'answered';
+      const token = key.replace(/^(group|each|increase):/, '').replace(/^structure:(.*?):.*$/s, '$1');
+      const meaning = { verbatim: 'keep as written', ignore: 'leave out', 'all-each': 'all in the same stitch', 'one-each': 'one in each stitch' }[value] ?? 'answered';
       view.append(row(`${token}: ${meaning}`, null, null, () => { delete session.decisions[key]; refresh(); }));
     }
     for (const [key, value] of edits) {

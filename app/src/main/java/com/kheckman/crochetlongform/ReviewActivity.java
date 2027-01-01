@@ -406,9 +406,11 @@ public final class ReviewActivity extends Activity {
                 });
                 continue;
             }
-            String token = answer.getKey().replaceFirst("^(group|each):", "").replaceFirst("^structure:(.*?):.*$", "$1");
+            String token = answer.getKey().replaceFirst("^(group|each|increase):", "").replaceFirst("^structure:(.*?):.*$", "$1");
             int text = answer.getValue().equals(Issue.VERBATIM) ? R.string.kept
-                    : answer.getValue().equals(Issue.IGNORE) ? R.string.left_out : R.string.answered;
+                    : answer.getValue().equals(Issue.IGNORE) ? R.string.left_out
+                    : answer.getValue().equals(Issue.ALL_EACH) ? R.string.same_stitch
+                    : answer.getValue().equals(Issue.ONE_EACH) ? R.string.one_in_each : R.string.answered;
             row(getString(text, token), null, null, () -> {
                 session.decisions.remove(answer.getKey());
                 changed();

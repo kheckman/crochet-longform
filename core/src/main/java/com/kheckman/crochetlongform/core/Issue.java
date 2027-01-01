@@ -21,8 +21,8 @@ public final class Issue {
 
     public static final String VERBATIM = "verbatim";
     public static final String IGNORE = "ignore";
-    static final String ONE_EACH = "one-each";
-    static final String ALL_EACH = "all-each";
+    public static final String ONE_EACH = "one-each";
+    public static final String ALL_EACH = "all-each";
 
     /** Identifies the same problem wherever it appears in the pattern. */
     public final String key;

@@ -127,6 +127,8 @@
     <string name="undo_help">Tap an answer to change it.</string>
     <string name="kept">%s: keep as written</string>
     <string name="left_out">%s: leave out</string>
+    <string name="same_stitch">%s: all in the same stitch</string>
+    <string name="one_in_each">%s: one in each stitch</string>
     <string name="answered">%s: answered</string>
 
     <string name="step_glossary">4 of 4: Abbreviations</string>

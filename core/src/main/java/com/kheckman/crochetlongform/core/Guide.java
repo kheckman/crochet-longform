@@ -224,6 +224,8 @@ final class Guide {
         if (isSizeNote(key, text)) {
             return;
         }
+        // "dc = double crochet stitch" would read badly in "work 2 double crochet stitch".
+        text = text.replaceFirst("(?i)( crochet) stitch$", "$1");
         // "inc = increase" says nothing about how to work it, so the full meaning is kept.
         boolean empty = text.matches("(?i)(increases?|decreases?|increasing|decreasing)");
         String detail = "";

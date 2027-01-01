@@ -134,6 +134,15 @@ public final class WildPhrasesTest {
         Check.equal("Row 3:\n- Single crochet in each stitch across\n- By working loosely, it gets wider", one.lines.get(10).plainText());
     }
 
+    public void testHatInSeparateSizes() {
+        String text = "See my size charts.\n\nCrochet abbreviations\n\ndc = double crochet stitch\nch/chs = chain/chains\n\nBaby size\n\nRnd 1: Magic circle, 11 dc, join (11 sts)";
+        Translation result = read(text);
+        Check.equal(0, result.notices.size());
+        Check.equal(Translation.LineType.HEADING, result.lines.get(1).type);
+        Check.equal("Round 1:\n- Magic circle\n- Work 11 double crochet in the magic circle\n- Join\n(11 stitches)", result.lines.get(2).plainText());
+        Check.equal("Sunny Hat Pattern", WebPage.read("<title>Sunny Hat Pattern \u2013 4 Sizes + Video | My Blog</title><h2>Quick answer</h2><p>" + text + "</p>").name);
+    }
+
     public void testSmallThings() {
         Check.equal("Row 1:\n- Work 41 foundation half double crochet", only("Row 1: fhdc 41"));
         Check.equal("Row 1:\n- Chain 20\n- Double crochet in the 4th chain from the hook\n- Double crochet in each chain across", only("Row 1: chain 20 (in 4th chain from hook double crochet) double crochet in every chain across"));

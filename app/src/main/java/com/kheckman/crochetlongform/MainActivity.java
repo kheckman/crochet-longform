@@ -581,7 +581,7 @@ public final class MainActivity extends Activity {
                 post(id, () -> {
                     pageDone("");
                     if (page.hasPattern) {
-                        Session session = Session.open(this, Session.start(page.text, ""));
+                        Session session = Session.open(this, Session.start(page));
                         WebPictures.start(this, session.id(), page, address);
                         openSession();
                     } else {

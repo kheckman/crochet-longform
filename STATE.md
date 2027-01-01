@@ -22,7 +22,8 @@
 - 0.16.26: pictures from PDFs. All 21 in Kyle's blanket PDF land on the right rows in a browser. The app's side has not been tried on a phone.
 - 0.17.27: pictures from web pages. Tested in a browser with a made-up blog page. The app's download has not been tried on a phone.
 - 0.18.30: fixes from trying seven real websites through the live site. `WildPhrasesTest` holds the phrasings found, in made-up patterns. Never copy the real ones into the repo.
-- 0.18.32: sizes in several brackets (some were dropped without a word), rows that end differently per size, and a question for "*2 dc, dc in next st*". A real sweater in 7 sizes was taken through the live site up to the questions. The finished result was only checked with made-up rows.
+- 0.18.32: sizes in several brackets (some were dropped without a word), rows that end differently per size, and a question for "*2 dc, dc in next st*". A real sweater in 7 sizes was taken through the live site up to the questions. 
+- 0.18.34: a whole sweater (7 sizes) and a whole hat (4 sizes) were read row by row on the live site, and the mistakes fixed. Made-up rows had missed most of them, so read real results in full before calling something done. TeaVM's regex can fail on nested groups such as `(,\s*\d+)*` that work in Java: keep patterns flat and add a golden file (`sizes-sections`) for anything new.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
