@@ -111,9 +111,9 @@ final class Album {
         private final File draft;
         private final JSONArray list = new JSONArray();
 
-        Maker(Context context, String id) {
+        Maker(Context context, String id, String source) {
             target = folder(context, id);
-            draft = new File(target.getPath() + "-new");
+            draft = new File(target.getPath() + "-" + source);
             empty(draft);
             draft.mkdirs();
         }

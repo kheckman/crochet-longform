@@ -22,7 +22,7 @@ public final class Pictures {
         public final String label;
         /** The designer's words under the picture, without the label. */
         public final String caption;
-        /** The line of the page beside or above it. */
+        /** The line of the page beside or above it. On a web page, the line before that comes first. */
         public final String near;
 
         public Picture(String label, String caption, String near) {
@@ -236,8 +236,17 @@ public final class Pictures {
             plain[i] = letters(lines.get(i).mark + lines.get(i).written);
         }
         int[] home = new int[pictures.size()];
+        int last = 0;
         for (int i = 0; i < home.length; i++) {
-            home[i] = find(plain, lines, letters(pictures.get(i).near));
+            // Pictures come in the pattern's order. "Rnd 1: 6 sc in MR" can be in every part, so look onward first.
+            String near = pictures.get(i).near;
+            int cut = near.indexOf('\n');
+            String before = cut < 0 ? "" : letters(near.substring(0, cut));
+            near = letters(near.substring(cut + 1));
+            home[i] = before.isEmpty() ? -1 : find(plain, lines, near, before, last);
+            home[i] = home[i] < 0 ? find(plain, lines, near, "", last) : home[i];
+            home[i] = home[i] < 0 ? find(plain, lines, near, "", 0) : home[i];
+            last = Math.max(last, home[i]);
         }
         boolean[] placed = new boolean[home.length];
         for (int i = 0; i < lines.size(); i++) {
@@ -266,7 +275,9 @@ public final class Pictures {
             }
         }
         for (int j = 0; j < home.length; j++) {
-            if (!placed[j] && home[j] >= 0 && !out.hidden.contains(home[j])) {
+            // The first line is often the pattern's name, which the screens leave out.
+            boolean title = home[j] == 0 && lines.get(0).type != LineType.ROW;
+            if (!placed[j] && home[j] >= 0 && !title && !out.hidden.contains(home[j])) {
                 out.lines.get(home[j]).add(j);
             } else if (!placed[j]) {
                 out.rest.add(j);
@@ -296,13 +307,13 @@ public final class Pictures {
         return home < 0 ? Integer.MAX_VALUE : Math.abs(home - line);
     }
 
-    private static int find(String[] plain, List<Line> lines, String near) {
+    private static int find(String[] plain, List<Line> lines, String near, String before, int from) {
         if (near.length() < 4) {
             return -1;
         }
-        for (int i = 0; i < plain.length; i++) {
+        for (int i = from; i < plain.length; i++) {
             // Rows that were written out repeat the words of the line they come from.
-            if (lines.get(i).from == null && (plain[i].contains(near) || plain[i].length() > 8 && near.startsWith(plain[i]))) {
+            if (lines.get(i).from == null && (before.isEmpty() || i > 0 && plain[i - 1].contains(before)) && (plain[i].contains(near) || plain[i].length() > 8 && near.startsWith(plain[i]))) {
                 return i;
             }
         }

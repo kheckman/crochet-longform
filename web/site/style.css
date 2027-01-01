@@ -174,6 +174,7 @@ body.light button:hover { filter: brightness(.96); }
 .pictures { display: flex; align-items: flex-start; gap: .8rem; overflow-x: auto; margin: .8rem 0; }
 .pictures button { flex: none; display: block; width: min-content; min-width: 5rem; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font-size: 1rem; font-weight: 400; text-align: left; }
 .pictures img { display: block; height: 8rem; width: auto; max-width: 16rem; object-fit: contain; border-radius: 8px; }
+.pictures button[hidden] { display: none; }
 .pictures span { display: block; margin-top: .3rem; }
 .reading .pictures img { height: 10rem; }
 img.large { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto 1rem; border-radius: 8px; }

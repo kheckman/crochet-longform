@@ -111,6 +111,8 @@ public final class OutputActivity extends Activity {
     /** The pattern's pictures, and the lines they belong to. */
     private Album album;
     private Pictures.Shown shown;
+    /** Draws the pattern again once its pictures have been downloaded. */
+    private final Runnable arrived = this::recreate;
     private Session session;
     private Translation result;
     private boolean reading;
@@ -154,6 +156,8 @@ public final class OutputActivity extends Activity {
         session.fit(result);
         album = Album.load(this, session.id());
         shown = Pictures.arrange(album.pictures, result);
+        WebPictures.watch(session.id(), arrived);
+        WebPictures.resume(this, session.id());
 
         setContentView(R.layout.activity_output);
         ((TextView) findViewById(R.id.title)).setText(session.title(this));
@@ -301,6 +305,7 @@ public final class OutputActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        WebPictures.unwatch(arrived);
         if (speaker != null) {
             speaker.close();
         }

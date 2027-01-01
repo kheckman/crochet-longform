@@ -114,7 +114,7 @@ async function loadGallery() {
   try { list = await shelf('get', id) ?? []; } catch { /* No storage for them: the pattern still works. */ }
   if (session?.id !== id || gallery.id === id) return;
   gallery.list.forEach(picture => URL.revokeObjectURL(picture.url));
-  gallery = { id, list: list.map(picture => ({ ...picture, url: URL.createObjectURL(picture.blob) })) };
+  gallery = { id, list: list.map(picture => ({ ...picture, url: picture.src ?? URL.createObjectURL(picture.blob) })) };
   if (gallery.list.length) render();
 }
 
@@ -133,8 +133,8 @@ function strip(numbers = []) {
     const name = `${label} ${caption}`.trim();
     return el('button', { type: 'button', 'aria-label': `Picture: ${name || 'from the pattern'}. Opens larger`, on: event => {
       event.stopPropagation();
-      popup(name || 'Picture', el('img', { src: url, alt: name, className: 'large' }), button('Close', () => dialog.close()));
-    } }, el('img', { src: url, alt: '' }), name ? el('span', {}, name) : null);
+      popup(name || 'Picture', el('img', { referrerPolicy: 'no-referrer', src: url, alt: name, className: 'large' }), button('Close', () => dialog.close()));
+    } }, el('img', { referrerPolicy: 'no-referrer', loading: 'lazy', src: url, alt: '', onerror: event => { event.target.parentElement.hidden = true; } }), name ? el('span', {}, name) : null);
   }));
 }
 
@@ -501,10 +501,20 @@ const LINK_PROBLEMS = {
 };
 
 /** Starts the review with the pattern from a page. Returns false if there is none. */
-function usePage(html) {
+function usePage(html, address = '') {
   const found = JSON.parse(readPage(html));
   if (!found.hasPattern) return false;
-  go(begin(found.text));
+  const next = begin(found.text);
+  // Browsers don't let this page copy another site's pictures, so they are shown from there.
+  const list = found.pictures.flatMap(picture => {
+    try {
+      const url = new URL(picture.src, found.address || address || undefined);
+      url.protocol = 'https:';
+      return [{ ...picture, src: url.href }];
+    } catch { return []; }
+  });
+  const { id } = session;
+  shelf('get', id).then(old => old?.length || !list.length ? null : shelf('put', list, id)).catch(() => {}).then(() => go(next));
   return true;
 }
 
@@ -521,7 +531,7 @@ async function openLink(address, submit) {
     // The visitor may have moved on while the page was loading.
     if (!submit.isConnected) return;
     if (reply.ok) {
-      if (usePage(body.html)) return;
+      if (usePage(body.html, address)) return;
       message = `No crochet rows were found on that page. If you can see the pattern there: ${BLOCKED}`;
     } else {
       message = LINK_PROBLEMS[body.problem] ?? message;

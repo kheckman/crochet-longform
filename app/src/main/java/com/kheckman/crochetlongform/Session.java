@@ -301,6 +301,7 @@ final class Session {
     void delete(Context context) {
         file(context, id).delete();
         Album.delete(context, id);
+        WebPictures.forget(context, id);
         if (store(context).getString(CURRENT, "").equals(id)) {
             store(context).edit().remove(CURRENT).apply();
         }

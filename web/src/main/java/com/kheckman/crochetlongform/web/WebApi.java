@@ -74,7 +74,12 @@ public final class WebApi {
     @JSExport
     public static String page(String html) {
         WebPage page = WebPage.read(html);
-        return "{\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + "}";
+        StringBuilder out = new StringBuilder("[");
+        for (int i = 0; i < page.pictures.size(); i++) {
+            comma(out).append("{\"src\":").append(quote(page.addresses.get(i))).append(',').append(picture(page.pictures.get(i)));
+        }
+        return "{\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + ",\"address\":" + quote(page.address)
+                + ",\"pictures\":" + out + "]}";
     }
 
     /** Lines from the words read in photos. See PhotoText for the format. */
@@ -148,10 +153,13 @@ public final class WebApi {
     public static String describe(String layout) {
         StringBuilder out = new StringBuilder("[");
         for (Pictures.Picture picture : Pictures.describe(layout)) {
-            comma(out).append("{\"label\":").append(quote(picture.label)).append(",\"caption\":").append(quote(picture.caption))
-                    .append(",\"near\":").append(quote(picture.near)).append('}');
+            comma(out).append('{').append(picture(picture));
         }
         return out.append(']').toString();
+    }
+
+    private static String picture(Pictures.Picture picture) {
+        return "\"label\":" + quote(picture.label) + ",\"caption\":" + quote(picture.caption) + ",\"near\":" + quote(picture.near) + "}";
     }
 
     /** Where the pictures go in the last pattern translated. */

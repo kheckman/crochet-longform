@@ -140,6 +140,8 @@ public final class PageActivity extends Activity {
         if (page.hasPattern) {
             finished = true;
             Session session = Session.open(this, Session.start(page.text, ""));
+            String shown = web.getUrl();
+            WebPictures.start(this, session.id(), page, shown == null ? "" : shown);
             startActivity(new Intent(this, session.generated ? OutputActivity.class : ReviewActivity.class));
             finish();
             return;

@@ -5,9 +5,11 @@ import com.kheckman.crochetlongform.core.Html.Node;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,15 +37,29 @@ public final class WebPage {
     public final String text;
     /** True if the text has crochet rows in it. */
     public final boolean hasPattern;
+    /** The pictures that go with the pattern, and the address of each as the page gives it. */
+    public final List<Pictures.Picture> pictures = new ArrayList<>();
+    public final List<String> addresses = new ArrayList<>();
+    /** The page's own address, if it says so, for completing those of the pictures. */
+    public final String address;
 
-    private WebPage(String title, String text) {
+    private WebPage(Node page, String title, String text) {
         this.title = title;
         this.text = text;
+        this.address = address(page);
         this.hasPattern = PatternText.score(text) >= ENOUGH;
     }
 
     public static WebPage read(String html) {
         Node page = Html.parse(html);
+        WebPage read = read(page);
+        if (read.hasPattern) {
+            read.addPictures(page);
+        }
+        return read;
+    }
+
+    private static WebPage read(Node page) {
         String title = "";
         Node named = find(page, "title");
         if (named != null) {
@@ -57,10 +73,10 @@ public final class WebPage {
         for (String text : new String[] {card(page), data}) {
             int own = PatternText.score(text);
             if (own >= ENOUGH && own >= score * 0.6) {
-                return new WebPage(title, text);
+                return new WebPage(page, title, text);
             }
         }
-        return new WebPage(title, best);
+        return new WebPage(page, title, best);
     }
 
     /** Decodes a page using its own charset, or UTF-8. */
@@ -77,6 +93,114 @@ public final class WebPage {
             }
         }
         return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    // ---- Pictures ----------------------------------------------------------------
+
+    private static final int MOST = 60;
+    private static final int SMALL = 100;
+    private static final Pattern NOT_A_PHOTO = Pattern.compile("(?i)data:.*|.*\\.(svg|gif|ico)([?#].*)?|.*(gravatar\\.com|/emoji/|/smilies/|pixel|spacer|blank\\.|logo|avatar|badge|button|favicon|doubleclick|amazon-adsystem).*");
+    private static final Pattern WIDTH = Pattern.compile("(\\S+)\\s+(\\d{2,5})w");
+
+    /** Keeps the pictures that follow a line of the pattern or have a name, and the first one of the page. */
+    private void addPictures(Node page) {
+        Html.Images found = new Html.Images();
+        Html.Filter clean = clean();
+        String marked = Html.text(page, clean, found);
+        String pattern = letters(PatternText.isolate(text).text);
+        Set<String> seen = new HashSet<>();
+        String near = "";
+        String earlier = "";
+        for (String line : marked.split("\n")) {
+            Matcher mark = Pattern.compile(Html.Images.START + "(\\d+)" + Html.Images.END).matcher(line);
+            int from = 0;
+            while (mark.find()) {
+                String before = Html.Images.without(line.substring(from, mark.start())).trim();
+                if (before.length() > 2) {
+                    earlier = near;
+                    near = before;
+                }
+                from = mark.end();
+                int i = Integer.parseInt(mark.group(1));
+                String source = source(found.images.get(i));
+                if (source.isEmpty() || pictures.size() >= MOST || !seen.add(source.replaceAll("[?#].*", "").replaceAll("-\\d+x\\d+(?=\\.\\w+$)", ""))) {
+                    continue;
+                }
+                Node caption = found.figures.get(i) == null ? null : find(found.figures.get(i), "figcaption");
+                String words = caption == null ? "" : Token.normalize(Html.text(caption, clean).replace('\n', ' '));
+                String alt = Token.normalize(found.images.get(i).attribute("alt"));
+                String name = Labels.nameOf(words);
+                String rest = name.isEmpty() ? words : Labels.restOf(words);
+                if (name.isEmpty() && Labels.isReference(Labels.nameOf(alt))) {
+                    name = Labels.nameOf(alt);
+                }
+                String place = letters(near);
+                if (pictures.isEmpty() || !name.isEmpty() || place.length() > 3 && pattern.contains(place)) {
+                    pictures.add(new Pictures.Picture(name, rest.length() > 200 ? "" : rest, earlier + "\n" + near));
+                    addresses.add(source);
+                }
+            }
+            String after = Html.Images.without(line.substring(from)).trim();
+            if (after.length() > 2) {
+                earlier = near;
+                near = after;
+            }
+        }
+    }
+
+    private static String letters(String text) {
+        return Token.normalize(text).toLowerCase().replaceAll("[^a-z0-9]", "");
+    }
+
+    /** The address of an image at a sensible size, wherever the page keeps it until it is scrolled into view. */
+    private static String source(Node image) {
+        if ((image.attribute("class") + " " + image.attribute("alt")).toLowerCase().matches("(?s).*\\b(logo|avatar|emoji|icon)\\b.*")) {
+            return "";
+        }
+        for (String side : new String[] {"width", "height"}) {
+            String size = image.attribute(side).replaceAll("px$", "");
+            if (size.matches("\\d{1,4}") && Integer.parseInt(size) < SMALL) {
+                return "";
+            }
+        }
+        for (String list : new String[] {"data-lazy-srcset", "data-srcset", "srcset"}) {
+            Matcher m = WIDTH.matcher(image.attribute(list));
+            String best = "";
+            int width = 0;
+            while (m.find()) {
+                int w = Integer.parseInt(m.group(2));
+                boolean better = width == 0 || (w <= 1200 ? w > width || width > 1200 : width > 1200 && w < width);
+                if (better) {
+                    best = m.group(1);
+                    width = w;
+                }
+            }
+            if (width >= SMALL * 2 && !NOT_A_PHOTO.matcher(best).matches()) {
+                return best.replaceAll("^,+", "");
+            }
+        }
+        for (String name : new String[] {"data-lazy-src", "data-src", "data-original", "src"}) {
+            String source = image.attribute(name).trim();
+            if (!source.isEmpty() && !NOT_A_PHOTO.matcher(source).matches()) {
+                return source;
+            }
+        }
+        return "";
+    }
+
+    private static String address(Node node) {
+        for (Object child : node.children) {
+            if (child instanceof Node) {
+                Node inner = (Node) child;
+                String own = inner.tag.equals("link") && inner.attribute("rel").equalsIgnoreCase("canonical") ? inner.attribute("href")
+                        : inner.tag.equals("meta") && inner.attribute("property").equals("og:url") ? inner.attribute("content") : "";
+                own = own.startsWith("http") ? own : inner.tag.matches("html|head|body") ? address(inner) : "";
+                if (!own.isEmpty()) {
+                    return own;
+                }
+            }
+        }
+        return "";
     }
 
     // ---- Recipe cards ------------------------------------------------------------
@@ -224,16 +348,7 @@ public final class WebPage {
 
     /** Narrows the page to the smallest element that still holds the whole pattern. */
     private static String article(Node page) {
-        // Each element is judged once, however often its text is needed.
-        Map<Node, Boolean> judged = new IdentityHashMap<>();
-        Html.Filter clean = node -> {
-            Boolean skip = judged.get(node);
-            if (skip == null) {
-                skip = isComments(node) || isClutter(node) && PatternText.score(Html.text(node, WebPage::isComments)) < ENOUGH;
-                judged.put(node, skip);
-            }
-            return skip;
-        };
+        Html.Filter clean = clean();
         Node node = page;
         String text = Html.text(node, clean);
         int score = PatternText.score(text);
@@ -260,6 +375,20 @@ public final class WebPage {
             }
         }
         return text;
+    }
+
+    /** Leaves out comments, and clutter unless the pattern is in it. */
+    private static Html.Filter clean() {
+        // Each element is judged once, however often its text is needed.
+        Map<Node, Boolean> judged = new IdentityHashMap<>();
+        return node -> {
+            Boolean skip = judged.get(node);
+            if (skip == null) {
+                skip = isComments(node) || isClutter(node) && PatternText.score(Html.text(node, WebPage::isComments)) < ENOUGH;
+                judged.put(node, skip);
+            }
+            return skip;
+        };
     }
 
     private static boolean isComments(Node node) {

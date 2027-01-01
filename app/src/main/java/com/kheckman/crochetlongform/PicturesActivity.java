@@ -65,7 +65,7 @@ public final class PicturesActivity extends Activity {
         Screen.keepClearOfSystemBars(findViewById(R.id.root));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         findViewById(R.id.skip).setOnClickListener(view -> finish());
-        maker = new Album.Maker(this, pattern);
+        maker = new Album.Maker(this, pattern, "pdf");
         web = findViewById(R.id.web);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -132,6 +132,7 @@ public final class PicturesActivity extends Activity {
                         throw new IOException("Some pictures were not stored");
                     }
                     int count = maker.finish();
+                    WebPictures.forget(PicturesActivity.this, getIntent().getStringExtra(PATTERN));
                     setResult(RESULT_OK);
                     if (count == 0) {
                         end(R.string.pictures_none);

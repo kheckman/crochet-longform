@@ -23,6 +23,30 @@ public final class WebPageTest {
                 + "Rnd 3: *sc, inc*; rep from * around (18)\n\nFasten off.", isolated(html));
     }
 
+    public void testPictures() {
+        String html = "<html><head><link rel=canonical href='https://blog.example/bear/'></head><body><header><img src=/logo.png></header><article>"
+                + "<h1>Bear</h1><img src='/hero.jpg'><div><p>" + "Long ago my grandma taught me to crochet by the sea. ".repeat(20) + "</p></div><img src=story.jpg><p>It was hot.</p><h2>Head</h2>"
+                + "<p>Rnd 1: 6 sc in MR (6)</p><figure><img src='data:image/gif;base64,R0' data-lazy-src='https://cdn.example/a-300x200.jpg' "
+                + "data-lazy-srcset='https://cdn.example/a-300x200.jpg 300w, https://cdn.example/a.jpg 1200w, https://cdn.example/a-big.jpg 2400w'>"
+                + "<noscript><img src='https://cdn.example/a.jpg'></noscript><figcaption>Fig A: the ring</figcaption></figure>"
+                + "<p>Rnd 2: inc around (12)</p><div class='adthrive-ad'><img src=ad.jpg></div><img src=tiny.jpg width=40><h2>Arm</h2>"
+                + "<p>Rnd 1: 6 sc in MR (6)</p><p><img src='arm.jpg' alt='crochet arm'></p><p>Rnd 2: sc around (6)</p></article>"
+                + "<div id=comments><p>Nice</p><img src=me.jpg></div></body></html>";
+        WebPage page = WebPage.read(html);
+        Check.equal("[/hero.jpg, https://cdn.example/a.jpg, arm.jpg]", page.addresses.toString());
+        Check.equal("https://blog.example/bear/", page.address);
+        Check.equal("Fig A", page.pictures.get(1).label);
+        Check.equal("the ring", page.pictures.get(1).caption);
+        Translation result = Translator.translate(PatternText.isolate(page.text).text, new Options());
+        Pictures.Shown shown = Pictures.arrange(page.pictures, result);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < result.lines.size(); i++) {
+            out.append(shown.lines.get(i).isEmpty() ? "" : RowNotes.nameOf(result.lines.get(i)) + shown.lines.get(i));
+        }
+        Check.equal("Head: Round 1[1]Arm: Round 1[2]", out.toString());
+        Check.equal("[0]", shown.rest.toString());
+    }
+
     public void testRecipeCardIsPreferred() {
         String html = "<div class=post><p>I love this hat. Rnd 1: is easy!</p><div class='wprm-recipe-container'><div class='wprm-recipe wprm-x'>"
                 + "<div class=wprm-recipe-rating>5 stars</div><h3>Materials</h3><ul><li>Yarn</li></ul><h3>Instructions</h3><ul>"

@@ -64,6 +64,20 @@ final class Html {
         boolean skip(Node node);
     }
 
+    /** Images met while writing text. Each leaves a mark in the text with its number. */
+    static final class Images {
+        static final char START = '\uE000';
+        static final char END = '\uE001';
+        final List<Node> images = new ArrayList<>();
+        /** The figure around each image, or null. */
+        final List<Node> figures = new ArrayList<>();
+        private Node figure;
+
+        static String without(String text) {
+            return text.indexOf(START) < 0 ? text : text.replaceAll(START + "\\d+" + END, "");
+        }
+    }
+
     private Html() {
     }
 
@@ -261,11 +275,18 @@ final class Html {
     /** The visible text, one line per block, with a blank line around paragraphs and headings. */
     static String text(Node node, Filter filter) {
         StringBuilder out = new StringBuilder();
-        write(node, filter, out, false);
+        write(node, filter, out, false, null);
         return out.toString().replaceAll(" *\n *", "\n").replaceAll("\n{3,}", "\n\n").trim();
     }
 
-    private static void write(Node node, Filter filter, StringBuilder out, boolean pre) {
+    /** As {@link #text}, with a mark wherever there is an image. */
+    static String text(Node node, Filter filter, Images images) {
+        StringBuilder out = new StringBuilder();
+        write(node, filter, out, false, images);
+        return out.toString();
+    }
+
+    private static void write(Node node, Filter filter, StringBuilder out, boolean pre, Images images) {
         int number = number(node.attribute("start"));
         for (Object child : node.children) {
             if (child instanceof String) {
@@ -280,6 +301,12 @@ final class Html {
                 out.append('\n');
                 continue;
             }
+            if (inner.tag.equals("img") && images != null) {
+                out.append(Images.START).append(images.images.size()).append(Images.END);
+                images.images.add(inner);
+                images.figures.add(images.figure);
+                continue;
+            }
             boolean block = BLOCK.contains(inner.tag);
             boolean apart = APART.contains(inner.tag);
             if (block) {
@@ -288,15 +315,25 @@ final class Html {
             if (inner.tag.equals("li") && node.tag.equals("ol")) {
                 // The browser draws these numbers. In a pattern they can be the row numbers.
                 StringBuilder item = new StringBuilder();
-                write(inner, filter, item, pre);
+                write(inner, filter, item, pre, images);
                 String text = item.toString().trim();
-                if (!text.isEmpty()) {
-                    boolean named = PatternText.isRow(Token.normalize(text.split("\n", 2)[0]));
+                String words = Images.without(text).trim();
+                if (words.isEmpty()) {
+                    out.append(text);
+                } else {
+                    boolean named = PatternText.isRow(Token.normalize(words.split("\n", 2)[0]));
                     out.append(named ? "" : number + ". ").append(text);
                     number++;
                 }
             } else {
-                write(inner, filter, out, pre || inner.tag.equals("pre"));
+                Node around = images == null ? null : images.figure;
+                if (images != null && inner.tag.equals("figure")) {
+                    images.figure = inner;
+                }
+                write(inner, filter, out, pre || inner.tag.equals("pre"), images);
+                if (images != null) {
+                    images.figure = around;
+                }
             }
             if (block) {
                 line(out, apart);
