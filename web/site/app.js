@@ -500,10 +500,16 @@ const LINK_PROBLEMS = {
   size: `That page is too large for the helper. ${BLOCKED}`,
 };
 
+/** The title of the last page without a pattern, which shows if a site sent something else. */
+let received = '';
+
 /** Starts the review with the pattern from a page. Returns false if there is none. */
 function usePage(html, address = '') {
   const found = JSON.parse(readPage(html));
-  if (!found.hasPattern) return false;
+  if (!found.hasPattern) {
+    received = found.title.slice(0, 80);
+    return false;
+  }
   const next = begin(found.text);
   // Browsers don't let this page copy another site's pictures, so they are shown from there.
   const list = found.pictures.flatMap(picture => {
@@ -532,7 +538,7 @@ async function openLink(address, submit) {
     if (!submit.isConnected) return;
     if (reply.ok) {
       if (usePage(body.html, address)) return;
-      message = `No crochet rows were found on that page. If you can see the pattern there: ${BLOCKED}`;
+      message = `No crochet rows were found on ${received ? `the page that came back, \u201C${received}\u201D` : 'that page. It came back without a title, so the site may be checking for robots'}. If you can see the pattern there: ${BLOCKED}`;
     } else {
       message = LINK_PROBLEMS[body.problem] ?? message;
     }

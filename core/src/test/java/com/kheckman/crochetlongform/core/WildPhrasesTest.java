@@ -48,6 +48,12 @@ public final class WildPhrasesTest {
         Check.equal(2, new Progress(result.lines, new java.util.TreeSet<>()).total);
     }
 
+    public void testStitchesGoIntoTheRing() {
+        Check.equal("Round 1:\n- Magic circle\n- Chain 2\n- Work 11 double crochet in the magic circle\n- Join\n(11 stitches)",
+                only("Rnd 1: Magic circle, ch 2, 11 dc, join (11 stitches)"));
+        Check.equal(true, only("Rnd 1: 6 sc in MR, sc in next 2 sts, 3 sc").endsWith("- Single crochet in each of the next 3 stitches"));
+    }
+
     public void testSmallThings() {
         Check.equal("Row 1:\n- Work 41 foundation half double crochet", only("Row 1: fhdc 41"));
         Check.equal("Row 1:\n- Chain 20\n- Double crochet in the 4th chain from the hook\n- Double crochet in each chain across", only("Row 1: chain 20 (in 4th chain from hook double crochet) double crochet in every chain across"));

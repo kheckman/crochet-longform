@@ -78,7 +78,7 @@ public final class WebApi {
         for (int i = 0; i < page.pictures.size(); i++) {
             comma(out).append("{\"src\":").append(quote(page.addresses.get(i))).append(',').append(picture(page.pictures.get(i)));
         }
-        return "{\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + ",\"address\":" + quote(page.address)
+        return "{\"title\":" + quote(page.title) + ",\"text\":" + quote(page.text) + ",\"hasPattern\":" + page.hasPattern + ",\"address\":" + quote(page.address)
                 + ",\"pictures\":" + out + "]}";
     }
 

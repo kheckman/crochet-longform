@@ -874,6 +874,20 @@ final class RowParser {
         return loop == null ? "" : ", working in the " + loop;
     }
 
+    /** The magic ring that stitches go into while there is nothing else to work into yet: "Magic circle, ch 2, 11 dc". */
+    private String ring() {
+        String ring = null;
+        for (int i = 0; i < at && i < tokens.size(); i++) {
+            Token t = tokens.get(i);
+            if (t.isAny("mr", "magic ring", "magic circle", "magic loop")) {
+                ring = t.is("mr") ? "magic ring" : t.text.toLowerCase();
+            } else if (t.isAny("next", "each", "ea", "every", "around", "across", "turn")) {
+                ring = null;
+            }
+        }
+        return ring;
+    }
+
     private String stitch(Entry e, String size, String count, int countAt, String after, Place place, String source) {
         String many = after != null ? after : count;
         boolean one = many == null || many.equals("1");
@@ -906,6 +920,9 @@ final class RowParser {
         String in = e.kind == Kind.POST ? "around" : "in";
         String name = size + e.text;
         String single = noun ? "work " + Wording.article(name) + " " + name : name;
+        if (place == null && ring() != null) {
+            return (one ? single : "work " + many + " " + (noun ? Wording.plural(name) : name)) + " in the " + ring();
+        }
         if (place == null) {
             return single + " " + in + (one ? " the next stitch" : " each of the next " + many + " stitches");
         }
