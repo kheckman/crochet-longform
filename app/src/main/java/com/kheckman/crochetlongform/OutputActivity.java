@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
@@ -27,6 +29,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -38,6 +42,7 @@ import android.widget.Toast;
 
 import com.kheckman.crochetlongform.core.Issue;
 import com.kheckman.crochetlongform.core.Place;
+import com.kheckman.crochetlongform.core.PrintPage;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.RowNotes;
@@ -110,6 +115,8 @@ public final class OutputActivity extends Activity {
     /** The highlighted step, or null. */
     private View currentStep;
     /** What each tap changed, newest last, so that a mistake can be taken back. */
+    /** The page being printed, or null. */
+    private WebView paper;
     /** The voice, once it has been needed. */
     private Speaker speaker;
     private final ArrayDeque<Before> history = new ArrayDeque<>();
@@ -318,23 +325,58 @@ public final class OutputActivity extends Activity {
     }
 
     private void more() {
-        String[] labels = {getString(R.string.review), getString(R.string.copy_all), getString(R.string.share),
-                getString(isAloud() ? R.string.aloud_stop : R.string.aloud_use),
-                getString(usesVolume() ? R.string.volume_stop : R.string.volume_use)};
-        new AlertDialog.Builder(this).setTitle(session.title(this)).setItems(labels, (dialog, which) -> {
-            if (which == 0) {
-                openReview(Session.STEP_SOURCE);
-                finish();
-            } else if (which == 1) {
-                copy();
-            } else if (which == 2) {
-                share();
-            } else if (which == 3) {
-                choose(ALOUD, !isAloud(), R.string.aloud_on, R.string.aloud_off);
-            } else {
-                choose(VOLUME, !usesVolume(), R.string.volume_on, R.string.volume_off);
+        int[] labels = {R.string.review, R.string.print, R.string.copy_all, R.string.share,
+                isAloud() ? R.string.aloud_stop : R.string.aloud_use, usesVolume() ? R.string.volume_stop : R.string.volume_use};
+        Runnable[] actions = {
+                () -> {
+                    openReview(Session.STEP_SOURCE);
+                    finish();
+                },
+                this::askPrint, this::copy, this::share,
+                () -> choose(ALOUD, !isAloud(), R.string.aloud_on, R.string.aloud_off),
+                () -> choose(VOLUME, !usesVolume(), R.string.volume_on, R.string.volume_off)};
+        String[] names = new String[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            names[i] = getString(labels[i]);
+        }
+        new AlertDialog.Builder(this).setTitle(session.title(this))
+                .setItems(names, (dialog, which) -> actions[which].run())
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    // ---- Printing ----------------------------------------------------------------
+
+    private void askPrint() {
+        new AlertDialog.Builder(this).setTitle(R.string.print_size)
+                .setItems(new String[] {getString(R.string.print_normal), getString(R.string.print_large)},
+                        (dialog, which) -> print(which == 1))
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    /** Opens Android's own print screen, which can also save a PDF. */
+    private void print(boolean large) {
+        String top = detailsText();
+        if (!session.written && session.terms == Terms.UK) {
+            top = top.isEmpty() ? getString(R.string.uk_note) : top + "\n" + getString(R.string.uk_note);
+        }
+        String title = session.title(this);
+        // Kept until the screen closes, because the print screen asks it for pages.
+        paper = new WebView(this);
+        paper.getSettings().setBlockNetworkLoads(true);
+        paper.setWebViewClient(new WebViewClient() {
+            private boolean sent;
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!sent && !isFinishing()) {
+                    sent = true;
+                    getSystemService(PrintManager.class).print(title, view.createPrintDocumentAdapter(title),
+                            new PrintAttributes.Builder().build());
+                }
             }
-        }).setNegativeButton(R.string.cancel, null).show();
+        });
+        paper.loadDataWithBaseURL(null, PrintPage.html(title, result, session.written, session.rowNotes, top, large),
+                "text/html", "utf-8", null);
     }
 
     private void choose(String setting, boolean use, int on, int off) {
@@ -367,7 +409,7 @@ public final class OutputActivity extends Activity {
     private static final String[] DETAILS = {Session.HOOK, Session.YARN, Session.COLORS, Session.NOTES};
     private static final int[] DETAIL_NAMES = {R.string.detail_hook, R.string.detail_yarn, R.string.detail_colors, R.string.detail_notes};
 
-    private void showDetails() {
+    private String detailsText() {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < DETAILS.length; i++) {
             String value = session.details.get(DETAILS[i]);
@@ -375,7 +417,12 @@ public final class OutputActivity extends Activity {
                 text.append(text.length() == 0 ? "" : "\n").append(getString(DETAIL_NAMES[i])).append(": ").append(value);
             }
         }
-        ((TextView) findViewById(R.id.details)).setText(text.length() == 0 ? getString(R.string.details_add) : text);
+        return text.toString();
+    }
+
+    private void showDetails() {
+        String text = detailsText();
+        ((TextView) findViewById(R.id.details)).setText(text.isEmpty() ? getString(R.string.details_add) : text);
     }
 
     private void editDetails() {

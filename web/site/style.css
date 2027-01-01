@@ -214,3 +214,6 @@ textarea.note-box { min-height: 6rem; }
 .step .skip { display: block; }
 .reading .note { background: var(--panel); border-left: 4px solid var(--done); }
 input.note-box { min-height: 3rem; padding: .6rem .9rem; border: 2px solid transparent; border-radius: 12px; background: var(--card); color: var(--text); font: inherit; }
+
+/* The page for paper is never seen on screen */
+.paper { position: fixed; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }

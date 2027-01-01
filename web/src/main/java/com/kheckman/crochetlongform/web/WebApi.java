@@ -10,6 +10,7 @@ import com.kheckman.crochetlongform.core.PdfText;
 import com.kheckman.crochetlongform.core.PhotoCheck;
 import com.kheckman.crochetlongform.core.PhotoText;
 import com.kheckman.crochetlongform.core.Place;
+import com.kheckman.crochetlongform.core.PrintPage;
 import com.kheckman.crochetlongform.core.Progress;
 import com.kheckman.crochetlongform.core.Repeat;
 import com.kheckman.crochetlongform.core.RowNotes;
@@ -143,6 +144,14 @@ public final class WebApi {
     @JSExport
     public static String speak(int finished, int row, String step, String counts, boolean fresh, boolean written, String note) {
         return Speech.arrive(last.lines, finished, row, row < 0 ? null : Place.of(last.lines.get(row), step, counts), fresh, written, note);
+    }
+
+    /** The pattern as a page for paper. */
+    @JSExport
+    public static String paper(String title, boolean written, String notes, String top, boolean large) {
+        Map<String, String> kept = new TreeMap<>();
+        read(notes, kept);
+        return PrintPage.html(title, last, written, kept, top, large);
     }
 
     /** Moves the user's notes to where their rows are now. Takes and returns them as line numbers and kept notes. */

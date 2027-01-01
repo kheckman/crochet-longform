@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, notes as fitNotes, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
+import { doubts, isolate, hint, known, link, notes as fitNotes, paper, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -905,7 +905,7 @@ function result() {
       }), button('More', () => popup(named(session), el('div', { className: 'choices' },
         button('Change the pattern', () => { dialog.close(); go('text'); }), copy,
         navigator.share ? button('Share', () => navigator.share({ text: full }).catch(() => {})) : null,
-        button('Print', () => { dialog.close(); window.print(); }),
+        button('Print or save as PDF', askPrint),
         canSpeak ? button(isAloud() ? 'Stop reading steps aloud' : 'Read steps aloud', () => {
           store('aloud', !isAloud());
           popup(named(session), el('p', {}, isAloud() ? 'In reading mode, each step is now read aloud as you get to it. Select Listen to hear it again.' : 'Steps are only read when you select Listen.'), button('OK', () => dialog.close()));
@@ -1191,15 +1191,32 @@ function noteView(i, on) {
   return text ? el(on ? 'button' : 'p', { className: 'note', ...(on ? { type: 'button', on } : {}) }, `Note: ${text}`) : null;
 }
 
+const detailsText = () => Object.entries(DETAILS).filter(([name]) => session.details?.[name]).map(([name, label]) => `${label}: ${session.details[name]}`).join('\n');
+
+function askPrint() {
+  const pick = (label, large) => button(label, () => { dialog.close(); print(large); });
+  popup('How large should the text be?', el('div', { className: 'choices' }, pick('Normal', false), pick('Large print', true)), button('Cancel', () => dialog.close()));
+}
+
+/** Prints a page made for paper, rather than this one. */
+function print(large) {
+  run();
+  const top = [detailsText(), session.terms === 'UK' && !session.written ? UK_NOTE : ''].filter(Boolean).join('\n');
+  const frame = el('iframe', { className: 'paper', title: 'Page to print', srcdoc: paper(named(session), Boolean(session.written), flat(session.rowNotes ?? {}), top, large) });
+  document.querySelector('.paper')?.remove();
+  frame.addEventListener('load', () => { frame.contentWindow.focus(); frame.contentWindow.print(); });
+  document.body.append(frame);
+}
+
 function details() {
-  const filled = Object.entries(DETAILS).filter(([name]) => session.details?.[name]);
+  const filled = detailsText();
   return el('button', { type: 'button', className: 'row details', on: () => write('Hook, yarn and notes',
     Object.entries(DETAILS).flatMap(([name, label]) => [el('label', { htmlFor: `note-${name}` }, label), noteBox(name, session.details?.[name] ?? '', name === 'notes')]),
     typed => {
       session.details = Object.fromEntries(Object.entries(typed).map(([name, value]) => [name, value.trim()]).filter(([, value]) => value));
       save();
       render();
-    }) }, filled.length ? filled.map(([name, label]) => `${label}: ${session.details[name]}`).join('\n') : '+ Add your hook, yarn and notes');
+    }) }, filled || '+ Add your hook, yarn and notes');
 }
 
 /** Shows one row of a pattern followed as written in plain words, after asking about anything unclear in it. */

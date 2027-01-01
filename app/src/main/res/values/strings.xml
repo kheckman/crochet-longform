@@ -336,4 +336,9 @@
     <string name="aloud_on">In reading mode, each step is now read aloud as you get to it. Tap Listen to hear it again.</string>
     <string name="aloud_off">Steps are only read when you tap Listen.</string>
     <string name="no_voice">This phone has no English voice that works offline. You can add one in the phone\'s text-to-speech settings.</string>
+
+    <string name="print">Print or save as PDF</string>
+    <string name="print_size">How large should the text be?</string>
+    <string name="print_normal">Normal</string>
+    <string name="print_large">Large print</string>
 </resources>
