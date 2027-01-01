@@ -14,7 +14,19 @@ final class Sizes {
     private static final Pattern COUNTED = Pattern.compile(
             "(?i)sts?|stitch(es)?|times?|x|chs?|chains?|sps?|sc|hdc|dc|htr|tr|rows?|rounds?|rnds?|inch(es)?|in|cm|yards?|yds?");
 
+    private static final Pattern NAME = Pattern.compile("(?i)x{0,4}[sl]|m|\\dxl?");
+
     private Sizes() {
+    }
+
+    static boolean isName(String word) {
+        return NAME.matcher(word).matches();
+    }
+
+    /** True for a line such as "S (M, L)", which says which sizes the rows below are for. */
+    static boolean isNames(String line) {
+        Matcher m = NAMES.matcher(Token.normalize(line));
+        return m.find() && m.group(2) != null;
     }
 
     static String show(String[] sizes, int size) {

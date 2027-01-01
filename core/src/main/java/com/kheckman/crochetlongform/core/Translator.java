@@ -333,6 +333,8 @@ public final class Translator {
         return found.size() == 1 ? BuiltIn.get(options.terms, found.iterator().next()).text : null;
     }
 
+    private static final Pattern TOTAL = Pattern.compile("(?i)[.,;]?\\s*\\btotal (?:stitch count|stitches|sts)(?<before> including [^=:.]{3,80}?)?\\s*[=:]\\s*"
+            + "(?<count>\\d{1,4}(?:\\s*\\(\\s*\\d{1,4}(?:\\s*,\\s*\\d{1,4})*\\s*\\))*)(?<after>,? (?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
     private static final Pattern ROW_SIZES = Pattern.compile("(?:\\(\\d{1,4}(?:\\s*,\\s*\\d{1,4})*\\)\\s*)+(?:[.:-]+\\s*|$)");
 
     private void findSizes(String source, List<SourceLine> lines) {
@@ -416,7 +418,20 @@ public final class Translator {
             }
             // Laid out once every row has been read, so that they all use the same wording.
             Map<String, Issue> found = new LinkedHashMap<>();
-            drafts.put(result.lines.size(), parser(line.text.substring(from), found).row(Marks.strip(label)));
+            // Quotes around a word, as in: the last "stitch." only get in the way.
+            String text = line.text.substring(from).replaceAll("\"(\\w+)([.,]?)\"", "$1$2");
+            String note = null;
+            Matcher total = TOTAL.matcher(text);
+            if (total.find()) {
+                // "Total stitch count = 27 (30), including ch 2 as one stitch" is the row's count, wherever it stands.
+                note = total.group("before") != null ? total.group("before") : total.group("after");
+                text = text.substring(0, total.start()) + ". " + text.substring(total.end()).replaceFirst("^\\s*\\.", "") + " (" + total.group("count").replaceAll("\\D+", " ").trim().replace(" ", ", ") + ")";
+            }
+            RowParser.Draft draft = parser(text, found).row(Marks.strip(label));
+            if (note != null) {
+                draft.note(prose(note.trim().replaceFirst("(?i)^,?\\s*(including|includes|counting)", "The count includes")));
+            }
+            drafts.put(result.lines.size(), draft);
             if (!Marks.strip(label).equals(label)) {
                 found.put("r", issues.get("r"));
             }
@@ -527,6 +542,9 @@ public final class Translator {
     }
 
     private boolean isHeading(String text) {
+        if (Sizes.isNames(text)) {
+            return true;
+        }
         if (text.length() > 50 || text.matches(".*[.,;*\\[].*|(?i)fig(ure)?s? .*")) {
             return false;
         }

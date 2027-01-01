@@ -95,6 +95,26 @@ public final class WildPhrasesTest {
         only("Rnd 3: *2 sc, inc*, join. Ch 1, 2 sc, turn.");
     }
 
+    public void testCountsWithANote() {
+        Check.equal("Row 1:\n- Turn\n- Chain 2\n- Half double crochet in each stitch\n- The count includes chain 2 as one stitch\n(27 (30) stitches)",
+                only("Row 1: Turn, ch 2, hdc in each stitch. Total stitch count = 27 (30), including ch 2 as one stitch"));
+        Check.equal(true, only("Round 2: Hdc in each st. Total stitch count = 56. Then tie off.").endsWith("(56 stitches)"));
+        Check.equal(true, only("Row 1: Dc in each ch. Total stitch count including 2 skipped ch as one dc stitch = 65 (73, 81)").endsWith("(65 (73, 81) stitches)"));
+    }
+
+    public void testRepeatStarToStar() {
+        String expected = "Row 1:\n- Do this 15 (16) times:\n    - Single crochet in the next stitch\n    - Double crochet in the next stitch";
+        Check.equal(expected, only("Row 1: *Sc, dc.* Repeat * to * 15 (16) times."));
+        Check.equal(expected, only("Row 1: *Sc, dc, repeat * to * 15 (16) times."));
+    }
+
+    public void testSizesInSentences() {
+        Translation result = read("XXS (XS, S, M, L)\n\nRow 1: Ch 10 (12, 14, 16, 18). For sizes XXS, S, and L work one more regular dc.\nRow 2: Hdc across.\nRow 3: Repeat row 2. (Hdc)");
+        Check.equal(0, result.issues.size());
+        Check.equal(Translation.LineType.HEADING, result.lines.get(0).type);
+        Check.equal("For sizes XXS, S, and L work one more regular double crochet", result.lines.get(1).steps.get(1).text);
+    }
+
     public void testSmallThings() {
         Check.equal("Row 1:\n- Work 41 foundation half double crochet", only("Row 1: fhdc 41"));
         Check.equal("Row 1:\n- Chain 20\n- Double crochet in the 4th chain from the hook\n- Double crochet in each chain across", only("Row 1: chain 20 (in 4th chain from hook double crochet) double crochet in every chain across"));

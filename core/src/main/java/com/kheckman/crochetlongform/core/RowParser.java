@@ -84,6 +84,12 @@ final class RowParser {
             this.count = count;
         }
 
+        /** Adds what the designer says about the stitch count. */
+        void note(String text) {
+            pieces.add(Piece.sentenceBreak());
+            pieces.add(Piece.phrase(text));
+        }
+
         boolean isLong() {
             return Piece.isLong(pieces);
         }
@@ -315,8 +321,10 @@ final class RowParser {
         }
         int bodyEnd = close;
         boolean from = close - 1 > open && tokens.get(close - 1).isAny("from", "between");
-        if (from) {
-            int rep = close - 2;
+        // "repeat * to * 6 times" leaves out "from".
+        boolean bare = !from && close - 1 > open + 1 && isRepeatWord(close - 1);
+        if (from || bare) {
+            int rep = bare ? close - 1 : close - 2;
             if (rep <= open || !isRepeatWord(rep)) {
                 at++;
                 structure(out, "*", "The repeat after this * could not be read.");
@@ -338,6 +346,8 @@ final class RowParser {
                         at++;
                         skipEndOfRange(end);
                     }
+                } else if (at + 2 < end && type(at) == Type.STAR && tokens.get(at + 1).is("to") && type(at + 2) == Type.STAR) {
+                    at += 3;
                 }
             }
         }
@@ -491,6 +501,11 @@ final class RowParser {
             if (place == null && tokens.get(open + 1).is("in") && open > 0 && !isSeparator(open - 1) && known(open + 1, close)) {
                 // "chain 30 (in 4th chain from hook dc) dc in every chain"
                 out.addAll(sequence(open + 1, close));
+                return;
+            }
+            if (close == open + 2 && at >= end && open > 1 && isRepeatWord(0) && known(open + 1, close)) {
+                // "Repeat row 7. (Hdc)" only says which stitch that row has.
+                out.add(Piece.note("(" + inlineText(open + 1, close) + ")"));
                 return;
             }
             String key = "group:" + original.toLowerCase();
@@ -699,6 +714,15 @@ final class RowParser {
                 repeat(out, body, times);
                 return;
             }
+        }
+        if (tokens.get(at).is("for") && at + 2 < end && tokens.get(at + 1).isAny("size", "sizes")) {
+            // "For sizes XXS, L and XXL work one more dc" is a condition, so it stays in one piece.
+            int from = at;
+            while (at < end && !tokens.get(at).text.matches("[.;]")) {
+                at++;
+            }
+            out.add(Piece.phrase(inlineText(from, at)));
+            return;
         }
         if (tokens.get(at).isAny("in", "into") && placeFirst(out, end)) {
             return;
@@ -1497,7 +1521,7 @@ final class RowParser {
             if (BuiltIn.get(options.terms, likely) != null) {
                 issue.means("Read it as " + likely, Options.SAME_AS + likely);
             }
-        } else if (!BuiltIn.isEnglish(t.text)) {
+        } else if (!BuiltIn.isEnglish(t.text) && !(result.sizes.size() > 1 && Sizes.isName(t.text))) {
             Terms other = options.terms == Terms.US ? Terms.UK : Terms.US;
             boolean foreign = BuiltIn.get(other, key) != null;
             issue = new Issue(key, t.text, line, foreign

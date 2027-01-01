@@ -22,7 +22,7 @@
 - 0.16.26: pictures from PDFs. All 21 in Kyle's blanket PDF land on the right rows in a browser. The app's side has not been tried on a phone.
 - 0.17.27: pictures from web pages. Tested in a browser with a made-up blog page. The app's download has not been tried on a phone.
 - 0.18.30: fixes from trying seven real websites through the live site. `WildPhrasesTest` holds the phrasings found, in made-up patterns. Never copy the real ones into the repo.
-- 0.18.31: sizes in several brackets (some were dropped without a word), rows that end differently per size, and a question for "*2 dc, dc in next st*". Size styles tested with made-up rows only.
+- 0.18.32: sizes in several brackets (some were dropped without a word), rows that end differently per size, and a question for "*2 dc, dc in next st*". A real sweater in 7 sizes was followed through the live site.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
