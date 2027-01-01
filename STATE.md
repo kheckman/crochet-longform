@@ -10,8 +10,9 @@
 - Repo: https://github.com/kheckman/crochet-longform (public). Kyle approved pushes to `main` when he asks for changes.
 - The permanent key was created 2026-12-30 (`setup-cloud.ps1` has run). Pushes with a new `versionCode` now publish signed releases of the regular app. The debug app is no longer published.
 - Milestone 7, part 1 ("My patterns"): released as 0.7.15, and on the website. Waiting for Kyle's try on the phone.
-- Milestone 7, part 2 (camera button, backup file, automatic copy to a place such as Google Drive): released as 0.7.16. Whether Drive accepts repeated writes is untested. Kyle needs to try it.
-- Next: the store version. Website sync is on hold.
+- Milestone 7, part 2 (camera button, backup file, automatic copy to a place such as Google Drive): released as 0.7.16. Kyle said the Drive backup seemed to work on 2026-12-31.
+- 0.8.18: import guide, About and privacy, and the Google Play bundle. The new screens and the back gesture have not been tried on a phone.
+- Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
 ## Google Play plan (decided by Kyle 2026-12-30)
 - Everything is free: no ads, no accounts, no tracking, no limits. Privacy comes first. Paying is optional, through a "Support this app" page that unlocks nothing and asks once, after a finished pattern. Check Google's rules on tips before building it.
