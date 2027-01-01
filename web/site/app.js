@@ -1,4 +1,4 @@
-import { doubts, isolate, hint, known, link, notes as fitNotes, paper, page as readPage, pdf as readPdf, photo, place, progress, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
+import { carry, doubts, isolate, hint, known, link, notes as fitNotes, paper, page as readPage, pdf as readPdf, photo, place, progress, resume, sample, site as importSite, speak, title, translate } from './engine.js?v=__BUILD__';
 
 const view = document.getElementById('view');
 const dialog = document.getElementById('dialog');
@@ -669,14 +669,14 @@ function rows() {
   const askRow = line => {
     const pick = (label, value) => button(label, () => { session.decisions[line.key] = value; dialog.close(); refresh(); });
     popup(line.written.length > 80 ? `${line.written.slice(0, 80)}…` : line.written || line.mark, el('div', { className: 'choices' },
-      line.rows ? pick('Not a row', 'text') : pick('Count as a row', 'row'), pick('Part of the line above', 'join')), button('Cancel', () => dialog.close()));
+      line.rows + line.covers ? pick('Not a row', 'text') : pick('Count as a row', 'row'), pick('Part of the line above', 'join')), button('Cancel', () => dialog.close()));
   };
   view.append(el('h1', {}, '2 of 2: Check the rows'),
     el('p', {}, found ? count(found, 'row was found.', 'rows were found.') : 'No rows were found. Select each line that is a row, and choose “Count as a row”.'),
     soft('Select a line to change what it is. If two rows share a line, go back and put each on its own line.'),
     ...(choices.length ? [el('h2', {}, 'Your changes'), ...choices.map(([key, value]) =>
       row(rowChoice(key, value), null, 'Select to undo', () => { delete session.decisions[key]; refresh(); })), el('h2', {}, 'All lines')] : []),
-    ...lines.filter(line => line.key).map(line => row(line.rows ? line.mark || line.label : 'Not counted', line.written, null, () => askRow(line))),
+    ...lines.filter(line => line.key).map(line => row(line.rows + line.covers ? line.mark || line.label : 'Not counted', line.written, null, () => askRow(line))),
     el('div', { className: 'buttons' }, button('Back', () => go('text')), button('Start', () => {
       session.generated = true;
       save();
@@ -862,7 +862,8 @@ function rowParts(line, after = () => []) {
 }
 
 /** A row as the designer wrote it. */
-const writtenParts = line => [el('div', { className: 'name' }, line.mark || line.label), el('div', { className: 'written' }, line.written)];
+const writtenParts = line => [el('div', { className: 'name' }, line.mark || line.label), el('div', { className: 'written' }, line.written),
+  line.behind ? el('div', { className: 'behind' }, line.behind) : null];
 
 /** Lines of the pattern as elements. `row` builds the element for a row. */
 function patternLines(lines, row) {
@@ -918,6 +919,11 @@ function result() {
 
 /** Drops progress that no longer fits. If only the wording changed, finished rows are kept. */
 function fit(translation) {
+  if (session.doneFor !== undefined && session.doneFor !== hash(translation.plain) && session.doneRowsFor === hash(translation.listed)) {
+    // Kept before rows that repeat others were written out one by one.
+    const { done, repeats, notes, working } = JSON.parse(carry((session.done ?? []).join(','), flat(session.repeats ?? {}), flat(session.rowNotes ?? {}), session.working ?? -1));
+    Object.assign(session, { done, repeats, working, rowNotes: notes, places: {}, doneFor: hash(translation.plain), doneRowsFor: hash(translation.outline) });
+  }
   const moved = JSON.parse(fitNotes(flat(session.rowNotes ?? {})));
   session.rowNotes = moved.notes;
   session.details ??= {};
@@ -931,7 +937,10 @@ function fit(translation) {
   if (session.doneFor === all && session.doneRowsFor === rows) return;
   if (session.doneFor !== all) {
     Object.assign(session, { repeats: {}, places: {} });
-    if (session.doneRowsFor !== rows) Object.assign(session, { done: [], working: -1 });
+    if (session.doneRowsFor !== rows) {
+      const { done = 0, total = 0, here = '' } = session.count ?? {};
+      Object.assign(session, { done: resume(done, total, here).split(',').filter(Boolean).map(Number), working: -1 });
+    }
   }
   Object.assign(session, { doneFor: all, doneRowsFor: rows });
   save();

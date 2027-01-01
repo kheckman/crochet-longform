@@ -889,7 +889,14 @@ public final class OutputActivity extends Activity {
             span(text, new RelativeSizeSpan(1.15f), 0);
             text.append(line.written.isEmpty() ? "" : "\n");
         }
-        return text.append(line.type == Translation.LineType.ITEM ? "\u2022 " : "").append(line.written);
+        text.append(line.type == Translation.LineType.ITEM ? "\u2022 " : "").append(line.written);
+        if (!line.behind.isEmpty()) {
+            // The rows this one points back to, so that nobody has to look for them.
+            int start = text.length();
+            text.append('\n').append(line.behind);
+            span(text, new StyleSpan(Typeface.ITALIC), start);
+        }
+        return text;
     }
 
     /** The row's name, then one step to a line, then its stitch count. */

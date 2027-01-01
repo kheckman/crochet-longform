@@ -1,5 +1,6 @@
 package com.kheckman.crochetlongform.web;
 
+import com.kheckman.crochetlongform.core.Carry;
 import com.kheckman.crochetlongform.core.Entry;
 import com.kheckman.crochetlongform.core.ImportSite;
 import com.kheckman.crochetlongform.core.Issue;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** The translator as seen from the web page. Every function takes plain strings and returns JSON. */
 public final class WebApi {
@@ -140,6 +142,39 @@ public final class WebApi {
                 + ",\"done\":" + progress.done + ",\"total\":" + progress.total + "}";
     }
 
+    /** Moves progress kept before repeated rows were written out one by one. See Carry. */
+    @JSExport
+    public static String carry(String ticked, String repeats, String notes, int working) {
+        Set<Integer> done = new TreeSet<>();
+        for (String number : ticked.split(",")) {
+            if (!number.isEmpty()) {
+                done.add(Integer.parseInt(number));
+            }
+        }
+        Map<String, String> counts = new TreeMap<>();
+        read(repeats, counts);
+        Map<String, String> kept = new TreeMap<>();
+        read(notes, kept);
+        int now = Carry.over(last, done, counts, kept, working);
+        return "{\"done\":" + done + ",\"repeats\":" + map(counts) + ",\"notes\":" + map(kept) + ",\"working\":" + now + "}";
+    }
+
+    /** The lines that are done, as "1,2", if the place shown to the user can be found again. See Carry. */
+    @JSExport
+    public static String resume(int done, int total, String here) {
+        Set<Integer> ticked = new TreeSet<>();
+        Carry.resume(last, ticked, done, total, here);
+        return ticked.toString().replaceAll("[\\[\\] ]", "");
+    }
+
+    private static String map(Map<String, String> values) {
+        StringBuilder out = new StringBuilder("{");
+        for (Map.Entry<String, String> value : values.entrySet()) {
+            comma(out).append(quote(value.getKey())).append(':').append(quote(value.getValue()));
+        }
+        return out.append('}').toString();
+    }
+
     /** What to say on getting to a step. See Speech. */
     @JSExport
     public static String speak(int finished, int row, String step, String counts, boolean fresh, boolean written, String note) {
@@ -211,12 +246,13 @@ public final class WebApi {
         last = result;
 
         StringBuilder out = new StringBuilder("{\"plain\":").append(quote(result.plainText())).append(",\"outline\":")
-                .append(quote(result.outline())).append(",\"lines\":[");
+                .append(quote(result.outline())).append(",\"listed\":").append(quote(result.listed)).append(",\"lines\":[");
         for (Translation.Line line : result.lines) {
             comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"label\":").append(quote(line.label))
                     .append(",\"count\":").append(quote(line.count)).append(",\"rows\":").append(line.rows)
                     .append(",\"part\":").append(quote(line.part)).append(",\"name\":").append(quote(RowNotes.nameOf(line))).append(",\"mark\":").append(quote(line.mark))
                     .append(",\"written\":").append(quote(line.written)).append(",\"key\":").append(quote(line.key))
+                    .append(",\"behind\":").append(quote(line.behind)).append(",\"covers\":").append(line.covers)
                     .append(",\"unclear\":[");
             for (Issue issue : line.unclear) {
                 comma(out).append(quote(issue.key));

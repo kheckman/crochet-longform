@@ -20,6 +20,9 @@ public final class Translator {
             "\\b(stitch |symbol |crochet )?(charts?|diagrams?|graphs?)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern R_ROUND = Pattern.compile(
             "\\b(rounds?|rnds?|rds?|around|magic|mr)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern GLUED = Pattern.compile("(.*[.!)]) ([^.,;:*()\\[\\]]{2,40} (?:section|part|border|panel|stripe):)", Pattern.CASE_INSENSITIVE);
+    /** A line that can only go on with the row above it. */
+    private static final Pattern GOES_ON = Pattern.compile("(last|final) (st|sts|stitch|stitches|sc|hdc|dc|tr)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern R_ROW = Pattern.compile("\\b(rows?|turn|across)\\b", Pattern.CASE_INSENSITIVE);
 
     private final Options options;
@@ -125,6 +128,8 @@ public final class Translator {
             result.lines.addAll(0, special);
         }
         nameParts();
+        References.writeOut(result);
+        nameParts();
         result.issues.addAll(issues.values());
         return result;
     }
@@ -133,6 +138,7 @@ public final class Translator {
     private static void keepWritten(SourceLine from, Translation.Line to) {
         to.key = from.key;
         to.written = from.text;
+        to.chosen = from.choice != null;
         Matcher header = PatternText.ROW.matcher(from.text);
         if (to.rows > 0 && from.choice == null && header.find()) {
             to.mark = header.group().trim().replaceAll("[.:\\s-]+$", "");
@@ -147,7 +153,7 @@ public final class Translator {
         List<SourceLine> lines = new ArrayList<>();
         Section section = Section.PATTERN;
         boolean gap = true;
-        String[] raw = source.split("\\r?\\n|\\r");
+        String[] raw = apart(source).split("\\r?\\n|\\r");
         for (int i = 0; i < raw.length; i++) {
             String text = Token.normalize(raw[i]);
             if (text.isEmpty()) {
@@ -210,6 +216,19 @@ public final class Translator {
         return lines;
     }
 
+    /** Gives "Lace section:" its own line again where a PDF left it at the end of a row. */
+    private String apart(String source) {
+        StringBuilder out = new StringBuilder();
+        for (String line : source.split("\\r?\\n|\\r", -1)) {
+            String text = Token.normalize(line);
+            Matcher title = GLUED.matcher(text);
+            boolean glued = title.matches() && PatternText.isRow(text)
+                    && !options.decisions.containsKey(Translation.ROW_CHOICE + text.toLowerCase());
+            out.append(out.length() == 0 ? "" : "\n").append(glued ? title.group(1) + "\n" + title.group(2) : line);
+        }
+        return out.toString();
+    }
+
     private static boolean isBareHeader(String text) {
         Matcher header = PatternText.ROW.matcher(text);
         return header.find() && header.end() == text.length() && header.group("item") == null;
@@ -217,10 +236,11 @@ public final class Translator {
 
     /** True if a line was wrapped in the middle of an instruction. */
     private static boolean continues(String before, String text) {
-        if (!PatternText.isRow(before)) {
+        if (!PatternText.isRow(before) || PatternText.isTitle(before, text)) {
             return false;
         }
-        if (PatternText.unfinished(before)) {
+        if (PatternText.unfinished(before) || GOES_ON.matcher(text).matches()
+                || before.matches("(?i).*\\b(ch|chain|sk|skip)") && text.matches("\\d.*")) {
             return true;
         }
         int open = 0;
@@ -445,7 +465,7 @@ public final class Translator {
     }
 
     private boolean isHeading(String text) {
-        if (text.length() > 50 || text.matches(".*[.,;*\\[].*")) {
+        if (text.length() > 50 || text.matches(".*[.,;*\\[].*|(?i)fig(ure)?s? .*")) {
             return false;
         }
         if (PatternText.sectionOf(text) != null || text.endsWith(":")) {

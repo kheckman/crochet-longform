@@ -202,9 +202,13 @@ public final class PdfText {
     private static String join(List<String> lines, int width) {
         StringBuilder out = new StringBuilder();
         String before = "";
-        for (String line : lines) {
+        boolean wrapped = false;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
             if (out.length() > 0) {
-                if (wraps(before, line, width)) {
+                boolean was = wrapped;
+                wrapped = wraps(before, line, width) || wrapsInColumn(before, line, longest(lines, i), was);
+                if (wrapped) {
                     boolean hyphen = before.matches(".*[A-Za-z0-9]-");
                     // "cro-" + "chet" is one word. "ch-" + "3 sp" keeps its hyphen.
                     if (hyphen && Character.isLowerCase(line.charAt(0))
@@ -225,11 +229,38 @@ public final class PdfText {
         return out.toString().trim();
     }
 
+    /** The longest line of the block around a line. Text beside a photo is narrower than the page. */
+    private static int longest(List<String> lines, int at) {
+        int longest = 0;
+        for (int i = at; i >= 0 && !lines.get(i).isEmpty(); i--) {
+            longest = Math.max(longest, lines.get(i).length());
+        }
+        for (int i = at; i < lines.size() && !lines.get(i).isEmpty(); i++) {
+            longest = Math.max(longest, lines.get(i).length());
+        }
+        return longest;
+    }
+
+    /** As {@link #wraps}, for a narrow column. A new sentence must be in a paragraph that has wrapped already. */
+    private static boolean wrapsInColumn(String before, String line, int longest, boolean wrapped) {
+        if (before.length() < 45 || longest > 75 || before.length() < longest * 0.78 || line.isEmpty()) {
+            return false;
+        }
+        String next = Token.normalize(line);
+        boolean apart = PatternText.isRow(next) || PatternText.sectionOf(next) != null || BULLET.matcher(line).matches()
+                || COUNT_AT_END.matcher(before).matches() || line.endsWith(":");
+        return !apart && (wrapped || PatternText.isRow(Token.normalize(before)))
+                && (wrapped || !before.matches(".*[.!?:]"));
+    }
+
     private static boolean wraps(String before, String line, int width) {
         if (before.isEmpty() || line.isEmpty()) {
             return false;
         }
         String next = Token.normalize(line);
+        if (PatternText.isTitle(before, line)) {
+            return false;
+        }
         // "(Sc) x" above "1. Ch 1, turn" is one instruction, not the start of a numbered list.
         if (PatternText.unfinished(before) && !next.matches("(?i)(row|round|rnd|rd)s?\\b.*") && !BULLET.matcher(line).matches()) {
             return true;

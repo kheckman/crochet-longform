@@ -6,7 +6,7 @@ import java.util.List;
 /** Following a pattern in the designer's own shorthand. */
 public final class AsWrittenTest {
     private static final String TEXT = "Cozy Hat\nRnd 1: 6 sc in MR (6)\nRnd 2 (RS) - [sc, inc] x 3\n"
-            + "Repeat the last round until it measures 4 inches.\n3) sc around\nNow zzt the brim.";
+            + "Work even until it measures 4 inches.\n3) sc around\nNow zzt the brim.";
 
     private static Translation read(Options options) {
         return Translator.translate(TEXT, options);
@@ -53,7 +53,7 @@ public final class AsWrittenTest {
         options.decisions.put(read(options).lines.get(3).key, Translation.JOINED);
         Translation result = read(options);
         Check.equal(3, rows(result));
-        Check.equal("[sc, inc] x 3 Repeat the last round until it measures 4 inches.", result.lines.get(2).written);
+        Check.equal("[sc, inc] x 3 Work even until it measures 4 inches.", result.lines.get(2).written);
         Check.equal(5, result.lines.size());
     }
 

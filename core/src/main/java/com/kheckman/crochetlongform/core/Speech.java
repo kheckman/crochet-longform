@@ -36,6 +36,9 @@ public final class Speech {
             add(out, line.label);
         }
         if (!written) {
+            for (int i = 0; fresh && !line.behind.isEmpty() && i < line.steps.size() && line.steps.get(i).remark; i++) {
+                add(out, line.steps.get(i).text);
+            }
             step(out, line, place);
         } else if (!fresh) {
             counted(out, line, place);

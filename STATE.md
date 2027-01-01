@@ -18,6 +18,7 @@
 - 0.12.22: notes, hook and yarn card, volume buttons, Backup fixes. Not tried on a phone. The persona panel's other wishes, in order: read aloud, printing from the app, stitch pictures. All of them said no to a social feed.
 - 0.13.23: reading aloud. The voice itself has not been heard on a phone or in a real browser, only tested with a stand-in.
 - 0.14.24: printing. Checked as PDFs from a browser. Android's print screen has not been tried.
+- 0.15.25: repeated rows written out, and fixes from Kyle's blanket PDF ("second ch", "hdc sl st", "1 hdc and 1 dc in first st", "Repeat [ ]", text beside photos). All 153 rows checked against the rows they repeat.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 
@@ -134,6 +135,7 @@ Other branches are built and tested only; that job cannot read the signing key.
 - Volume buttons (app only, off by default, under More on the pattern page): in reading mode, down is the big button and up is Undo.
 - Reading aloud: `Speech` (core, tested) decides the words, `Speaker` (app) and the browser's own speech say them. Only voices that work without the internet are used, and the privacy policy says so. Off by default, under More on the pattern page. "Listen" on the row being worked says the step again. Shorthand is said in plain words.
 - Printing: `PrintPage` (core, tested) makes the page for paper, in normal or large print, with boxes to tick for rows and repeats, the notes and the hook. The app hands it to Android's print screen, which can save a PDF. The website prints it from a hidden frame.
+- Rows that point back ("Same as row 3", "Rows 30-41: Same as rows 2-13", "Repeat rows 2-3 until...") are written out by `References` after everything else is read. A group becomes one row each, under the designer's own line (`covers`), with section headings. Anything it can't place for certain stays as written. `Carry` moves progress kept under the old lines, and can find the place again from what was last shown.
 - `Sample` (core) is a self-written pattern that opens without a review. Checking for updates moved to Help and about (`AboutActivity`).
 
 ### Following as written

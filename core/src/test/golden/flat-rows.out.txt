@@ -37,7 +37,9 @@ Row 4
   - Chain 1, then turn
   - Single crochet in each stitch across
 Rows 5 to 8
-  - Repeat Row 4
+  Repeat Row 4
+  - Chain 1, then turn
+  - Single crochet in each stitch across
 Row 9
   - With B
   - Slip stitch in each of the first 3 stitches

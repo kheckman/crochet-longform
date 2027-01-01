@@ -15,7 +15,7 @@ public final class PrintPage {
             + ".name{font-weight:bold;font-size:1.1em}.box{display:inline-block;width:.8em;height:.8em;"
             + "border:1.5px solid #000;margin:0 .35em 0 0;vertical-align:-.08em}"
             + ".boxes{display:block;margin:.25em 0}.boxes .box{width:.7em;height:.7em;margin:.1em .5em .1em 0}"
-            + ".step{margin:.15em 0;text-indent:-1em}.soft{font-size:.9em}"
+            + ".behind{font-style:italic;white-space:pre-wrap}.step{margin:.15em 0;text-indent:-1em}.soft{font-size:.9em}"
             + ".note{border:1px solid #000;padding:.4em .6em;margin:.5em 0;white-space:pre-wrap}";
 
     private PrintPage() {
@@ -67,6 +67,9 @@ public final class PrintPage {
         out.append(escape(written && !line.mark.isEmpty() ? line.mark : line.label)).append("</div>");
         if (written) {
             out.append("<p>").append(escape(line.written)).append("</p>");
+            if (!line.behind.isEmpty()) {
+                out.append("<p class=\"behind\">").append(escape(line.behind)).append("</p>");
+            }
             for (Repeat repeat : repeats) {
                 String caption = repeat.caption(repeats);
                 if (!caption.isEmpty() && boxed(repeat)) {

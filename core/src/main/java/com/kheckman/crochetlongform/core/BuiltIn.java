@@ -18,7 +18,7 @@ final class BuiltIn {
     private static final Map<Terms, Map<String, Entry>> TABLES = new HashMap<>();
     private static final Set<String> ENGLISH = new HashSet<>(Arrays.asList((
             "a i an as at be by do go he if in is it me my no of on or so to up us we you all and any are bag big but can "
-            + "cut day did don't ear end eye far few for get got had has her him his how its leg let lay log lot low "
+            + "aka crab fig hard hint cut day did don't ear end eye far few for get got had has her him his how its leg let lay log lot low "
             + "made make may men mix more most much must nose not now odd off old one only onto open opt our out over own "
             + "pair part pin pink plan pom put rim rib ring row rows run same see set sew she show side sit six size "
             + "slip snug sock soft some stem step stop such tail take ten than that the them then they thin this tie tied top "
@@ -87,6 +87,7 @@ final class BuiltIn {
             put(t, Kind.STITCH, "ext " + s[0], "extended " + s[1]);
         }
         put(t, Kind.STITCH, "sl st", "slip stitch");
+        put(t, Kind.STITCH, "hdc sl st", "half double crochet slip stitch");
         put(t, Kind.STITCH, "slst", "slip stitch");
         put(t, Kind.STITCH, "ss", "slip stitch");
         put(t, Kind.CHAIN, "ch", "chain");

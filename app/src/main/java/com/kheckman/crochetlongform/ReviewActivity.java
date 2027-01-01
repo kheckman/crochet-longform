@@ -266,13 +266,13 @@ public final class ReviewActivity extends Activity {
             if (line.key.isEmpty()) {
                 continue;
             }
-            String name = line.rows == 0 ? getString(R.string.rows_not) : line.mark.isEmpty() ? line.label : line.mark;
+            String name = line.rows + line.covers == 0 ? getString(R.string.rows_not) : line.mark.isEmpty() ? line.label : line.mark;
             row(name, line.written, null, () -> askRow(line));
         }
     }
 
     private void askRow(Translation.Line line) {
-        boolean counted = line.rows > 0;
+        boolean counted = line.rows + line.covers > 0;
         String[] labels = {getString(counted ? R.string.rows_leave_out : R.string.rows_count), getString(R.string.rows_join)};
         new AlertDialog.Builder(this)
                 .setTitle(line.written.length() > 80 ? line.written.substring(0, 80) + "\u2026" : line.written)

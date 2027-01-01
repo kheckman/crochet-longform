@@ -171,7 +171,8 @@ body.light button:hover { filter: brightness(.96); }
 .row-lines ol { padding-left: 1.5rem; }
 
 /* Following a pattern as written */
-.written { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.written, .behind { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.behind { font-style: italic; }
 .written ~ .repeat { margin-left: 0; }
 .explained { font-size: 1.15rem; margin: 1rem 0; }
 .explained .do { margin-left: calc(1.1em + var(--depth) * 1.4em); }

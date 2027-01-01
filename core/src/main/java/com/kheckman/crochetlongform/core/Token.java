@@ -14,6 +14,7 @@ final class Token {
             "(?<dstar>\\*\\*)|(?<star>\\*)|(?<open>[\\[({])|(?<close>[\\])}])"
             // Likely scanning mistakes stay whole, so they can be flagged.
             + "|(?<scan>\\b(?:5c|5t|5ts|5p|h?d0|hclc|5l)\\b)"
+            + "|(?<hdcslst>\\bhdc[ -]sl\\.?[ -]?sts?\\b)"
             + "|(?<slst>\\bsl\\.?[ -]?sts?\\b\\.?)"
             + "|(?<full>\\b(?:half double|half treble|double treble|single|double|treble) crochets?\\b(?! (?:st|stitch)))"
             + "|(?<made>\\b(?:hdc|htr|dtr|sc|dc|tr)[ -](?:inc|dec)\\b)"
@@ -93,6 +94,8 @@ final class Token {
                 type = Type.OPEN;
             } else if (m.group("close") != null) {
                 type = Type.CLOSE;
+            } else if (m.group("hdcslst") != null) {
+                text = "hdc sl st";
             } else if (m.group("slst") != null) {
                 text = text.toLowerCase().replace(".", "").endsWith("ts") ? "sl sts" : "sl st";
             } else if (m.group("invdec") != null) {

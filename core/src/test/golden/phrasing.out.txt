@@ -69,8 +69,25 @@ Round 11
   - Change to contrasting color
   - Half double crochet evenly around edge
   - Join
-Rounds 12 to 14
-  - Repeat rounds 9-11 twice
+Rounds 12 to 14: Repeat rounds 9-11 twice.
+Round 12
+  Same as round 9. See the note above this row too
+  - Repeat around:
+    - Work 2 single crochet in the next stitch
+    - Single crochet in the next stitch
+  = 24 stitches
+Round 13
+  Same as round 10
+  - Single crochet the next 2 stitches together
+  - Single crochet the next 2 stitches together (twice)
+  - Single crochet the next 2 stitches together (2 times)
+  - Work an invisible decrease over the next 2 stitches (3 times)
+  - Single crochet the next 2 stitches together, repeating around
+Round 14
+  Same as round 11
+  - Change to contrasting color
+  - Half double crochet evenly around edge
+  - Join
 Round 15
   - Chain 3, then turn
   - Double crochet in the stitch at the base of the chain-3

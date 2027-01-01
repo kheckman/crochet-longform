@@ -49,7 +49,7 @@ public final class Translation {
     }
 
     public static final class Line {
-        public final LineType type;
+        public LineType type;
         /** "Row 3", or empty. */
         public final String label;
         public final List<Step> steps;
@@ -67,12 +67,36 @@ public final class Translation {
         public String key = "";
         /** What has to be answered before this line can be written out. Only filled in for rows. */
         public final List<Issue> unclear = new ArrayList<>();
+        /** The rows this one points back to, as the designer wrote them. Empty if it stands on its own. */
+        public String behind = "";
+        /** For the designer's line above rows that were written out one by one: how many there are. Otherwise 0. */
+        public int covers;
+        /** How many steps at the start only say where the row comes from. */
+        int lead;
+        /** True if the user said what this line is. */
+        boolean chosen;
 
         Line(LineType type, String label, List<Step> steps, String count) {
             this.type = type;
             this.label = label;
             this.steps = Collections.unmodifiableList(steps);
             this.count = count;
+        }
+
+        /** The same line with other contents. */
+        Line with(String label, List<Step> steps, String count) {
+            Line line = new Line(type, label, steps, count);
+            line.rows = rows;
+            line.part = part;
+            line.mark = mark;
+            line.written = written;
+            line.key = key;
+            line.unclear.addAll(unclear);
+            return line;
+        }
+
+        void type(LineType type) {
+            this.type = type;
         }
 
         public boolean hasMarks() {
@@ -111,6 +135,10 @@ public final class Translation {
     public final List<String> notices = new ArrayList<>();
     /** Names of the sizes in a multi-size pattern. Empty for one size. */
     public final List<String> sizes = new ArrayList<>();
+    /** The outline before rows that point back to others were written out. See Carry. */
+    public String listed = "";
+    /** For each line before that: where it is now, and how many rows it became. */
+    final List<int[]> moves = new ArrayList<>();
 
     /**
      * The rows in order. While this stays the same, ticked rows still fit, even if their wording changes.

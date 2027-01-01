@@ -422,6 +422,10 @@ final class RowParser {
         String original = line.substring(tokens.get(open).start, tokens.get(close).end);
         at = close + 1;
 
+        if (place == null && bracketRepeat(out, open, close, end)) {
+            return;
+        }
+
         // "(sc) x 3" is just 3 single crochet.
         if (place == null && close == open + 2 && type(open + 1) == Type.WORD && single(out, open + 1, end)) {
             return;
@@ -478,6 +482,21 @@ final class RowParser {
         if (!text.isEmpty()) {
             out.add(Piece.note("(" + Wording.polish(text) + ")"));
         }
+    }
+
+    /** "[sc, skip next st.] Repeat [ ] for entire row", with empty brackets standing for the full ones. */
+    private boolean bracketRepeat(List<Piece> out, int open, int close, int end) {
+        int back = at;
+        skipSeparators(end);
+        boolean empty = at + 2 < end && isRepeatWord(at) && type(at + 1) == Type.OPEN && type(at + 2) == Type.CLOSE;
+        if (!empty) {
+            at = back;
+            return false;
+        }
+        at += 3;
+        String times = times(end);
+        repeat(out, sequence(open + 1, close), times);
+        return true;
     }
 
     /** Reads "(sc) x 3" and "(MB) 3" after the bracket. Returns false, without moving, if that is not what follows. */
@@ -539,7 +558,7 @@ final class RowParser {
     private boolean isNote(int from, int to) {
         for (int i = from; i < to; i++) {
             if (tokens.get(i).isAny("counts", "count", "counted", "not", "is", "are", "optional", "made", "if", "see",
-                    "note", "should", "will", "you", "called", "instead", "means", "here", "now")) {
+                    "note", "should", "will", "you", "called", "instead", "means", "here", "now", "aka", "reverse")) {
                 return true;
             }
         }
@@ -630,6 +649,9 @@ final class RowParser {
             structure(out, "rep from *", "There is no * before this to repeat from.", "repeat from * " + times);
             return;
         }
+        if (sharedPlace(out, end)) {
+            return;
+        }
         String loop = takeLoop(end, true);
         if (startsAction(at, end)) {
             int first = at;
@@ -645,6 +667,40 @@ final class RowParser {
             return;
         }
         text(out, end, loop);
+    }
+
+    /** "1 sc, 1 hdc, and 1 dc in next st" puts them all in the same stitch. */
+    private boolean sharedPlace(List<Piece> out, int end) {
+        int i = at;
+        int stitches = 0;
+        boolean and = false;
+        while (i + 1 < end && type(i) == Type.NUMBER && (isKind(i + 1, Kind.STITCH) || isKind(i + 1, Kind.NOUN))
+                && !tokens.get(i + 1).isAny("st", "sts")) {
+            stitches++;
+            i += 2;
+            boolean more = false;
+            while (i < end && (tokens.get(i).text.equals(",") || tokens.get(i).is("and"))) {
+                and |= tokens.get(i).is("and");
+                more = true;
+                i++;
+            }
+            if (!more) {
+                break;
+            }
+        }
+        if (stitches < 2 || !and || i >= end || !tokens.get(i).isAny("in", "into") || type(i - 1) == Type.SEPARATOR) {
+            return false;
+        }
+        int from = at;
+        int to = i;
+        at = i;
+        Place place = place(end);
+        if (place == null || place.isMany() || place.each || place.loop != null) {
+            at = from;
+            return false;
+        }
+        out.add(Piece.phrase("work (" + bare(from, to, new ArrayList<>()) + ") " + place.text(this, false)));
+        return true;
     }
 
     private static Piece counted(Entry stitch, String count, String text) {
@@ -863,7 +919,7 @@ final class RowParser {
             at = back;
             return e.text + (count == null ? " the next stitch" : " the next " + count + " stitches");
         }
-        if (place.adjective.isEmpty() && !place.each && place.thing.matches("(stitch(es)?)?")) {
+        if (place.adjective.isEmpty() && !place.each && place.thing.matches("(stitch(es)?)?") && !place.rest.matches("(that|which|behind|right)\\b.*")) {
             place.adjective = "next";
         }
         return e.text + " " + place.object(this);
@@ -987,6 +1043,13 @@ final class RowParser {
             return null;
         }
         Token t = tokens.get(at);
+        if (t.is("to") && at + 1 < end && tokens.get(at + 1).is("join")) {
+            int from = at++;
+            while (at < end && (type(at) == Type.WORD || type(at) == Type.NUMBER) && !tokens.get(at).isAny("and", "then", "turn")) {
+                at++;
+            }
+            return words(Wording.polish(inlineText(from, at)));
+        }
         if (t.isAny("in", "into", "on", "over", "to", "through")) {
             return place(end);
         }
@@ -1058,7 +1121,7 @@ final class RowParser {
         while (at < end && tokens.get(at).isAny("of", "the")) {
             at++;
         }
-        while (at < end && (tokens.get(at).isAny("next", "first", "last", "final", "same", "previous", "prev", "rem", "remaining",
+        while (at < end && (tokens.get(at).isAny("next", "first", "second", "third", "fourth", "fifth", "last", "final", "same", "previous", "prev", "rem", "remaining",
                 "foll", "following", "other", "corner", "center", "centre", "beginning", "beg")
                 || tokens.get(at).text.matches("(?i)\\d+(st|nd|rd|th)"))) {
             // "in corner" on its own names the place.
@@ -1307,7 +1370,7 @@ final class RowParser {
             return false;
         }
         return tokens.get(index - 1).isAny("color", "colour", "col", "yarn", "with", "size", "to", "using", "hook",
-                "part", "piece", "square", "motif", "chart", "and", "or", "in", "join", "attach", "drop");
+                "fig", "figs", "figure", "photo", "part", "piece", "square", "motif", "chart", "and", "or", "in", "join", "attach", "drop");
     }
 
     private String symbol(Token t) {

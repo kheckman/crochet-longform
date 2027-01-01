@@ -17,6 +17,8 @@ final class Guide {
     private static final Pattern NEW_ITEM = Pattern.compile("[,;]\\s*(?=[A-Za-z][\\w -]{0,12}(?:\\(s\\))?\\s*(?:=|:|\\s-\\s|-(?=[a-z]{4})))");
     private static final Pattern ITEM = Pattern.compile(
             "^(?<key>[A-Za-z][\\w /-]{0,24}?)\\s*(?:\\((?<alias>[^)]{1,12})\\))?\\s*(?:=|:|\\s-\\s|-(?=[a-z]{4})|(?<=\\))-)\\s*(?<text>\\S.*)$");
+    /** "chain (ch)" and nothing else. */
+    private static final Pattern NAMED = Pattern.compile("^(?<text>[A-Za-z][A-Za-z -]{2,40}) \\((?<key>[A-Za-z][A-Za-z ]{0,7})\\)$");
     private static final Pattern BRACKETS = Pattern.compile("^(?<key>[A-Za-z][\\w-]{0,8})\\s*\\((?<text>[a-z][a-z -]{3,})\\)$");
 
     /** Two columns: "MB    bobble stitch". */
@@ -46,6 +48,12 @@ final class Guide {
             if (!line.matches(".*[A-Za-z].*")) {
                 waiting.add(SYMBOL_KEY);
             }
+            return true;
+        }
+        Matcher named = NAMED.matcher(line);
+        if (named.matches() && isAbbreviation(named.group("key")) && !isAbbreviation(named.group("text")) && isMeaning(named.group("text"))) {
+            put(named.group("key"), named.group("text").toLowerCase());
+            lastDescription = null;
             return true;
         }
         if (isAbbreviation(line)) {

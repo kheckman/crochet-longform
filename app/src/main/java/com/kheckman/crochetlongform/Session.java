@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.AtomicFile;
 import android.util.Log;
 
+import com.kheckman.crochetlongform.core.Carry;
 import com.kheckman.crochetlongform.core.Options;
 import com.kheckman.crochetlongform.core.PatternName;
 import com.kheckman.crochetlongform.core.PatternText;
@@ -132,6 +133,13 @@ final class Session {
 
     /** Drops progress that no longer fits the written-out pattern. Notes are never dropped. */
     void fit(Translation result) {
+        if (doneFor != result.plainText().hashCode() && doneRowsFor == result.listed.hashCode()) {
+            // Kept before rows that repeat others were written out one by one.
+            working = Carry.over(result, done, repeats, rowNotes, working);
+            places.clear();
+            doneFor = result.plainText().hashCode();
+            doneRowsFor = result.outline().hashCode();
+        }
         String left = RowNotes.fit(rowNotes, result.lines);
         if (!left.isEmpty()) {
             String notes = details.get(NOTES);
@@ -144,7 +152,9 @@ final class Session {
             repeats.clear();
             places.clear();
             if (doneRowsFor != rows) {
+                int before = doneRows;
                 done.clear();
+                Carry.resume(result, done, before, totalRows, here);
                 working = -1;
             }
         }
