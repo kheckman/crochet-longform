@@ -759,7 +759,7 @@ final class RowParser {
             out.add(Piece.phrase(inlineText(from, at)));
             return;
         }
-        if (at + 2 < end && at > 0 && tokens.get(at - 1).text.equals(",") && !out.isEmpty() && (tokens.get(at).is("at") && tokens.get(at + 1).is("the")
+        if (at + 2 < end && at > 0 && (tokens.get(at - 1).text.equals(",") || type(at - 1) == Type.CLOSE) && !out.isEmpty() && (tokens.get(at).is("at") && tokens.get(at + 1).is("the")
                 || tokens.get(at).is("leaving") && tokens.get(at + 1).isAny("a", "an"))) {
             // "Sl st into the seam, at the neckline" and "Tie off, leaving a tail" are one step.
             int from = at;
@@ -837,7 +837,8 @@ final class RowParser {
         while (comma < end && type(comma) == Type.WORD) {
             comma++;
         }
-        if (comma + 1 >= end || !tokens.get(comma).text.equals(",") || !startsAction(comma + 1, end)) {
+        if (comma + 1 >= end || !tokens.get(comma).text.equals(",") || !startsAction(comma + 1, end)
+                && !tokens.get(comma + 1).isAny("slip", "chain", "turn", "join", "fasten", "tie", "cut")) {
             return false;
         }
         String when = inlineText(at, comma);
