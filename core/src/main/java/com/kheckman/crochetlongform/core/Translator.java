@@ -38,6 +38,9 @@ public final class Translator {
     /** How many sizes the rows being read are for, and which of them was chosen. */
     private int sectionSizes;
     private int sectionSize = -1;
+    /** True below a heading such as "S (M, L)" that leaves out the chosen size, up to the next heading. */
+    private boolean otherSizes;
+    private final Set<Integer> forOthers = new HashSet<>();
     private Glossary glossary;
     private final Map<Integer, RowParser.Draft> drafts = new LinkedHashMap<>();
     /** Lines with steps but no row number. */
@@ -85,6 +88,11 @@ public final class Translator {
             this.key = Translation.ROW_CHOICE + text.toLowerCase();
         }
 
+        /** True if the user said that this is a row, and it has a name to show for it. */
+        boolean confirmed() {
+            return Translation.IS_ROW.equals(choice) && PatternText.isRow(text);
+        }
+
         boolean isRow() {
             return choice == null ? !advice && PatternText.isRow(text) : choice.equals(Translation.IS_ROW);
         }
@@ -113,6 +121,7 @@ public final class Translator {
         for (Map.Entry<Integer, RowParser.Draft> draft : drafts.entrySet()) {
             Translation.Line row = draft.getValue().line(counts);
             row.unnumbered = unnumbered.contains(draft.getKey());
+            row.otherSize = forOthers.contains(draft.getKey());
             row.rows = row.unnumbered ? 1 : rowCount(row.label);
             row.unclear.addAll(unclear.get(draft.getKey()).values());
             result.lines.set(draft.getKey(), row);
@@ -146,6 +155,9 @@ public final class Translator {
         nameParts();
         References.writeOut(result, options.size < 0 || options.size >= result.sizes.size() ? "" : result.sizes.get(options.size));
         nameParts();
+        for (Translation.Line line : result.lines) {
+            line.rows = line.otherSize ? 0 : line.rows;
+        }
         result.issues.addAll(issues.values());
         return result;
     }
@@ -164,7 +176,7 @@ public final class Translator {
             return;
         }
         Matcher header = PatternText.ROW.matcher(from.text);
-        if (to.rows > 0 && from.choice == null && header.find()) {
+        if (to.rows > 0 && (from.choice == null || from.confirmed()) && header.find()) {
             to.mark = header.group().trim().replaceAll("[.:\\s-]+$", "");
             to.mark = to.mark.contains("(") ? to.mark : to.mark.replaceAll("[).:\\s-]+$", "");
             to.written = from.text.substring(header.end()).trim();
@@ -406,7 +418,7 @@ public final class Translator {
     // ---- Writing -----------------------------------------------------------------
 
     private void translate(SourceLine line, String letterR) {
-        if (line.choice != null) {
+        if (line.choice != null && !line.confirmed()) {
             String text = isInstruction(line.text) ? sentences(line.text) : prose(line.text);
             Translation.Line plain = Marks.line(LineType.TEXT, text);
             if (line.isRow()) {
@@ -425,8 +437,12 @@ public final class Translator {
         if (!section.isEmpty()) {
             sectionSizes = section.size();
             sectionSize = options.size < 0 ? -1 : section.indexOf(result.sizes.get(options.size).toUpperCase());
-            result.lines.add(Marks.line(LineType.HEADING, options.size >= 0 && sectionSize < 0 ? line.text + " - not your size" : line.text));
+            otherSizes = options.size >= 0 && sectionSize < 0;
+            result.lines.add(Marks.line(LineType.HEADING, otherSizes ? line.text + " - not your size" : line.text));
             return;
+        }
+        if (otherSizes && !line.confirmed()) {
+            forOthers.add(result.lines.size());
         }
         Matcher header = PatternText.ROW.matcher(line.text);
         if (!line.advice && PatternText.isRow(line.text) && header.find()) {
@@ -447,6 +463,7 @@ public final class Translator {
             return;
         }
         if (isHeading(line.text)) {
+            otherSizes = false;
             result.lines.add(Marks.line(LineType.HEADING, line.text));
             return;
         }

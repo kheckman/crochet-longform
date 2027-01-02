@@ -60,7 +60,7 @@ public final class Speech {
     private static String above(List<Translation.Line> lines, int row) {
         StringBuilder out = new StringBuilder();
         int first = row;
-        while (first > 0 && lines.get(first - 1).rows == 0) {
+        while (first > 0 && !lines.get(first - 1).isRow()) {
             first--;
         }
         for (Translation.Line line : lines.subList(first, row)) {

@@ -281,7 +281,7 @@ public final class WebApi {
                 .append(quote(result.outline())).append(",\"listed\":").append(quote(result.listed)).append(",\"lines\":[");
         for (Translation.Line line : result.lines) {
             comma(out).append("{\"type\":").append(quote(line.type.name())).append(",\"label\":").append(quote(line.label))
-                    .append(",\"count\":").append(quote(line.count)).append(",\"rows\":").append(line.rows)
+                    .append(",\"count\":").append(quote(line.count)).append(",\"rows\":").append(line.rows).append(",\"otherSize\":").append(line.otherSize)
                     .append(",\"part\":").append(quote(line.part)).append(",\"name\":").append(quote(RowNotes.nameOf(line))).append(",\"mark\":").append(quote(line.mark))
                     .append(",\"written\":").append(quote(line.written)).append(",\"key\":").append(quote(line.key))
                     .append(",\"behind\":").append(quote(line.behind)).append(",\"covers\":").append(line.covers)

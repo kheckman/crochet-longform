@@ -266,7 +266,7 @@ public final class ReviewActivity extends Activity {
             if (line.key.isEmpty()) {
                 continue;
             }
-            String name = line.rows + line.covers == 0 ? getString(R.string.rows_not) : line.mark.isEmpty() ? line.label : line.mark;
+            String name = line.rows + line.covers == 0 ? getString(line.otherSize ? R.string.rows_other_size : R.string.rows_not) : line.mark.isEmpty() ? line.label : line.mark;
             row(name, line.written, null, () -> askRow(line));
         }
     }

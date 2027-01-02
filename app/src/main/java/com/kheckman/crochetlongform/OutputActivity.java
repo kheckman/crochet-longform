@@ -181,7 +181,9 @@ public final class OutputActivity extends Activity {
                     LinearLayout box = (LinearLayout) viewOf(i);
                     box.removeAllViews();
                     fillText(box, result.lines.get(i));
-                    addPictures(box, shown.lines.get(i));
+                    if (!result.lines.get(i).otherSize) {
+                        addPictures(box, shown.lines.get(i));
+                    }
                 }
             }
             scroll.post(() -> scroll.scrollTo(0, place));
@@ -707,6 +709,9 @@ public final class OutputActivity extends Activity {
             return;
         }
         fillText(box, line);
+        if (reading && line.otherSize) {
+            return;
+        }
         addPictures(box, shown.lines.get(index));
         if (line.rows > 0) {
             addNote(box, index);
@@ -717,6 +722,13 @@ public final class OutputActivity extends Activity {
     private void fillText(LinearLayout box, Translation.Line line) {
         if (line.type == Translation.LineType.ROW) {
             box.setBackground(card(false));
+        }
+        if (reading && line.otherSize) {
+            // The steps for other sizes are on the screen with the whole pattern.
+            SpannableStringBuilder name = new SpannableStringBuilder(session.written && !line.mark.isEmpty() ? line.mark : line.label);
+            notYours(name, line);
+            Screen.addText(box, name, 20, R.color.text, 0).setTextColor(look.soft);
+            return;
         }
         addText(box, line, 0, line.steps.size(), true, true);
     }
@@ -1022,6 +1034,7 @@ public final class OutputActivity extends Activity {
             text.append(line.mark);
             span(text, new StyleSpan(Typeface.BOLD), 0);
             span(text, new RelativeSizeSpan(1.15f), 0);
+            notYours(text, line);
             text.append(line.written.isEmpty() ? "" : "\n");
         }
         text.append(line.type == Translation.LineType.ITEM ? "\u2022 " : "").append(line.written);
@@ -1034,6 +1047,14 @@ public final class OutputActivity extends Activity {
         return text;
     }
 
+    private void notYours(SpannableStringBuilder text, Translation.Line line) {
+        if (line.otherSize) {
+            int start = text.length();
+            text.append(getString(R.string.not_your_size));
+            span(text, new ForegroundColorSpan(reading ? look.soft : getColor(R.color.text_secondary)), start);
+        }
+    }
+
     /** The row's name, then one step to a line, then its stitch count. */
     private CharSequence styled(Translation.Line line, int from, int to, boolean named, boolean counted) {
         SpannableStringBuilder text = new SpannableStringBuilder();
@@ -1044,6 +1065,7 @@ public final class OutputActivity extends Activity {
             text.append(line.label);
             span(text, new StyleSpan(Typeface.BOLD), 0);
             span(text, new RelativeSizeSpan(1.15f), 0);
+            notYours(text, line);
         }
         for (Translation.Step step : line.steps.subList(from, to)) {
             if (text.length() > 0) {
@@ -1296,7 +1318,7 @@ public final class OutputActivity extends Activity {
     /** Where to scroll for a row: to the notes above it, unless they would push the row itself away. */
     private int topOf(int row) {
         int first = row;
-        while (first > 0 && result.lines.get(first - 1).rows == 0) {
+        while (first > 0 && result.lines.get(first - 1).rows == 0 && !result.lines.get(first - 1).otherSize) {
             first--;
         }
         int top = viewOf(row).getTop();

@@ -54,6 +54,43 @@ public final class WildPhrasesTest {
         Check.equal(true, only("Rnd 1: 6 sc in MR, sc in next 2 sts, 3 hdc").endsWith("- Half double crochet in each of the next 3 stitches"));
     }
 
+    private static final String SECTIONS = "Sizes: S (M, L)\n\nRow 1: Ch 20 (22, 24).\nRow 2: Sc across.\n\nS (L)\nRow 3: Dc across.\nRow 4: Repeat Row 3.\n\nM\nRow 3: Hdc across.\n\nEdging\nRow 5: Sl st across.";
+
+    public void testRowsForOtherSizesAreNotCounted() {
+        Options options = new Options();
+        options.size = 1;
+        Translation result = Translator.translate(SECTIONS, options);
+        java.util.Set<Integer> done = new java.util.TreeSet<>();
+        Progress progress = new Progress(result.lines, done);
+        Check.equal(4, progress.total);
+        StringBuilder order = new StringBuilder();
+        while (progress.next >= 0) {
+            order.append(result.lines.get(progress.next).plainText().replaceAll("(?s)\n- ", "/")).append(';');
+            done.add(progress.next);
+            progress = new Progress(result.lines, done);
+        }
+        Check.equal("Row 1:/Chain 22;Row 2:/Single crochet in each stitch across;Row 3:/Half double crochet in each stitch across;Row 5:/Slip stitch in each stitch across;", order.toString());
+        // Every size counts until one is chosen, and the rows keep their places, so older ticks still fit.
+        Translation all = Translator.translate(SECTIONS, new Options());
+        Check.equal(6, new Progress(all.lines, new java.util.TreeSet<>()).total);
+        Check.equal(all.outline(), result.outline());
+    }
+
+    public void testRowForAnotherSizeCanBeCounted() {
+        Options options = new Options();
+        options.size = 1;
+        Translation result = Translator.translate(SECTIONS, options);
+        for (Translation.Line line : result.lines) {
+            if (line.label.equals("Row 4")) {
+                Check.equal(true, line.otherSize);
+                options.decisions.put(line.key, Translation.IS_ROW);
+            }
+        }
+        result = Translator.translate(SECTIONS, options);
+        Check.equal(5, new Progress(result.lines, new java.util.TreeSet<>()).total);
+        Check.equal(true, result.plainText().contains("Row 4:"));
+    }
+
     public void testSizesInSeveralBrackets() {
         String text = "Sizes: XS(S, M, L)(XL, 2XL)\n\nRow 1: Fhdc 54(58, 62, 70)(74, 82), turn.\nRow 2: Hdc across, turn. <54(58, 62, 70)(74, 82)>\nRows 3-20 (22, 24, 26) (28, 30): Repeat row 2.";
         Translation all = read(text);

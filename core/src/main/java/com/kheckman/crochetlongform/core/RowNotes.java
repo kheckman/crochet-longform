@@ -69,7 +69,7 @@ public final class RowNotes {
 
     /** "Row" and "Round" count as the same, because an answer about "R" can turn one into the other. */
     private static boolean matches(Translation.Line line, String name) {
-        return line.rows > 0 && plain(nameOf(line)).equals(plain(name));
+        return line.isRow() && plain(nameOf(line)).equals(plain(name));
     }
 
     private static String plain(String name) {

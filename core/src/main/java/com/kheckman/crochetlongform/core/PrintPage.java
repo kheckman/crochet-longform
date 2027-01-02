@@ -64,7 +64,7 @@ public final class PrintPage {
         if (line.rows > 0) {
             out.append("<span class=\"box\"></span>");
         }
-        out.append(escape(written && !line.mark.isEmpty() ? line.mark : line.label)).append("</div>");
+        out.append(escape(written && !line.mark.isEmpty() ? line.mark : line.label)).append(line.otherSize ? " \u00B7 not your size" : "").append("</div>");
         if (written) {
             out.append("<p>").append(escape(line.written)).append("</p>");
             if (!line.behind.isEmpty()) {

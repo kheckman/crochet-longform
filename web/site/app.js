@@ -785,7 +785,7 @@ function rows() {
     soft('Select a line to change what it is. If two rows share a line, go back and put each on its own line.'),
     ...(choices.length ? [el('h2', {}, 'Your changes'), ...choices.map(([key, value]) =>
       row(rowChoice(key, value), null, 'Select to undo', () => { delete session.decisions[key]; refresh(); })), el('h2', {}, 'All lines')] : []),
-    ...lines.filter(line => line.key).map(line => row(line.rows + line.covers ? line.mark || line.label : 'Not counted', line.written, null, () => askRow(line))),
+    ...lines.filter(line => line.key).map(line => row(line.rows + line.covers ? line.mark || line.label : line.otherSize ? 'Not your size' : 'Not counted', line.written, null, () => askRow(line))),
     el('div', { className: 'buttons' }, button('Back', () => go('text')), button('Start', () => {
       session.generated = true;
       save();
@@ -961,8 +961,10 @@ function marked({ text, marks }) {
 }
 
 /** A row's name, its steps one per line, and its stitch count. `after` gives anything to put after a step. */
+const notYours = line => line.otherSize ? el('span', { className: 'not-yours' }, ' · not your size') : null;
+
 function rowParts(line, after = () => []) {
-  return [el('div', { className: 'name' }, line.label),
+  return [el('div', { className: 'name' }, line.label, notYours(line)),
     ...line.steps.flatMap((step, i) => [el('div', {
       className: step.remark ? `remark${step.depth ? ' after' : ''}` : `do${step.header ? ' head' : ''}${step.number ? ' numbered' : ''}`, style: `--depth:${step.depth}`,
     }, step.number ? el('span', { className: 'number' }, `${step.number}.`) : null, ...marked(step),
@@ -971,7 +973,7 @@ function rowParts(line, after = () => []) {
 }
 
 /** A row as the designer wrote it. */
-const writtenParts = line => [el('div', { className: 'name' }, line.mark || line.label), el('div', { className: 'written' }, line.written),
+const writtenParts = line => [el('div', { className: 'name' }, line.mark || line.label, notYours(line)), el('div', { className: 'written' }, line.written),
   line.behind ? el('div', { className: 'behind' }, line.behind) : null];
 
 /** Lines of the pattern as elements. `row` builds the element for a row. */
@@ -1244,6 +1246,8 @@ function reading() {
     ...(hasRows ? [el('div', { className: 'tracker' }, el('div', { className: 'tracker-row' }, counter, jump),
       el('div', { className: 'track' }, fill))] : []),
     el('div', { className: 'lines' }, ...withPictures(patternLines(translation.lines, (line, i) => {
+      // The steps for other sizes are on the page with the whole pattern.
+      if (line.otherSize) return el('section', { className: 'row-lines other-size' }, ...parts(line).slice(0, 1));
       // Stitch descriptions are not rows, so there is nothing to follow.
       if (!line.rows) return el('section', { className: 'row-lines' }, ...parts(line), strip(shown.lines[i]));
       cards[i] = el('div', { className: 'step' });
@@ -1380,7 +1384,7 @@ function explain(i) {
 /** Where to scroll for a row: to the notes above it, unless they would push the row itself away. */
 function topOf(card) {
   let first = card;
-  while (first?.previousElementSibling && !first.previousElementSibling.classList.contains('step')) first = first.previousElementSibling;
+  while (first?.previousElementSibling && !first.previousElementSibling.matches('.step, .other-size')) first = first.previousElementSibling;
   return card && card.getBoundingClientRect().top - first.getBoundingClientRect().top < window.innerHeight / 3 ? first : card;
 }
 

@@ -77,7 +77,7 @@ public final class Carry {
             int[] move = result.moves.get(i);
             List<Integer> rows = new ArrayList<>();
             for (int at = move[0]; at < result.lines.size() && rows.size() < move[1]; at++) {
-                if (result.lines.get(at).rows > 0) {
+                if (result.lines.get(at).isRow()) {
                     rows.add(at);
                 }
             }

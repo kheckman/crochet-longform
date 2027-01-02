@@ -77,6 +77,8 @@ public final class Translation {
         int lead;
         /** True for steps that the designer gave no row number, such as "TOP: sc across the top". */
         boolean unnumbered;
+        /** True for a row that is only for sizes the user is not making. It is shown, but not counted or worked. */
+        public boolean otherSize;
         /** True if the user said what this line is. */
         boolean chosen;
 
@@ -95,8 +97,14 @@ public final class Translation {
             line.mark = mark;
             line.written = written;
             line.key = key;
+            line.otherSize = otherSize;
             line.unclear.addAll(unclear);
             return line;
+        }
+
+        /** True for every row, also those for other sizes. */
+        boolean isRow() {
+            return rows > 0 || otherSize && covers == 0;
         }
 
         void type(LineType type) {
@@ -156,7 +164,7 @@ public final class Translation {
     String outline(boolean unnumbered) {
         StringBuilder out = new StringBuilder();
         for (Line line : lines) {
-            out.append(line.rows > 0 && (unnumbered || !line.unnumbered) ? line.label.replaceAll("^(Rows?|Rounds?|R) (?=\\d)", "") + "." : "").append('\n');
+            out.append(line.isRow() && (unnumbered || !line.unnumbered) ? line.label.replaceAll("^(Rows?|Rounds?|R) (?=\\d)", "") + "." : "").append('\n');
         }
         return out.toString();
     }

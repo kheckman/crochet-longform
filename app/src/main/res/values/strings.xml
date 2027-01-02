@@ -246,6 +246,8 @@
     <string name="rows_undo">Tap to undo</string>
     <string name="rows_all">All lines</string>
     <string name="rows_not">Not counted</string>
+    <string name="rows_other_size">Not your size</string>
+    <string name="not_your_size">\u0020\u00B7 not your size</string>
     <string name="rows_count">Count as a row</string>
     <string name="rows_leave_out">Not a row</string>
     <string name="rows_join">Part of the line above</string>
