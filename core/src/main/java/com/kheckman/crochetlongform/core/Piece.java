@@ -114,7 +114,7 @@ final class Piece {
             if (joins) {
                 // "Chain 1, then turn" is one movement, and a note belongs with its step.
                 out.remove(out.size() - 1);
-                waiting += piece.type == Type.NOTE ? " " + piece.text : ", then " + piece.text.substring(0, 1).toLowerCase() + piece.text.substring(1);
+                waiting += piece.type == Type.NOTE ? " " + piece.text : (piece.text.toLowerCase().startsWith("do not") ? ", but " : ", then ") + piece.text.substring(0, 1).toLowerCase() + piece.text.substring(1);
                 last = add(out, depth, false, waiting, last);
                 continue;
             }

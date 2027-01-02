@@ -19,6 +19,9 @@ public enum Terms {
 
     private static final Pattern SAYS_US = find("\\b(us|u\\.s\\.|usa|american)\\b[^.\\n]{0,20}\\b(terms?|terminology|crochet terms|abbreviations)\\b");
     private static final Pattern SAYS_UK = find("\\b(uk|u\\.k\\.|british)\\b[^.\\n]{0,20}\\b(terms?|terminology|crochet terms|abbreviations)\\b");
+    /** "Written using US terminology", but not "if you know UK terminology". */
+    private static final Pattern WRITTEN_US = find("\\b(written|uses?|using)\\b[^.\\n]{0,60}\\b(us|u\\.s\\.|usa|american)\\b[^.\\n]{0,20}\\b(terms?|terminology|abbreviations)\\b");
+    private static final Pattern WRITTEN_UK = find("\\b(written|uses?|using)\\b[^.\\n]{0,60}\\b(uk|u\\.k\\.|british)\\b[^.\\n]{0,20}\\b(terms?|terminology|abbreviations)\\b");
     private static final Pattern US_ONLY = find("\\b\\d*(sc|hdc|sc\\d+tog|hdc\\d+tog|[fb]psc|[fb]phdc)\\b|\\b(single|half double) crochet\\b");
     private static final Pattern UK_ONLY = find("\\b\\d*(htr|htr\\d+tog|[fb]phtr)\\b|\\bhalf treble\\b|\\bmiss (\\d+|next|the next|one) ");
 
@@ -26,11 +29,22 @@ public enum Terms {
         return Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
     }
 
+    /** True if the text says which terms it uses, rather than only showing it. */
+    static boolean states(String text) {
+        return SAYS_US.matcher(text).find() || SAYS_UK.matcher(text).find();
+    }
+
     public static Hint detect(String text) {
         boolean saysUs = SAYS_US.matcher(text).find();
         boolean saysUk = SAYS_UK.matcher(text).find();
         boolean us = US_ONLY.matcher(text).find();
         boolean uk = UK_ONLY.matcher(text).find();
+        if (saysUs && saysUk) {
+            boolean writtenUs = WRITTEN_US.matcher(text).find();
+            boolean writtenUk = WRITTEN_UK.matcher(text).find();
+            saysUs = writtenUs || !writtenUk;
+            saysUk = writtenUk || !writtenUs;
+        }
         if (saysUs && !saysUk && !uk) {
             return new Hint(US, "The pattern says it uses US terms.");
         }

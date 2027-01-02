@@ -4,7 +4,7 @@
 ch = chain [PATTERN_GUIDE]
 sc = single crochet [PATTERN_GUIDE]
 st = stitch [PATTERN_GUIDE]
-inc = 2 half double crochet in same stitch [PATTERN_GUIDE]
+inc = 2 half double crochet in the same stitch [PATTERN_GUIDE]
 bs = bean stitch [PATTERN_GUIDE]
 sts = stitches [PATTERN_GUIDE]
 cl = cluster [PATTERN_GUIDE]

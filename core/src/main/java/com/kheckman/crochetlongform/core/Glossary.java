@@ -9,6 +9,11 @@ import java.util.regex.Pattern;
 final class Glossary {
     private static final Pattern TOGETHER = Pattern.compile("([a-z]+)(\\d+)tog");
 
+    private static final String MANY = "(two|three|2|3) ((?:single|double|half double|half treble|treble)(?: crochet)?)s?(?: stitches)?";
+    private static final Pattern INTO_ONE = Pattern.compile("(?i)(?:increase(?: stitch)?[ (:-]+)?(?:work )?" + MANY
+            + " (?:in|into) (?:one|1|the same|same|the next|next) stitch\\)?\\.?");
+    private static final Pattern TWO_TOGETHER = Pattern.compile("(?i)(?:decrease(?: stitch)?[ (:-]+)?(?:work )?" + MANY + " together\\)?\\.?");
+
     private final Options options;
     private final Map<String, String> guide;
     /** Abbreviations the guide describes step by step, so they must be stitches. */
@@ -53,10 +58,20 @@ final class Glossary {
             Entry same = builtIn(meaning.substring(1));
             return same == null ? null : new Entry(key, same.text, same.kind, source);
         }
-        String text = source == Entry.Source.PATTERN_GUIDE ? expand(meaning) : meaning;
+        String text = source == Entry.Source.PATTERN_GUIDE ? plain(expand(meaning)) : meaning;
         Entry entry = Entry.custom(key, text, builtIn, source);
         boolean stitch = source == Entry.Source.PATTERN_GUIDE && stitches.contains(key) && entry.kind == Entry.Kind.PLAIN;
         return stitch ? new Entry(key, text, Entry.Kind.NOUN, source) : entry;
+    }
+
+    /** "Increase stitch (two single crochets into one stitch)" is "2 single crochet in the same stitch". */
+    private static String plain(String meaning) {
+        Matcher into = INTO_ONE.matcher(meaning.trim());
+        if (into.matches()) {
+            return Token.numberOf(into.group(1)) + " " + into.group(2).toLowerCase() + " in the same stitch";
+        }
+        Matcher together = TWO_TOGETHER.matcher(meaning.trim());
+        return together.matches() ? together.group(2).toLowerCase() + " " + Token.numberOf(together.group(1)) + " stitches together" : meaning;
     }
 
     /** Spells out abbreviations inside a definition, as in "inc: 2 sc in same st". */

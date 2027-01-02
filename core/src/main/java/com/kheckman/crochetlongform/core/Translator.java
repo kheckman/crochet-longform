@@ -95,7 +95,7 @@ public final class Translator {
         String rows = rowText(lines);
         glossary = new Glossary(options, guide.meanings, guide.stitches, baseStitch(rows));
         findSizes(source, lines);
-        if (CHART.matcher(source.replaceAll("(?i)siz(e|ing) charts?", "")).find()) {
+        if (CHART.matcher(source.replaceAll("(?i)(siz(e|ing)|conversion) charts?", "")).find()) {
             result.notices.add("This pattern mentions a chart, graph or diagram. "
                     + "Charts can\u2019t be read yet, so check it for steps the text leaves out.");
         }
@@ -340,6 +340,7 @@ public final class Translator {
             + "(?<count>\\d[\\d(), ]*)(?<after>,? ?(?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
     private static final Pattern ROW_SIZES = Pattern.compile("\\(\\d[\\d(), ]*\\)\\s*(?:[.:-]+\\s*|$)");
     private static final Pattern PART = Pattern.compile("[A-Z][a-z]+( [A-Za-z]+)? [Ss]ize|[A-Z][A-Za-z ]{0,40} ([Pp]attern )?[Ii]nstructions");
+    private static final Pattern REPEATED = Pattern.compile("\\s*\\(([A-Za-z][A-Za-z -]{0,7})\\)");
     private static final Pattern SIZE_LIST = Pattern.compile("\\b\\d{1,4} ?\\(\\d[\\d, ]*\\)(?: ?\\(\\d[\\d, ]*\\))?");
 
     private void findSizes(String source, List<SourceLine> lines) {
@@ -431,7 +432,8 @@ public final class Translator {
             // Laid out once every row has been read, so that they all use the same wording.
             Map<String, Issue> found = new LinkedHashMap<>();
             // Quotes around a word, as in: the last "stitch." only get in the way.
-            String text = line.text.substring(from).replaceAll("\"(\\w+)([.,]?)\"", "$1$2")
+            String text = untangle(line.text.substring(from)).replaceAll("([!?])(?=\\s)", ".").replaceAll("\"(\\w+)([.,]?)\"", "$1$2")
+                    .replaceAll("(?i)(\\(approx[^)]*\\)) (or (?:until )?your desired (?:height|length|size|width))", "$2 $1")
                     .replaceFirst("(?i)^\\s*(rows?|rounds?|rnds?) (\\d+)\\.(?=\\s|$)", "Repeat $1 $2.");
             String note = null;
             Matcher total = TOTAL.matcher(text);
@@ -520,6 +522,21 @@ public final class Translator {
         return count == result.sizes.size() ? options.size : count == sectionSizes ? sectionSize : -1;
     }
 
+    /** Takes out "(ch)" in "chain (ch) 4", which only repeats the word before it. */
+    private String untangle(String text) {
+        Matcher m = REPEATED.matcher(text);
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        while (m.find()) {
+            Entry entry = glossary.find(m.group(1));
+            if (entry != null && text.substring(0, m.start()).toLowerCase().matches("(?s)(.*\\W)?" + Pattern.quote(entry.text.toLowerCase()) + "(s|es)?")) {
+                out.append(text, from, m.start());
+                from = m.end();
+            }
+        }
+        return out.append(text.substring(from)).toString();
+    }
+
     /** Leaves only the chosen size in "Chain 66 (74, 82)". */
     private String chosen(String text) {
         if (options.size < 0) {
@@ -541,7 +558,7 @@ public final class Translator {
 
     /** Ordinary sentences keep their wording, with known abbreviations spelled out. */
     private String prose(String source) {
-        String text = chosen(source);
+        String text = chosen(untangle(source));
         StringBuilder out = new StringBuilder();
         int from = 0;
         for (Token token : Token.read(text)) {

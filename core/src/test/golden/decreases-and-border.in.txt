@@ -1,0 +1,20 @@
+ABBREVIATIONS
+
+Sc =single crochet
+
+dec = decrease stitch (two single crochets together)
+
+inc = increase stitch (two single crochets into one stitch)
+
+BALL
+
+Round 1: 8 sc into Magic Ring
+Round 2: inc 8 times (16 stitches)
+Round 3: *dec, sc in each of next 6 sts* (14 stitches)
+
+SCARF
+
+Row 1: Ch 1 and turn. Sk the 1st st (the st below the ch). Tc in next 2 sts.
+Row 2 and on: Repeat Row 1 until the scarf is 60" (approx. 90 rows) or your desired length. Note: any row can be the last.
+
+Border Round 1: Ch 1. Do not turn. Sc in each st around, making 3 sc in each corner st (all 4 corners).

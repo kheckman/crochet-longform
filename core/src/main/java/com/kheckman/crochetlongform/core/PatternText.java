@@ -18,7 +18,7 @@ public final class PatternText {
             + "\\s*(?<side>\\((?:rs|ws|right side|wrong side)\\))?\\s*(?:[.):-]+\\s*|(?=[\\s(\\[*])|$)",
             Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern GUIDE = heading("(crochet )?abbreviations?( used| key| list)?|(crochet )?(terms|stitches) (and|&) abbreviations|abbreviations,? (and|&|stitches|terms).{0,30}|(terms|stitches) used|legend|definitions|stitch (guide|key|abbreviations)|special stitch(es)?( used)?|stitches( used)?|key|glossary");
+    private static final Pattern GUIDE = heading("(crochet )?abbreviations?( used| key| list)?|(crochet )?(terms|stitches) (and|&) abbreviations|abbreviations,? (and|&|stitches|terms).{0,30}|(terms|stitches) used|legend|definitions|stitch (guide|key|abbreviations)|special stitch(es)?( used)?|stitches( used| required| needed)?\\.?|key|glossary");
     private static final Pattern MATERIALS = heading("materials?( needed| list)?|supplies|you will need|what you.ll need|yarn|hook|gauge|tension|sizes?|finished (sizes?|measurements)|measurements|skill level");
     private static final Pattern NOTES = heading("(pattern |general )?notes?|tips|terminology");
     private static final Pattern START = heading("(free )?(crochet )?pattern|(pattern )?instructions|directions|(the )?pattern");
@@ -34,7 +34,7 @@ public final class PatternText {
             + ".*\\b(affiliate links?|we use cookies|cookie (policy|settings)|ad-free|purchase the pdf|buy the pdf)\\b.*)$",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern FINISH = Pattern.compile(
-            "\\b(fasten off|weave in|finish off|sew|stuff|fo)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b(fasten off|weave in|finish off|sew|stuff|fo|(desired|preferred) (size|length|width|height))\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ALONE = Pattern.compile("(?i)(rows?|rounds?|rnds?) \\d{1,3}\\s*[:.-]?");
     private static final Pattern MATERIALS_ALONE = Pattern.compile("(?i)(materials|supplies|you will need|what you need|materials needed):?");
     private static final Pattern STITCHES = Pattern.compile(
@@ -209,6 +209,17 @@ public final class PatternText {
                 kept.add(line);
             }
         }
-        return new Isolated(String.join("\n", kept).trim(), removed);
+        String text = String.join("\n", kept).trim();
+        if (Terms.detect(text).terms == null && !Terms.states(text)) {
+            // "This guide is in UK terms" is often in the introduction, and the stitches depend on it.
+            for (String line : raw) {
+                for (String sentence : Token.normalize(line).split("(?<=[.!?])\\s+")) {
+                    if (sentence.length() < 200 && Terms.states(sentence) && Terms.detect(sentence).terms != null) {
+                        return new Isolated(sentence + "\n\n" + text, removed);
+                    }
+                }
+            }
+        }
+        return new Isolated(text, removed);
     }
 }

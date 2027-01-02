@@ -24,6 +24,7 @@
 - 0.18.30: fixes from trying seven real websites through the live site. `WildPhrasesTest` holds the phrasings found, in made-up patterns. Never copy the real ones into the repo.
 - 0.18.32: sizes in several brackets (some were dropped without a word), rows that end differently per size, and a question for "*2 dc, dc in next st*". A real sweater in 7 sizes was taken through the live site up to the questions. 
 - 0.18.34: a whole sweater (7 sizes) and a whole hat (4 sizes) were read row by row on the live site, and the mistakes fixed. Made-up rows had missed most of them, so read real results in full before calling something done. TeaVM's regex can fail on nested groups such as `(,\s*\d+)*` that work in Java: keep patterns flat and add a golden file (`sizes-sections`) for anything new.
+- 0.18.35: three more real patterns read in full (UK granny square, stuffed gnome, blanket with border). Fixed: a stated "UK terms" lost when trimming a page, "3 tr" in a corner spread over 3 stitches, wordy "dec = ..." guides said to use one stitch. A bare "3 dc" next to a chain is written "Work 3 double crochet", because the place isn't stated. Golden files must be written from scratch, not adapted from the real text.
 - Name: undecided, Kyle will come back to it. Taken: Patternwise, Stitchuation, Stitchfolk, Patturn, Hooked, Skip Stitch. He dislikes Yarnslator. "Off the Chain" had no craft conflict found. He owns heckinlabs.com.
 - Next: Kyle confirms the Play app id, creates the developer account and takes screenshots (see `store/listing.md`). Website sync is on hold.
 

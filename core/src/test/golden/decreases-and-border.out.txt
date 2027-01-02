@@ -1,0 +1,39 @@
+== Terms: US ==
+== Issues ==
+== Glossary ==
+sc = single crochet [PATTERN_GUIDE]
+inc = 2 single crochet in the same stitch [PATTERN_GUIDE]
+dec = single crochet 2 stitches together [PATTERN_GUIDE]
+sts = stitches [BUILT_IN]
+ch = chain [BUILT_IN]
+sk = skip [BUILT_IN]
+st = stitch [BUILT_IN]
+tc = treble crochet [BUILT_IN]
+approx = approximately [BUILT_IN]
+== Output ==
+## BALL
+Round 1
+  - Work 8 single crochet into the magic ring
+Round 2
+  - Work 2 single crochet in the next stitch (8 times)
+  = 16 stitches
+Round 3
+  - Repeat this sequence:
+    - Single crochet the next 2 stitches together
+    - Single crochet in each of the next 6 stitches
+  = 14 stitches
+## SCARF
+Row 1
+  - Chain 1, then turn
+  - Skip the 1st stitch (the stitch below the chain)
+  - Treble crochet in each of the next 2 stitches
+Row 2
+  - Repeat Row 1 until the scarf is 60" or your desired length (approximately 90 rows):
+    Row 1
+    - Chain 1, then turn
+    - Skip the 1st stitch (the stitch below the chain)
+    - Treble crochet in each of the next 2 stitches
+  - Note: any row can be the last
+Border round 1
+  - Chain 1, but do not turn
+  - Single crochet in each stitch around while making 3 single crochet in each corner stitch (all 4 corners)

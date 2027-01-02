@@ -1,0 +1,25 @@
+== Removed 2 lines ==
+== Terms: UK ==
+== Issues ==
+== Glossary ==
+ch = chain [PATTERN_GUIDE]
+tr = treble [PATTERN_GUIDE]
+ss = slip stitch [BUILT_IN]
+== Output ==
+My coaster is in UK terms.
+Round 1
+  - First make a chain 5 and close it with a slip stitch
+  - A DK yarn is nice for this
+  - Chain 2 (a pretend treble)
+  - 2 treble into the ring
+  - Chain 1
+  - Work 3 treble into the ring
+Round 2
+  - Slip stitch in each of the next 2 stitches until you meet a chain-1 space
+  - Chain 2
+  - Work 2 treble
+  - Chain 2
+  - Work 3 treble (one corner)
+  - Chain 1
+  - Work 3 treble
+Keep going to the desired size.

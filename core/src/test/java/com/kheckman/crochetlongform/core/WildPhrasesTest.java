@@ -143,6 +143,21 @@ public final class WildPhrasesTest {
         Check.equal("Sunny Hat Pattern", WebPage.read("<title>Sunny Hat Pattern \u2013 4 Sizes + Video | My Blog</title><h2>Quick answer</h2><p>" + text + "</p>").name);
     }
 
+    public void testClustersAreNotSpreadOut() {
+        Check.equal("Row 1:\n- Chain 2\n- Work 2 double crochet\n- Chain 2\n- Work 3 double crochet", only("Row 1: Ch2, 2dc, ch2, 3dc"));
+        Check.equal("Row 1:\n- Chain 1\n- Single crochet in each of the next 5 stitches\n- Chain 1, then turn", only("Row 1: Ch 1, 5 sc, ch 1, turn"));
+        Check.equal("Row 1:\n- Double crochet in each of the next 3 stitches\n- Chain 2\n- Skip the next 2 stitches", only("Row 1: 3 dc, ch 2, sk 2"));
+    }
+
+    public void testStatedTermsSurvive() {
+        String page = "We love squares. This guide is written in UK terms.\n\nMore chat.\n\nMaterials\nYarn\n\nRound 1: Ch 4, 3 tr in ring\n\nThen continue until you have your desired size.\n\nBye!";
+        String kept = PatternText.isolate(page).text;
+        Check.equal(Terms.UK, Terms.detect(kept).terms);
+        Check.equal(true, kept.contains("desired size"));
+        Check.equal(Terms.US, Terms.detect("Written in English using US terminology. If you know UK terminology, see my chart. Row 1: sc").terms);
+        Check.equal(null, Terms.detect("US terms and UK terms. Row 1: dc").terms);
+    }
+
     public void testSmallThings() {
         Check.equal("Row 1:\n- Work 41 foundation half double crochet", only("Row 1: fhdc 41"));
         Check.equal("Row 1:\n- Chain 20\n- Double crochet in the 4th chain from the hook\n- Double crochet in each chain across", only("Row 1: chain 20 (in 4th chain from hook double crochet) double crochet in every chain across"));

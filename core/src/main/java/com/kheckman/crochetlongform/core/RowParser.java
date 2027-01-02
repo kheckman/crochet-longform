@@ -511,6 +511,11 @@ final class RowParser {
                 out.add(Piece.note("(" + inlineText(open + 1, close) + ")"));
                 return;
             }
+            if (open + 2 < close && tokens.get(open + 1).is("the") && type(close - 1) != Type.NUMBER) {
+                // "Sk the 1st st (the st attached to the ch)" only points it out.
+                out.add(Piece.note("(" + inlineText(open + 1, close) + ")"));
+                return;
+            }
             String key = "group:" + original.toLowerCase();
             if (options.decisions.containsKey(key) || !known(open + 1, close)) {
                 sequence(open + 1, close);
@@ -718,8 +723,18 @@ final class RowParser {
                 return;
             }
         }
+        if (at + 2 < end && at > 0 && tokens.get(at).is("making") && tokens.get(at - 1).text.equals(",") && type(at + 1) == Type.NUMBER && !out.isEmpty()) {
+            // "Sc around, making 3 sc in each corner" is one step.
+            int from = at;
+            while (at < end && type(at) != Type.SEPARATOR && type(at) != Type.STAR && type(at) != Type.OPEN && type(at) != Type.CLOSE) {
+                at++;
+            }
+            out.add(Piece.note("while " + inlineText(from, at)));
+            return;
+        }
         if (at + 2 < end && (tokens.get(at).is("for") && tokens.get(at + 1).isAny("size", "sizes")
                 || tokens.get(at).is("size") && Sizes.isName(tokens.get(at + 1).text)
+                || tokens.get(at).is("note") && tokens.get(at + 1).text.equals(":")
                 || tokens.get(at).is("by") && at > 0 && type(at - 1) == Type.SEPARATOR && !tokens.get(at - 1).text.equals(","))) {
             // "For sizes XXS, L and XXL work one more dc" is a condition, and "By working in the side, it gets
             // neater" a remark, so each stays in one piece.
@@ -763,6 +778,15 @@ final class RowParser {
                     : type(first) == Type.NUMBER ? sized(first) : type(at - 1) == Type.NUMBER ? sized(at - 1) : null;
             if (count != null && type(first) == Type.NUMBER && increases(first, count, end)) {
                 out.add(Piece.phrase("work " + count + " " + stitch.text + " in the next stitch"));
+                return;
+            }
+            if (at - first <= 3 && stitch != null && stitch.kind == Kind.STITCH && at < end && tokens.get(at).is("until")) {
+                // "Ss 2 stitches until you reach a corner"
+                int from = at;
+                while (at < end && type(at) != Type.SEPARATOR && type(at) != Type.STAR && type(at) != Type.OPEN && type(at) != Type.CLOSE) {
+                    at++;
+                }
+                out.add(Piece.phrase(text + again + " " + inlineText(from, at)));
                 return;
             }
             out.add(count == null ? Piece.phrase(text + again) : counted(stitch, count, text));
@@ -828,6 +852,37 @@ final class RowParser {
         return from >= 0 && from + 2 < end && tokens.get(from).is(name) && tokens.get(from + 1).isAny("in", "into")
                 && (tokens.get(from + 2).isAny("next", "each") || tokens.get(from + 2).is("the") && from + 3 < end
                 && tokens.get(from + 3).is("next"));
+    }
+
+    /** True if the instruction that ends at {@code at} has a chain next to it that is not for turning or for a gap. */
+    private boolean besideChain() {
+        int last = tokens.size();
+        if (at < last && type(at) == Type.SEPARATOR) {
+            int after = chainEnd(at + 1);
+            if (after > 0 && after < last && type(after) != Type.CLOSE && !(type(after) == Type.SEPARATOR
+                    && (after + 1 >= last || tokens.get(after + 1).isAny("turn", "sk", "skip", "miss")))) {
+                return true;
+            }
+        }
+        int from = start(at);
+        int before = from > 1 && type(from - 1) == Type.SEPARATOR ? start(from - 1) : -1;
+        return before > 1 && chainEnd(before) == from - 1 && type(before - 1) == Type.SEPARATOR && !tokens.get(before - 2).is("turn");
+    }
+
+    /** Where "ch 2", "2 ch" or "ch" at {@code from} ends, or -1. */
+    private int chainEnd(int from) {
+        int i = from;
+        if (i < tokens.size() && tokens.get(i).text.toLowerCase().matches("ch-?\\d+")) {
+            return i + 1;
+        }
+        if (i < tokens.size() && type(i) == Type.NUMBER) {
+            i++;
+        }
+        if (i >= tokens.size() || !tokens.get(i).isAny("ch", "chain")) {
+            return -1;
+        }
+        i++;
+        return i == from + 1 && i < tokens.size() && type(i) == Type.NUMBER ? i + 1 : i;
     }
 
     /** Where the instruction that ends before {@code end} starts. */
@@ -930,6 +985,11 @@ final class RowParser {
                 // "sc 54 sts"
                 at++;
             }
+        } else if (e.kind == Kind.STITCH && count == null && at + 1 < end && Token.numberOf(tokens.get(at).text) > 1
+                && tokens.get(at + 1).isAny("st", "sts", "stitches")) {
+            // "ss two stitches until..."
+            after = String.valueOf(Token.numberOf(tokens.get(at).text));
+            at += 2;
         } else if (at + 1 < end && type(at) == Type.TIMES && type(at + 1) == Type.NUMBER) {
             after = sized(at + 1);
             at += 2;
@@ -1010,6 +1070,14 @@ final class RowParser {
         String single = noun ? "work " + Wording.article(name) + " " + name : name;
         if (place == null && ring() != null) {
             return (one ? single : "work " + many + " " + (noun ? Wording.plural(name) : name)) + " in the " + ring();
+        }
+        if (place == null && e.text.matches(".*\\b(decrease|together)\\b.*")) {
+            // A decrease uses more than the next stitch.
+            return single + (one ? "" : " (" + many + " times)");
+        }
+        if (place == null && !one && e.kind == Kind.STITCH && besideChain()) {
+            // "3 dc, ch 2, 3 dc" is often a corner in one space, so this doesn't say where they go.
+            return "work " + many + " " + name;
         }
         if (place == null) {
             return single + " " + in + (one ? " the next stitch" : " each of the next " + many + " stitches");

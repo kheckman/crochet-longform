@@ -35,7 +35,7 @@ final class BuiltIn {
             + "bird bug cat cow dog duck fish fox frog owl pig cup ball bell star moon sun tree bud hem lap mesh spot "
             + "hour min mins sec hers ours says said free pdf photo page part vs etc eg ie ok note tbd usa uk faux "
             + "miss ea every first second third evenly around across together between before after same made total "
-            + "gap gaps pop zip add adds left lift near neat none plus pose pull sure sits snap spin such tack tall team "
+            + "gap gaps pop zip add adds left lift near neat nice meet dk aran none plus pose pull sure sits snap spin such tack tall team "
             + "test text thus time tiny toe toes true type unit wavy weft wish won't can't it's you'll you're i'm that's")
             .split(" ")));
 
@@ -44,7 +44,7 @@ final class BuiltIn {
         BASIC.put(Terms.UK, Arrays.asList("dc", "htr", "tr", "dtr"));
         TABLES.put(Terms.US, table(new String[][] {
                 {"sc", "single crochet"}, {"hdc", "half double crochet"}, {"dc", "double crochet"},
-                {"tr", "treble crochet"}, {"trc", "treble crochet"}, {"dtr", "double treble crochet"}}));
+                {"tr", "treble crochet"}, {"trc", "treble crochet"}, {"tc", "treble crochet"}, {"dtr", "double treble crochet"}}));
         TABLES.put(Terms.UK, table(new String[][] {
                 {"dc", "double crochet"}, {"htr", "half treble crochet"}, {"tr", "treble crochet"},
                 {"dtr", "double treble crochet"}, {"ttr", "triple treble crochet"}}));
