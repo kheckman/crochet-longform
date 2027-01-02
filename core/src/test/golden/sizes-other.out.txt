@@ -1,0 +1,35 @@
+== Terms: US ==
+== Sizes: [S, M, L] ==
+== Issues ==
+== Glossary ==
+ch = chain [BUILT_IN]
+dc = double crochet [BUILT_IN]
+hdc = half double crochet [BUILT_IN]
+sc = single crochet [BUILT_IN]
+== Output ==
+* Sizes: S (M, L)
+Row 1
+  - Chain 20
+## S
+Row 2
+  - Double crochet in each stitch across
+## M (L) - not your size
+Row 2 (not your size)
+  - Half double crochet in each stitch across
+NOTE - keep it loose.
+Row 3 (not your size)
+  - Single crochet in each stitch across
+BACK PANEL - make one
+Row 4
+  - Single crochet in each stitch across
+## L - not your size
+Row 5 (not your size)
+  - Double crochet in each stitch across
+Pocket, make 2
+Row 6
+  - Single crochet in each stitch across
+## M - not your size
+Row 7 (not your size)
+  - Double crochet in each stitch across
+Row 1
+  - Chain 9

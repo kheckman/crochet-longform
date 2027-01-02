@@ -42,7 +42,7 @@ function describe(input) {
   out += '== Output ==\n';
   for (const line of t.lines) {
     const row = line.type === 'ROW';
-    out += { HEADING: '## ', ROW: `${line.label}\n`, ITEM: '* ', TEXT: '' }[line.type];
+    out += { HEADING: '## ', ROW: `${line.label}${line.otherSize ? " (not your size)" : ""}\n`, ITEM: '* ', TEXT: '' }[line.type];
     for (const step of line.steps) {
       let text = step.text;
       for (const [start, end] of [...step.marks].reverse()) {

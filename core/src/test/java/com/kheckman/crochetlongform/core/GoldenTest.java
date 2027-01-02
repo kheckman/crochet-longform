@@ -102,7 +102,7 @@ public final class GoldenTest {
         out.append("== Output ==\n");
         for (Translation.Line line : t.lines) {
             boolean row = line.type == Translation.LineType.ROW;
-            out.append(line.type == Translation.LineType.HEADING ? "## " : row ? line.label + "\n" : line.type == Translation.LineType.ITEM ? "* " : "");
+            out.append(line.type == Translation.LineType.HEADING ? "## " : row ? line.label + (line.otherSize ? " (not your size)" : "") + "\n" : line.type == Translation.LineType.ITEM ? "* " : "");
             for (Translation.Step step : line.steps) {
                 StringBuilder text = new StringBuilder(step.text);
                 for (int i = step.marks.size() - 1; i >= 0; i--) {

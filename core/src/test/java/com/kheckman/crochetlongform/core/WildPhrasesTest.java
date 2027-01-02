@@ -76,6 +76,16 @@ public final class WildPhrasesTest {
         Check.equal(all.outline(), result.outline());
     }
 
+    public void testNextPartAfterAnotherSizeCounts() {
+        Options options = new Options();
+        options.size = 0;
+        String start = "Sizes: S (M, L)\n\nRow 1: Ch 20 (22, 24).\n\nS\nRow 2: Dc across.\n\nM (L)\nRow 2: Hdc across.\nNote: keep it loose.\nRow 3: Sc across.\n\n";
+        for (String next : new String[] {"BACK PANEL - make one\nRow 4: Sc across.", "Pocket, make 2\nRow 4: Sc across.", "Row 1: Ch 9.", "Sleeve\nRow 4: Sc across."}) {
+            Check.equal(3, new Progress(Translator.translate(start + next, options).lines, new java.util.TreeSet<>()).total);
+        }
+        Check.equal(2, new Progress(Translator.translate(start, options).lines, new java.util.TreeSet<>()).total);
+    }
+
     public void testRowForAnotherSizeCanBeCounted() {
         Options options = new Options();
         options.size = 1;

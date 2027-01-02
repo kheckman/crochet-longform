@@ -40,7 +40,12 @@ public final class Translator {
     private int sectionSize = -1;
     /** True below a heading such as "S (M, L)" that leaves out the chosen size, up to the next heading. */
     private boolean otherSizes;
+    private int otherLast;
     private final Set<Integer> forOthers = new HashSet<>();
+    /** "BACK BODICE - make one" starts a new part, although it is no heading. */
+    private static final Pattern NEW_PART = Pattern.compile("[A-Z]{4}[A-Z ]* ?[-\u2013\u2014(].{0,60}");
+    private static final Pattern MAKE = Pattern.compile("(?i).{0,40}\\b(make|work) (one|two|\\d+)( for each.{0,30}| of these| pieces?)?[.:)]?");
+    private static final Pattern REMINDER = Pattern.compile("(NOTE|TIP|STOP|IMPORTANT)\\b.*");
     private Glossary glossary;
     private final Map<Integer, RowParser.Draft> drafts = new LinkedHashMap<>();
     /** Lines with steps but no row number. */
@@ -113,6 +118,9 @@ public final class Translator {
         String letterR = letterR(rows, lines);
         for (SourceLine line : lines) {
             translate(line, letterR);
+            if (line.confirmed()) {
+                forOthers.remove(result.lines.size() - 1);
+            }
         }
         boolean counts = false;
         for (Map.Entry<Integer, RowParser.Draft> draft : drafts.entrySet()) {
@@ -438,12 +446,12 @@ public final class Translator {
             sectionSizes = section.size();
             sectionSize = options.size < 0 ? -1 : section.indexOf(result.sizes.get(options.size).toUpperCase());
             otherSizes = options.size >= 0 && sectionSize < 0;
+            otherLast = 0;
             result.lines.add(Marks.line(LineType.HEADING, otherSizes ? line.text + " - not your size" : line.text));
             return;
         }
-        if (otherSizes && !line.confirmed()) {
-            forOthers.add(result.lines.size());
-        }
+        otherSizes &= PatternText.isRow(line.text) || REMINDER.matcher(line.text).matches()
+                || !NEW_PART.matcher(line.text).matches() && !MAKE.matcher(line.text).matches();
         Matcher header = PatternText.ROW.matcher(line.text);
         if (!line.advice && PatternText.isRow(line.text) && header.find()) {
             String label = label(header, letterR);
@@ -532,6 +540,13 @@ public final class Translator {
             draft.note(prose(note.trim().replaceFirst("(?i)^,?\\s*(including|includes|counting)", "The count includes")));
         }
         drafts.put(result.lines.size(), draft);
+        int number = firstNumber(label);
+        // Numbers that start again belong to the next part, even if nothing else says so.
+        otherSizes &= number == 0 || number > otherLast;
+        otherLast = number == 0 ? otherLast : number;
+        if (otherSizes) {
+            forOthers.add(result.lines.size());
+        }
         if (!Marks.strip(label).equals(label)) {
             found.put("r", issues.get("r"));
         }

@@ -60,7 +60,7 @@ Row 31
   - The count includes chain 2 as one stitch
   - Size S, stop here and tie off, leaving a tail
 ## XXL - not your size
-Row 30
+Row 30 (not your size)
   - Half double crochet in each of the next 42 stitches
   - Stop
   - Tie off
