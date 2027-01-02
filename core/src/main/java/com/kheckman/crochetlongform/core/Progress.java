@@ -38,7 +38,7 @@ public final class Progress {
                 continue;
             }
             all += line.rows;
-            rounds &= line.label.startsWith("Round");
+            rounds &= line.label.startsWith("Round") || line.unnumbered;
             firstPart = firstPart == null ? line.part : firstPart;
             parts |= !firstPart.equals(line.part);
             if (ticked.contains(i)) {

@@ -1,0 +1,84 @@
+== Terms: US ==
+== Sizes: [S, M] ==
+== Issues ==
+== Glossary ==
+ch = chain [BUILT_IN]
+sc = single crochet [BUILT_IN]
+dc = double crochet [BUILT_IN]
+st = stitch [BUILT_IN]
+sl st = slip stitch [BUILT_IN]
+hdc = half double crochet [BUILT_IN]
+sts = stitches [BUILT_IN]
+sk = skip [BUILT_IN]
+== Output ==
+## S (M)
+## BAG
+Chain 24.
+Row 1
+  - Single crochet in each chain across, then turn
+  = 24 stitches
+Row 2
+  - Chain 1
+  - Double crochet in each stitch, then turn
+Row 3
+  Repeat row 1
+  - Single crochet in each chain across, then turn
+  = 24 stitches
+Alternate rows 1 and 2 until the bag fits, and stop at the row for your size:
+S: End on row 5
+M: End on row 7 (a double crochet row)
+Rows 4 to 7: Repeat rows 2 and 1 in turn.
+Row 4
+  Same as row 2
+  - Chain 1
+  - Double crochet in each stitch, then turn
+Row 5
+  Same as row 1
+  - Single crochet in each chain across, then turn
+  = 24 stitches
+Row 6
+  Same as row 2
+  - Chain 1
+  - Double crochet in each stitch, then turn
+Row 7
+  Same as row 1
+  - Single crochet in each chain across, then turn
+  = 24 stitches
+Row 8
+  - Chain 3, then turn
+## STRAP
+Steps
+  - Chain 9
+  - Slip stitch in the 2nd chain from the hook
+  - Single crochet in each of the next 3 chains
+  - Half double crochet in each of the next 4 chains
+Working back along the strap
+  - Single crochet in each of the next 3 stitches
+  - Half double crochet in each of the next 4 stitches
+  - Fasten off
+## EDGING
+Border round 1
+  - Chain 1, but do not turn
+Side
+  - Single crochet evenly down the side
+  - Work 3 single crochet in the corner stitch
+Top
+  - Repeat across:
+    - Single crochet in each of the next 2 stitches
+    - Skip the next stitch
+  - Slip stitch to join
+Tip: Single crochet and half double crochet loosely, chain tightly.
+If you like, you can single crochet, half double crochet and double crochet another round.
+Border round 2
+  - Single crochet in each stitch around
+## HANDLE
+Row 1
+  - Single crochet in each of the next 6 stitches, then turn
+Row 2
+  - Half double crochet in each of the next 6 stitches, then turn
+Repeat
+  - Alternate rows 1 and 2 until it is 30 inches long:
+    Row 1
+    - Single crochet in each of the next 6 stitches, then turn
+    Row 2
+    - Half double crochet in each of the next 6 stitches, then turn

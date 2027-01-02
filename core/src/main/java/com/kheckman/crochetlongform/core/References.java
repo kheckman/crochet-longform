@@ -33,24 +33,44 @@ final class References {
     private static final Pattern COLOR = Pattern.compile("(?i)(with|using|in) (colou?r|yarn|main|contrast)\\b.{0,25}|(with|using) [A-Z]{1,2}");
     private static final Pattern PICTURE = Pattern.compile("(?i)\\(.*\\)\\.?|.*\\b(fig(ure)?s?|photos?|pictures?)\\b.*");
 
+    private static final Pattern IN_TURN = Pattern.compile("(?i)\\balternat(?:e|es|ing)\\b.{0,40}?\\b" + ROWS + "\\s?(\\d{1,4}) (?:and|&|with) (?:" + ROWS + "\\s?)?(\\d{1,4})\\b");
+    /** Only wordings that include the last row. "Until row 42" could mean 41. */
+    private static final Pattern LAST_ROW = Pattern.compile("(?i)(?:= ?|\\b(?:through|ending (?:on|with|after)|end (?:on|with|after)|(?:finished|completed|worked|including) )(?:the )? ?)"
+            + ROWS + "\\s?(\\d{1,4})(?! ?\\()\\b");
+    private static final Pattern SIZE_END = Pattern.compile("(?i)([a-z0-9 ,/&]{1,40}?)\\s*[:-]\\s*(?:end (?:on|with|after) )?" + ROWS + "\\s?(\\d{1,4})\\b.*");
+
     private final List<Line> out = new ArrayList<>();
     private final List<int[]> moves = new ArrayList<>();
 
     private References() {
     }
 
-    static void writeOut(Translation result) {
-        result.listed = result.outline();
+    /** {@code size} is the name of the chosen size, or empty. */
+    static void writeOut(Translation result, String size) {
+        result.listed = result.outline(false);
         References references = new References();
-        for (Line line : result.lines) {
+        Turns turns = null;
+        for (int i = 0; i < result.lines.size(); i++) {
+            Line line = result.lines.get(i);
             int at = references.out.size();
-            references.add(line);
+            Turns started = turns == null ? references.turns(result.lines, i, size) : null;
+            turns = started == null ? turns : started;
+            if (started != null && started.last == 0) {
+                references.out.add(references.openRepeat(line, "Repeat", started.sources));
+                turns = null;
+            } else {
+                references.add(line);
+            }
+            if (turns != null && turns.after == i) {
+                references.takeTurns(turns);
+                turns = null;
+            }
             // The new position, and how many rows the line became.
             int rows = 0;
             int first = -1;
-            for (int i = at; i < references.out.size(); i++) {
-                if (references.out.get(i).rows > 0) {
-                    first = first < 0 ? i : first;
+            for (int j = at; j < references.out.size(); j++) {
+                if (references.out.get(j).rows > 0) {
+                    first = first < 0 ? j : first;
                     rows++;
                 }
             }
@@ -59,6 +79,110 @@ final class References {
         result.lines.clear();
         result.lines.addAll(references.out);
         result.moves.addAll(references.moves);
+    }
+
+    // ---- Two rows in turn --------------------------------------------------------
+
+    /** "Alternate rows 6 and 7 until row 42." */
+    private static final class Turns {
+        /** The two rows, starting with the one that comes next. */
+        List<Integer> sources;
+        int[] names;
+        int first;
+        /** The last row to work, or 0 if the pattern doesn't say for certain. */
+        int last;
+        /** The line after which the rows belong. */
+        int after;
+        String part;
+    }
+
+    private Turns turns(List<Line> lines, int index, String size) {
+        Line line = lines.get(index);
+        if (line.type != LineType.TEXT || line.chosen || line.steps.isEmpty()) {
+            return null;
+        }
+        String text = line.steps.get(0).text.replace('\u00A0', ' ');
+        Matcher pair = IN_TURN.matcher(text);
+        int last = 0;
+        String part = "";
+        for (Line row : out) {
+            for (int number : row.rows > 0 ? numbers(row.label) : new ArrayList<Integer>()) {
+                last = number;
+                part = row.part;
+            }
+        }
+        if (!pair.find() || last == 0) {
+            return null;
+        }
+        int a = Integer.parseInt(pair.group(1));
+        int b = Integer.parseInt(pair.group(2));
+        int atA = find(a, part);
+        int atB = find(b, part);
+        if (atA < 0 || atB < 0 || a == b) {
+            return null;
+        }
+        // After row 9, which repeats row 7, comes row 6.
+        boolean swap = origin(last, part) == a;
+        Turns turns = new Turns();
+        turns.sources = new ArrayList<>();
+        turns.sources.add(swap ? atB : atA);
+        turns.sources.add(swap ? atA : atB);
+        turns.names = swap ? new int[] {b, a} : new int[] {a, b};
+        turns.first = last + 1;
+        turns.part = part;
+        turns.after = index;
+        Matcher end = LAST_ROW.matcher(text.substring(pair.end()));
+        if (end.find()) {
+            turns.last = Integer.parseInt(end.group(1));
+        } else {
+            // "L, XL: End on ROW 42" in a list below.
+            for (int i = index + 1; i < lines.size(); i++) {
+                Matcher own = SIZE_END.matcher(lines.get(i).written);
+                if (lines.get(i).type != LineType.TEXT || !own.matches() || Sizes.section(own.group(1).replace("&", ",").replace(" and ", ",")).isEmpty()) {
+                    break;
+                }
+                turns.after = i;
+                for (String name : own.group(1).split("[,/&\\s]+|\\band\\b")) {
+                    turns.last = !size.isEmpty() && name.equalsIgnoreCase(size) ? Integer.parseInt(own.group(2)) : turns.last;
+                }
+            }
+        }
+        if (turns.last <= last || turns.last - last > MOST) {
+            turns.last = 0;
+        }
+        return turns;
+    }
+
+    /** The row whose steps row {@code number} has: 7 if row 9 is "Repeat row 7". */
+    private int origin(int number, String part) {
+        int now = number;
+        for (int i = 0; i < 10; i++) {
+            int at = find(now, part);
+            Matcher pointer = at < 0 ? null : POINTER.matcher(out.get(at).written);
+            if (pointer == null || !pointer.find() || pointer.group("from") == null || pointer.group("to") != null || pointer.group("list") != null) {
+                return now;
+            }
+            now = Integer.parseInt(pointer.group("from"));
+        }
+        return now;
+    }
+
+    private void takeTurns(Turns turns) {
+        boolean rounds = out.get(turns.sources.get(0)).label.toLowerCase().contains("round");
+        String word = rounds ? "Round" : "Row";
+        List<Integer> numbers = new ArrayList<>();
+        for (int i = turns.first; i <= turns.last; i++) {
+            numbers.add(i);
+        }
+        List<Step> steps = new ArrayList<>();
+        steps.add(new Step(0, false, "Repeat " + word.toLowerCase() + "s " + turns.names[0] + " and " + turns.names[1] + " in turn", new ArrayList<>()));
+        boolean one = numbers.size() == 1;
+        Line line = new Line(LineType.ROW, word + (one ? " " + turns.first : "s " + turns.first + " to " + turns.last), steps, "");
+        line.rows = numbers.size();
+        line.mark = word + (one ? " " + turns.first : "s " + turns.first + "-" + turns.last);
+        line.written = steps.get(0).text;
+        line.part = turns.part;
+        expand(line, numbers, turns.sources, "");
     }
 
     private void add(Line line) {

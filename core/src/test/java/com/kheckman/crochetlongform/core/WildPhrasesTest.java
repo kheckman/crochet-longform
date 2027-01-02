@@ -158,6 +158,22 @@ public final class WildPhrasesTest {
         Check.equal(null, Terms.detect("US terms and UK terms. Row 1: dc").terms);
     }
 
+    public void testProgressSurvivesUnnumberedSteps() {
+        // Versions before 0.19 counted only numbered rows.
+        Translation now = read("Row 1: Sc 6\n\nRow 2: Dc 6\n\nTOP: Sc across, ch 1, sl st to join.\n\nAlternate rows 1 and 2, ending with row 5.\n\nRow 6: Hdc 6");
+        Check.equal("1.\n2.\n\n\n6.\n", now.listed);
+        java.util.Set<Integer> done = new java.util.TreeSet<>(java.util.Arrays.asList(0, 1, 4));
+        Carry.over(now, done, new java.util.HashMap<>(), new java.util.HashMap<>(), -1);
+        StringBuilder labels = new StringBuilder();
+        for (int line : done) {
+            labels.append(now.lines.get(line).label).append(',');
+        }
+        Check.equal("Row 1,Row 2,Row 6,", labels.toString());
+        Check.equal(7, new Progress(now.lines, done).total);
+        // "Until row 5" could stop at row 4, so nothing is written out.
+        Check.equal(3, new Progress(read("Row 1: Sc 6\n\nRow 2: Dc 6\n\nAlternate rows 1 and 2 until row 5.").lines, new java.util.TreeSet<>()).total);
+    }
+
     public void testSmallThings() {
         Check.equal("Row 1:\n- Work 41 foundation half double crochet", only("Row 1: fhdc 41"));
         Check.equal("Row 1:\n- Chain 20\n- Double crochet in the 4th chain from the hook\n- Double crochet in each chain across", only("Row 1: chain 20 (in 4th chain from hook double crochet) double crochet in every chain across"));

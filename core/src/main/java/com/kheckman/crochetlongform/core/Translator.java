@@ -40,6 +40,8 @@ public final class Translator {
     private int sectionSize = -1;
     private Glossary glossary;
     private final Map<Integer, RowParser.Draft> drafts = new LinkedHashMap<>();
+    /** Lines with steps but no row number. */
+    private final Set<Integer> unnumbered = new HashSet<>();
     /** The questions that each row raises, by its position. */
     private final Map<Integer, Map<String, Issue>> unclear = new LinkedHashMap<>();
 
@@ -105,12 +107,13 @@ public final class Translator {
             translate(line, letterR);
         }
         boolean counts = false;
-        for (RowParser.Draft draft : drafts.values()) {
-            counts |= draft.isLong();
+        for (Map.Entry<Integer, RowParser.Draft> draft : drafts.entrySet()) {
+            counts |= !unnumbered.contains(draft.getKey()) && draft.getValue().isLong();
         }
         for (Map.Entry<Integer, RowParser.Draft> draft : drafts.entrySet()) {
             Translation.Line row = draft.getValue().line(counts);
-            row.rows = rowCount(row.label);
+            row.unnumbered = unnumbered.contains(draft.getKey());
+            row.rows = row.unnumbered ? 1 : rowCount(row.label);
             row.unclear.addAll(unclear.get(draft.getKey()).values());
             result.lines.set(draft.getKey(), row);
         }
@@ -141,7 +144,7 @@ public final class Translator {
             result.lines.addAll(0, special);
         }
         nameParts();
-        References.writeOut(result);
+        References.writeOut(result, options.size < 0 || options.size >= result.sizes.size() ? "" : result.sizes.get(options.size));
         nameParts();
         result.issues.addAll(issues.values());
         return result;
@@ -152,6 +155,14 @@ public final class Translator {
         to.key = from.key;
         to.written = from.text;
         to.chosen = from.choice != null;
+        if (to.unnumbered) {
+            Matcher name = NAMED_STEPS.matcher(from.text);
+            if (name.find()) {
+                to.mark = name.group(1);
+                to.written = from.text.substring(name.end()).trim();
+            }
+            return;
+        }
         Matcher header = PatternText.ROW.matcher(from.text);
         if (to.rows > 0 && from.choice == null && header.find()) {
             to.mark = header.group().trim().replaceAll("[.:\\s-]+$", "");
@@ -340,6 +351,9 @@ public final class Translator {
             + "(?<count>\\d[\\d(), ]*)(?<after>,? ?(?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
     private static final Pattern ROW_SIZES = Pattern.compile("\\(\\d[\\d(), ]*\\)\\s*(?:[.:-]+\\s*|$)");
     private static final Pattern PART = Pattern.compile("[A-Z][a-z]+( [A-Za-z]+)? [Ss]ize|[A-Z][A-Za-z ]{0,40} ([Pp]attern )?[Ii]nstructions");
+    private static final Pattern NAMED_STEPS = Pattern.compile("^([A-Za-z][A-Za-z ]{1,48}?): +");
+    private static final Pattern NOT_STEPS = Pattern.compile("(?i).*\\b(note|notes|tip|tips|hint|gauge|size|sizes|option|optional|example|video|tutorial|stitch|abbreviations?|reminder|important|edit|variation|alternative)\\b.*");
+    private static final Pattern REMARK = Pattern.compile("(?i)\\b(i|i'm|i've|you'll|you've|recommend|video|tutorial|for example|remember|if you|you can|you may|you should)\\b");
     private static final Pattern REPEATED = Pattern.compile("\\s*\\(([A-Za-z][A-Za-z -]{0,7})\\)");
     private static final Pattern SIZE_LIST = Pattern.compile("\\b\\d{1,4} ?\\(\\d[\\d, ]*\\)(?: ?\\(\\d[\\d, ]*\\))?");
 
@@ -429,38 +443,82 @@ public final class Translator {
                 label = label.substring(0, cut) + Sizes.show(all, pick(all.length));
                 from = sizes.end();
             }
-            // Laid out once every row has been read, so that they all use the same wording.
-            Map<String, Issue> found = new LinkedHashMap<>();
-            // Quotes around a word, as in: the last "stitch." only get in the way.
-            String text = untangle(line.text.substring(from)).replaceAll("([!?])(?=\\s)", ".").replaceAll("\"(\\w+)([.,]?)\"", "$1$2")
-                    .replaceAll("(?i)(\\(approx[^)]*\\)) (or (?:until )?your desired (?:height|length|size|width))", "$2 $1")
-                    .replaceFirst("(?i)^\\s*(rows?|rounds?|rnds?) (\\d+)\\.(?=\\s|$)", "Repeat $1 $2.");
-            String note = null;
-            Matcher total = TOTAL.matcher(text);
-            if (total.find()) {
-                // "Total stitch count = 27 (30), including ch 2 as one stitch" is the row's count, wherever it stands.
-                note = total.group("before") != null ? total.group("before") : total.group("after");
-                text = text.substring(0, total.start()) + ". " + text.substring(total.end()).replaceFirst("^\\s*\\.", "") + " (" + total.group("count").replaceAll("\\D+", " ").trim().replace(" ", ", ") + ")";
-            }
-            RowParser.Draft draft = parser(text, found).row(Marks.strip(label));
-            if (note != null) {
-                draft.note(prose(note.trim().replaceFirst("(?i)^,?\\s*(including|includes|counting)", "The count includes")));
-            }
-            drafts.put(result.lines.size(), draft);
-            if (!Marks.strip(label).equals(label)) {
-                found.put("r", issues.get("r"));
-            }
-            unclear.put(result.lines.size(), found);
-            found.forEach(issues::putIfAbsent);
-            result.lines.add(null);
+            addRow(line.text.substring(from), label);
             return;
         }
         if (isHeading(line.text)) {
             result.lines.add(Marks.line(LineType.HEADING, line.text));
             return;
         }
-        boolean instruction = line.section == Section.PATTERN && isInstruction(line.text);
+        Matcher named = NAMED_STEPS.matcher(line.text);
+        boolean advice = REMARK.matcher(line.text).find() || named.find() && NOT_STEPS.matcher(named.group(1)).matches();
+        // In "Ch 20 (24)" the second number is for another size.
+        boolean sized = result.sizes.size() > 1 && line.text.matches("(?i)(ch|chain) \\d+ ?\\(\\d[\\d, ]*\\)\\.?");
+        boolean instruction = line.section == Section.PATTERN && !advice && !sized && isInstruction(line.text);
+        String steps = instruction && !line.item && !line.advice ? stepsName(line.text) : null;
+        if (steps != null) {
+            unnumbered.add(result.lines.size());
+            Matcher name = NAMED_STEPS.matcher(line.text);
+            addRow(name.find() ? line.text.substring(name.end()) : line.text, steps);
+            return;
+        }
         result.lines.add(Marks.line(line.item ? LineType.ITEM : LineType.TEXT, instruction ? sentences(line.text) : prose(line.text)));
+    }
+
+    /**
+     * What to call a paragraph of steps that has no row number: "Top" for "TOP: sc across...", "Steps" for
+     * "Chain 14, sl st in the next ch...". Returns null for advice and anything that is not a list of steps.
+     */
+    private String stepsName(String text) {
+        Matcher name = NAMED_STEPS.matcher(text);
+        boolean named = name.find();
+        String body = named ? text.substring(name.end()) : text;
+        if (text.length() > 900) {
+            return null;
+        }
+        int actions = 0;
+        boolean starts = false;
+        int words = 0;
+        for (Token token : Token.read(body)) {
+            Entry entry = token.type == Token.Type.WORD ? glossary.find(token.text) : null;
+            boolean action = entry != null && (entry.kind == Entry.Kind.STITCH || entry.kind == Entry.Kind.INCREASE || entry.kind == Entry.Kind.DECREASE
+                    || entry.kind == Entry.Kind.CHAIN || entry.kind == Entry.Kind.POST || entry.kind == Entry.Kind.SKIP);
+            actions += action ? 1 : 0;
+            starts |= action && words == 0;
+            words += token.type == Token.Type.WORD ? 1 : 0;
+        }
+        if (named ? actions < 2 : actions < 3 || !starts) {
+            return null;
+        }
+        String label = named ? prose(name.group(1)) : "Steps";
+        return label.equals(label.toUpperCase()) ? Piece.capital(label.toLowerCase()) : label;
+    }
+
+    /** Adds a row, which is laid out once every row has been read, so that they all use the same wording. */
+    private void addRow(String source, String label) {
+        Map<String, Issue> found = new LinkedHashMap<>();
+        // Quotes around a word, as in: the last "stitch." only get in the way.
+        String text = untangle(source).replaceAll("([!?])(?=\\s)", ".").replaceAll("\"(\\w+)([.,]?)\"", "$1$2")
+                .replaceAll("(?i)(\\(approx[^)]*\\)) (or (?:until )?your desired (?:height|length|size|width))", "$2 $1")
+                .replaceFirst("(?i)^\\s*(rows?|rounds?|rnds?) (\\d+)\\.(?=\\s|$)", "Repeat $1 $2.");
+        String note = null;
+        Matcher total = TOTAL.matcher(text);
+        if (total.find()) {
+            // "Total stitch count = 27 (30), including ch 2 as one stitch" is the row's count, wherever it stands.
+            note = total.group("before") != null ? total.group("before") : total.group("after");
+            text = text.substring(0, total.start()) + ". " + text.substring(total.end()).replaceFirst("^\\s*\\.", "") + " (" + total.group("count").replaceAll("\\D+", " ").trim().replace(" ", ", ") + ")";
+        }
+        RowParser.Draft draft = parser(text, found).row(Marks.strip(label));
+        if (note != null) {
+            draft.note(prose(note.trim().replaceFirst("(?i)^,?\\s*(including|includes|counting)", "The count includes")));
+        }
+        drafts.put(result.lines.size(), draft);
+        if (!Marks.strip(label).equals(label)) {
+            found.put("r", issues.get("r"));
+        }
+        unclear.put(result.lines.size(), found);
+        found.forEach(issues::putIfAbsent);
+        result.lines.add(null);
     }
 
     /** Gives each row the heading above it, and starts a new part when the numbers start again. */

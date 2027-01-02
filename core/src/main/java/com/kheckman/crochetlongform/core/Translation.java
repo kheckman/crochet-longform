@@ -75,6 +75,8 @@ public final class Translation {
         Line from;
         /** How many steps at the start only say where the row comes from. */
         int lead;
+        /** True for steps that the designer gave no row number, such as "TOP: sc across the top". */
+        boolean unnumbered;
         /** True if the user said what this line is. */
         boolean chosen;
 
@@ -147,9 +149,14 @@ public final class Translation {
      * "Row" and "Round" are left out, because an answer about "R" can turn one into the other.
      */
     public String outline() {
+        return outline(true);
+    }
+
+    /** {@code unnumbered} is false for the outline of versions that did not count steps without a row number. */
+    String outline(boolean unnumbered) {
         StringBuilder out = new StringBuilder();
         for (Line line : lines) {
-            out.append(line.rows > 0 ? line.label.replaceAll("^(Rows?|Rounds?|R) (?=\\d)", "") + "." : "").append('\n');
+            out.append(line.rows > 0 && (unnumbered || !line.unnumbered) ? line.label.replaceAll("^(Rows?|Rounds?|R) (?=\\d)", "") + "." : "").append('\n');
         }
         return out.toString();
     }

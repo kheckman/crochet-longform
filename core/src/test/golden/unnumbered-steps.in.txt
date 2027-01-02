@@ -1,0 +1,34 @@
+#size 1
+S (M)
+
+BAG
+
+Ch 20 (24).
+Row 1: Sc in each ch across, turn. (20, 24)
+Row 2: Ch 1, dc in each st, turn.
+Row 3: Repeat row 1.
+Alternate rows 1 and 2 until the bag fits, and stop at the row for your size:
+S: End on row 5
+M: End on row 7 (a dc row)
+
+Row 8: Ch 3, turn.
+
+STRAP
+
+Ch 9, sl st in 2nd ch from hook, sc in next 3 ch, hdc in next 4 ch.
+working back along the strap: sc in next 3 sts, hdc in next 4 sts, fasten off.
+
+EDGING
+
+Border Round 1: Ch 1. Do not turn.
+SIDE: Sc evenly down the side. Make 3 sc in the corner st.
+TOP: *Sc in next 2 sts, sk 1 st.* Repeat from * to * across. Sl st to join.
+Tip: sc and hdc loosely, ch tightly.
+If you like, you can sc, hdc and dc another round.
+Border Round 2: Sc around.
+
+HANDLE
+
+Row 1: Sc 6, turn.
+Row 2: Hdc 6, turn.
+Alternate rows 1 and 2 until it is 30 inches long.
