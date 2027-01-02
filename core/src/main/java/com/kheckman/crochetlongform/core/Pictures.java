@@ -313,7 +313,7 @@ public final class Pictures {
         }
         for (int i = from; i < plain.length; i++) {
             // Rows that were written out repeat the words of the line they come from.
-            if (lines.get(i).from == null && (before.isEmpty() || i > 0 && plain[i - 1].contains(before)) && (plain[i].contains(near) || plain[i].length() > 8 && near.startsWith(plain[i]))) {
+            if (lines.get(i).from == null && (before.isEmpty() || i > 0 && plain[i - 1].contains(before) || plain[i].contains(before)) && (plain[i].contains(near) || plain[i].length() > 8 && near.startsWith(plain[i]))) {
                 return i;
             }
         }

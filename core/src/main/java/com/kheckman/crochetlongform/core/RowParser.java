@@ -745,6 +745,30 @@ final class RowParser {
             out.add(Piece.phrase(inlineText(from, at)));
             return;
         }
+        boolean fresh = at == 0 || tokens.get(at - 1).text.matches("[.;:]");
+        if (fresh && at + 2 < end && tokens.get(at).isAny("when", "once") && tokens.get(at + 1).is("you") && condition(out, end)) {
+            return;
+        }
+        if (fresh && at + 2 < end && (tokens.get(at).is("take") && tokens.get(at + 1).is("care")
+                || Piece.REASON.matcher(tokens.get(at).text + " " + tokens.get(at + 1).text).matches())) {
+            // Advice mentions stitches without asking for them.
+            int from = at;
+            while (at < end && !tokens.get(at).text.matches("[.;]") && type(at) != Type.STAR) {
+                at++;
+            }
+            out.add(Piece.phrase(inlineText(from, at)));
+            return;
+        }
+        if (at + 2 < end && at > 0 && tokens.get(at - 1).text.equals(",") && !out.isEmpty() && (tokens.get(at).is("at") && tokens.get(at + 1).is("the")
+                || tokens.get(at).is("leaving") && tokens.get(at + 1).isAny("a", "an"))) {
+            // "Sl st into the seam, at the neckline" and "Tie off, leaving a tail" are one step.
+            int from = at;
+            while (at < end && type(at) != Type.SEPARATOR && type(at) != Type.STAR && type(at) != Type.OPEN && type(at) != Type.CLOSE) {
+                at++;
+            }
+            out.add(Piece.note(inlineText(from, at)));
+            return;
+        }
         if (tokens.get(at).isAny("in", "into") && placeFirst(out, end)) {
             return;
         }
@@ -773,6 +797,7 @@ final class RowParser {
                 out.add(counted(stitch, many, stitch.text + " in each of the next " + many + " stitches"));
                 return;
             }
+            text += alsoEach(end);
             String again = repeated(end);
             String count = !bare || !again.isEmpty() ? null : at - first == 1 ? "1"
                     : type(first) == Type.NUMBER ? sized(first) : type(at - 1) == Type.NUMBER ? sized(at - 1) : null;
@@ -793,6 +818,40 @@ final class RowParser {
             return;
         }
         text(out, end, loop);
+    }
+
+    /** Reads the end of "hdc into the side of each row, and each stitch". */
+    private String alsoEach(int end) {
+        int i = at < end && tokens.get(at).text.equals(",") ? at + 1 : at;
+        if (i + 2 < end && at > 1 && type(at - 1) == Type.WORD && tokens.get(at - 2).is("each") && tokens.get(i).is("and")
+                && tokens.get(i + 1).is("each") && type(i + 2) == Type.WORD && (i + 3 >= end || type(i + 3) == Type.SEPARATOR)) {
+            at = i + 3;
+            return " and " + inlineText(i + 1, at);
+        }
+        return "";
+    }
+
+    /** "When you get back to the start, sl st to join" is one step. Returns false, without moving, if it is not that. */
+    private boolean condition(List<Piece> out, int end) {
+        int comma = at;
+        while (comma < end && type(comma) == Type.WORD) {
+            comma++;
+        }
+        if (comma + 1 >= end || !tokens.get(comma).text.equals(",") || !startsAction(comma + 1, end)) {
+            return false;
+        }
+        String when = inlineText(at, comma);
+        at = comma + 1;
+        List<Piece> then = new ArrayList<>();
+        clause(then, end);
+        if (!then.isEmpty() && then.get(0).type == Piece.Type.PHRASE) {
+            String text = then.get(0).text;
+            then.set(0, Piece.phrase(when + ", " + text.substring(0, 1).toLowerCase() + text.substring(1)));
+        } else {
+            then.add(0, Piece.phrase(when));
+        }
+        out.addAll(then);
+        return true;
     }
 
     /** "1 sc, 1 hdc, and 1 dc in next st" puts them all in the same stitch. */
@@ -1413,7 +1472,7 @@ final class RowParser {
                 }
             } else if (isActionAt(at)) {
                 boolean noun = !named || tokens.get(at - 1).isAny("of", "to", "between", "from", "the", "first", "last", "next", "prev",
-                        "same", "beg", "as", "and", "each", "turning", "corner", "into", "top")
+                        "same", "beg", "beginning", "starting", "initial", "as", "and", "each", "turning", "corner", "into", "top")
                         || tokens.get(at - 1).text.matches("(?i)\\d+(st|nd|rd|th)");
                 if (!noun) {
                     break;

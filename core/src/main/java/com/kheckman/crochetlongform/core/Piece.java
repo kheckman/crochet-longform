@@ -12,6 +12,8 @@ final class Piece {
     /** Counted stitches in a row before it is written with counts. */
     private static final int LONG = 5;
     private static final Pattern REMARK = Pattern.compile("(reading|working|starting|following)\\b.*", Pattern.CASE_INSENSITIVE);
+    /** "This will make it too wide" explains the step before it. */
+    static final Pattern REASON = Pattern.compile("(this|that|it|we|these|they) (will|would|is|are|makes?|helps?|keeps?|gives?|want|should|creates?)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern NO_STITCHES = Pattern.compile("(chain \\d+|turn|join|fasten off)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern TIMES = Pattern.compile("Do this (\\d{1,4}) times?:");
     private static final Pattern LEADING = Pattern.compile("(\\d{1,5})\\u00A0[^(]*");
@@ -148,7 +150,7 @@ final class Piece {
             worked = worked < 0 || inside < 0 ? -1 : worked + inside;
             boolean first = out.isEmpty() && depth == 0;
             last = add(out, depth, false, waiting, null);
-            last.remark = first && REMARK.matcher(waiting).matches();
+            last.remark = first && REMARK.matcher(waiting).matches() || REASON.matcher(waiting).matches();
             last.soFar = brief && depth == 0 && inside > 0 ? Math.max(0, worked) : 0;
         }
         return worked;

@@ -109,6 +109,7 @@ public final class Translator {
         guide.finish();
         String rows = rowText(lines);
         glossary = new Glossary(options, guide.meanings, guide.stitches, baseStitch(rows));
+        joinParagraphs(lines);
         findSizes(source, lines);
         if (CHART.matcher(source.replaceAll("(?i)(siz(e|ing)|conversion) charts?", "")).find()) {
             result.notices.add("This pattern mentions a chart, graph or diagram. "
@@ -278,6 +279,36 @@ public final class Translator {
         return lines;
     }
 
+    /**
+     * Some designers write a long row as several paragraphs and end with its stitch count. Everything from the row
+     * to that count is the row. Without a count it is not certain where the row ends, so nothing is joined.
+     */
+    private void joinParagraphs(List<SourceLine> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            SourceLine row = lines.get(i);
+            if (row.choice != null || row.advice || row.section != Section.PATTERN || !PatternText.isRow(row.text) || row.text.endsWith(":")
+                    || TOTAL.matcher(row.text).find() || ENDS_IN_COUNT.matcher(row.text).find()) {
+                continue;
+            }
+            int last = 0;
+            for (int j = i + 1; j < lines.size() && j <= i + 5 && last == 0; j++) {
+                SourceLine next = lines.get(j);
+                if (next.choice != null || next.item || next.section != Section.PATTERN || PatternText.isRow(next.text) || next.text.length() > 600) {
+                    break;
+                }
+                if (ONLY_COUNT.matcher(next.text).matches()) {
+                    last = j;
+                } else if (isHeading(next.text) || NEW_PART.matcher(next.text).matches() || MAKE.matcher(next.text).matches()
+                        || NAMED_STEPS.matcher(next.text).find() || !Sizes.section(next.text).isEmpty()) {
+                    break;
+                }
+            }
+            for (int j = i + 1; j <= last; j++) {
+                row.text += (row.text.matches(".*[.!?]") ? " " : ". ") + lines.remove(i + 1).text;
+            }
+        }
+    }
+
     /** True for "Ch - chain" if that is what ch means anyway. */
     private static boolean isMeaning(String text) {
         Matcher m = MEANING.matcher(text);
@@ -369,6 +400,8 @@ public final class Translator {
 
     private static final Pattern TOTAL = Pattern.compile("(?i)[.,;]?\\s*\\btotal (?:stitch count|stitches|sts)(?<before> including [^=:.]{3,80}?)?\\s*[=:]\\s*"
             + "(?<count>\\d[\\d(), ]*)(?<after>,? ?(?:including|includes|counting) [^.]{3,100})?(?=\\s*(?:\\.|$))");
+    private static final Pattern ONLY_COUNT = Pattern.compile("(?i)total (stitch count|stitches|sts)[^=:.]{0,80}[=:] *\\d[^.]{0,120}\\.?|[(<\\[]?\\d[\\d(), ]*(sts|stitches)( total)?[)>\\]]?\\.?");
+    private static final Pattern ENDS_IN_COUNT = Pattern.compile("[(<\\[=-] ?\\d[\\d(), ]*[A-Za-z ]*[)>\\]]*\\.?$");
     private static final Pattern ROW_SIZES = Pattern.compile("\\(\\d[\\d(), ]*\\)\\s*(?:[.:-]+\\s*|$)");
     private static final Pattern PART = Pattern.compile("[A-Z][a-z]+( [A-Za-z]+)? [Ss]ize|[A-Z][A-Za-z ]{0,40} ([Pp]attern )?[Ii]nstructions");
     private static final Pattern NAMED_STEPS = Pattern.compile("^([A-Za-z][A-Za-z ]{1,48}?): +");
