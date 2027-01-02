@@ -38,6 +38,12 @@ final class BuiltIn {
             + "gap gaps pop zip add adds left lift near neat nice meet dk aran "
             + "come comes came goes gone give gives given takes taken took want needs look looks like love feel felt easy hard nice soft thick thin "
             + "cute fun much very well says tell told show shows shown ready happy enjoy began begun went held kept tied ties tie knot knots tighter none plus pose pull sure sits snap spin such tack tall team "
+            + "age ago aim air area ask baby bad band bath bed been bend bent best bit book box boy bulk bump busy buy "
+            + "card case cold cool cosy cozy damp deal deep door drop dry dye ease east else fact fast fit gift girl "
+            + "grow high home hope huge idea iron item jump kind knee lack late lead lean less life list live lose lost "
+            + "mean mid mine moss name nor pale palm path rich rise room rub rule safe sag sage save say seat seen self "
+            + "send shy sign silk skin slow soak sole soon sort suit talk tape task tidy tool torn tuck tug ugly undo "
+            + "upon vary view walk wall warm wave week west wet who why wind word wore "
             + "test text thus time tiny toe toes true type unit wavy weft wish won't can't it's you'll you're i'm that's")
             .split(" ")));
 
