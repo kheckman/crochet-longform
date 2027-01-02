@@ -18,6 +18,10 @@ STRAP
 Ch 9, sl st in 2nd ch from hook, sc in next 3 ch, hdc in next 4 ch.
 working back along the strap: sc in next 3 sts, hdc in next 4 sts, fasten off.
 
+PETAL
+
+chain 8 stitches, slip stitch into the second chain from the hook, sc in the next stitch, hdc in each of the next 2 stitches, dc in the next stitch, hdc in the next stitch, sc in the next stitch,
+
 EDGING
 
 Border Round 1: Ch 1. Do not turn.

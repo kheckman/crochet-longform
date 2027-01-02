@@ -483,12 +483,13 @@ public final class Translator {
             Entry entry = token.type == Token.Type.WORD ? glossary.find(token.text) : null;
             boolean action = entry != null && (entry.kind == Entry.Kind.STITCH || entry.kind == Entry.Kind.INCREASE || entry.kind == Entry.Kind.DECREASE
                     || entry.kind == Entry.Kind.CHAIN || entry.kind == Entry.Kind.POST || entry.kind == Entry.Kind.SKIP);
+            action |= token.isAny("chain", "slip") && words == 0;
             actions += action ? 1 : 0;
             starts |= action && words == 0;
             words += token.type == Token.Type.WORD ? 1 : 0;
         }
         // "SIDE: Working down the side, sc evenly..." can be wordy, because its name already sets it apart.
-        if (named ? actions < 2 || words > 15 * actions : !instruction || actions < 3 || !starts) {
+        if (named ? actions < 2 || words > 15 * actions : actions < (instruction ? 3 : 5) || words > 12 * actions || !starts) {
             return null;
         }
         String label = named ? prose(name.group(1)) : "Steps";

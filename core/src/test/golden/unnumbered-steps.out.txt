@@ -56,6 +56,15 @@ Working back along the strap
   - Single crochet in each of the next 3 stitches
   - Half double crochet in each of the next 4 stitches
   - Fasten off
+## PETAL
+Steps
+  - Chain 8 stitches
+  - Slip stitch into the second chain from the hook
+  - Single crochet in the next stitch
+  - Half double crochet in each of the next 2 stitches
+  - Double crochet in the next stitch
+  - Half double crochet in the next stitch
+  - Single crochet in the next stitch
 ## EDGING
 Border round 1
   - Chain 1, but do not turn
