@@ -455,7 +455,7 @@ public final class Translator {
         // In "Ch 20 (24)" the second number is for another size.
         boolean sized = result.sizes.size() > 1 && line.text.matches("(?i)(ch|chain) \\d+ ?\\(\\d[\\d, ]*\\)\\.?");
         boolean instruction = line.section == Section.PATTERN && !advice && !sized && isInstruction(line.text);
-        String steps = instruction && !line.item && !line.advice ? stepsName(line.text) : null;
+        String steps = line.section == Section.PATTERN && !advice && !sized && !line.item && !line.advice ? stepsName(line.text, instruction) : null;
         if (steps != null) {
             unnumbered.add(result.lines.size());
             Matcher name = NAMED_STEPS.matcher(line.text);
@@ -469,7 +469,7 @@ public final class Translator {
      * What to call a paragraph of steps that has no row number: "Top" for "TOP: sc across...", "Steps" for
      * "Chain 14, sl st in the next ch...". Returns null for advice and anything that is not a list of steps.
      */
-    private String stepsName(String text) {
+    private String stepsName(String text, boolean instruction) {
         Matcher name = NAMED_STEPS.matcher(text);
         boolean named = name.find();
         String body = named ? text.substring(name.end()) : text;
@@ -487,7 +487,8 @@ public final class Translator {
             starts |= action && words == 0;
             words += token.type == Token.Type.WORD ? 1 : 0;
         }
-        if (named ? actions < 2 : actions < 3 || !starts) {
+        // "SIDE: Working down the side, sc evenly..." can be wordy, because its name already sets it apart.
+        if (named ? actions < 2 || words > 15 * actions : !instruction || actions < 3 || !starts) {
             return null;
         }
         String label = named ? prose(name.group(1)) : "Steps";

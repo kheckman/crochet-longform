@@ -511,7 +511,7 @@ final class RowParser {
                 out.add(Piece.note("(" + inlineText(open + 1, close) + ")"));
                 return;
             }
-            if (open + 2 < close && tokens.get(open + 1).is("the") && type(close - 1) != Type.NUMBER) {
+            if (open + 2 < close && tokens.get(open + 1).isAny("the", "after", "before", "when", "if", "because") && type(close - 1) != Type.NUMBER) {
                 // "Sk the 1st st (the st attached to the ch)" only points it out.
                 out.add(Piece.note("(" + inlineText(open + 1, close) + ")"));
                 return;

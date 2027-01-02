@@ -35,7 +35,9 @@ final class BuiltIn {
             + "bird bug cat cow dog duck fish fox frog owl pig cup ball bell star moon sun tree bud hem lap mesh spot "
             + "hour min mins sec hers ours says said free pdf photo page part vs etc eg ie ok note tbd usa uk faux "
             + "miss ea every first second third evenly around across together between before after same made total "
-            + "gap gaps pop zip add adds left lift near neat nice meet dk aran none plus pose pull sure sits snap spin such tack tall team "
+            + "gap gaps pop zip add adds left lift near neat nice meet dk aran "
+            + "come comes came goes gone give gives given takes taken took want needs look looks like love feel felt easy hard nice soft thick thin "
+            + "cute fun much very well says tell told show shows shown ready happy enjoy began begun went held kept tied ties tie knot knots tighter none plus pose pull sure sits snap spin such tack tall team "
             + "test text thus time tiny toe toes true type unit wavy weft wish won't can't it's you'll you're i'm that's")
             .split(" ")));
 
